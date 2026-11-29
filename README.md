@@ -53,7 +53,7 @@ Optional system tools (auto-detected if installed in `PATH` or Homebrew/WinGet):
 - `ffmpeg` & `ffprobe` — enables AC3/DTS/AVI/WMV remuxing, embedded MKV subtitles, and video chapters.
 - `yt-dlp` — enables direct playback of YouTube, SoundCloud, Twitch, Vimeo, and Bandcamp URLs.
 
-## Desktop Installers (macOS & Windows)
+## Desktop & Store Installers (macOS, Windows, Linux & Microsoft Store)
 
 Build native installers into `release/`:
 
@@ -64,16 +64,23 @@ npm run dist:mac
 # Windows (NSIS Setup .exe + Portable .exe)
 npm run dist:win
 
-# Build both macOS and Windows installers at once
+# Microsoft Store AppX (.appx — run on Windows or GitHub Actions)
+npm run dist:msstore
+
+# Linux (.AppImage & .deb)
+npm run dist:linux
+
+# Build macOS, Windows, and Linux installers at once
 npm run dist:all
 ```
 
 > **macOS Gatekeeper Note (Unsigned Open-Source Build):** Because the `.dmg` is built without a paid Apple Developer ID certificate, on another Mac right-click **Sapira Media Player.app** → **Open** on first launch (or run `xattr -cr "/Applications/Sapira Media Player.app"`).
 
-## Privacy & Code Signing Policy
+> **Microsoft Store Distribution:** See [MICROSOFT_STORE_GUIDE.md](./MICROSOFT_STORE_GUIDE.md) for configuring `identityName`, `publisher`, and submitting the `.appx` package in Microsoft Partner Center (Microsoft Store automatically signs the `.appx` on certification).
 
-- **Privacy Guarantee**: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See [PRIVACY.md](./PRIVACY.md).
-- **Windows Code Signing**: Free code signing on Windows provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). See [CODE_SIGNING_POLICY.md](./CODE_SIGNING_POLICY.md) for team roles and build verification rules.
+## Privacy Policy
+
+- **Privacy Guarantee**: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See [PRIVACY.md](./PRIVACY.md) or [sapiraplayer.pages.dev/privacy.html](https://sapiraplayer.pages.dev/privacy.html).
 
 ## Contributing & Automated Releases
 

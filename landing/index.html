@@ -29,7 +29,10 @@
     <meta name="twitter:image" content="https://sapiraplayer.pages.dev/og-banner.png" />
 
     <link rel="icon" type="image/png" href="./sapira-logo.png" />
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css?v=b44b695a0f" />
   </head>
   <body class="landing-page">
     <!-- Top Navigation Bar -->
@@ -81,7 +84,6 @@
           <a href="#preview" data-i18n="navPreview">Interface</a>
           <a href="#features" data-i18n="navFeatures">Features</a>
           <a href="#android" data-i18n="navAndroid">Android</a>
-          <a href="#download" data-i18n="navDownload">Download</a>
         </nav>
 
         <div class="nav-controls">
@@ -97,6 +99,7 @@
             EN · RO
           </button>
 
+          <a href="#download" class="nav-download" data-i18n="navDownload">Download</a>
           <a id="github-nav-link" href="https://github.com/ValentinBorsan/sapira-media-player" target="_blank" rel="noopener noreferrer" class="pill-btn github-pill" aria-label="GitHub Repository">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.02c-3.2.7-3.87-1.38-3.87-1.38-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
@@ -120,7 +123,7 @@
       <section class="hero-section">
         <div class="container hero-inner">
           <div class="hero-backdrop" aria-hidden="true">
-            <picture>
+            <picture class="hero-art">
               <source srcset="./hero-prism.webp" type="image/webp" />
               <img
                 src="./hero-prism.jpg"
@@ -131,6 +134,7 @@
                 fetchpriority="high"
               />
             </picture>
+            <canvas class="hero-aurora"></canvas>
             <div class="hero-vignette"></div>
           </div>
 
@@ -163,6 +167,20 @@
               </a>
             </div>
             <p class="hero-note" data-i18n="heroNote">Free under the MIT license. No account or telemetry.</p>
+            <ul class="hero-specs">
+              <li data-i18n="specCinema">4K cinema</li>
+              <li data-i18n="specAudio">Lossless audio</li>
+              <li data-i18n="specLight">GPU Ambilight</li>
+              <li data-i18n="specOpen">MIT · no telemetry</li>
+            </ul>
+          </div>
+          <div class="hero-controls">
+            <button class="hero-motion-toggle" id="hero-motion-toggle" type="button" hidden>
+              Pause animation
+            </button>
+            <button class="hero-motion-toggle" id="hero-sound-toggle" type="button" aria-pressed="false" hidden data-i18n="heroSound">
+              Animation sound
+            </button>
           </div>
         </div>
       </section>
@@ -171,6 +189,7 @@
       <section id="preview" class="showcase-section">
         <div class="container">
           <div class="section-heading showcase-heading">
+            <p class="section-eyebrow" data-i18n="eyebrowPreview">Interface</p>
             <h2 class="section-title" data-i18n="previewTitle">Meet the player.</h2>
             <p class="section-sub" data-i18n="previewIntro">Explore the desktop interface in this interactive preview.</p>
           </div>
@@ -207,7 +226,7 @@
                 <div class="mock-window-title">
                   <img src="./sapira-logo.png" alt="" width="16" height="16" />
                   <span class="mock-app-label">SAPIRA MEDIA PLAYER</span>
-                  <span class="telemetry-pill" id="mock-codec-badge">FLAC · 24-BIT / 96KHZ</span>
+                  <span class="telemetry-pill" id="mock-codec-badge">MP3 · STEREO</span>
                 </div>
                 <div class="mock-window-badges">
                   <span class="hud-mini-pill">EQ ON</span>
@@ -227,15 +246,15 @@
                       </div>
                     </div>
                     <div class="audio-lyrics-pane">
-                      <div class="track-kicker">AUDIO SANCTUARY · LRCLIB SYNCED</div>
+                      <div class="track-kicker" data-i18n="demoInstrumental">ORIGINAL INSTRUMENTAL</div>
                       <h3 class="mock-track-title">Midnight Refraction</h3>
-                      <p class="mock-track-artist">Sapira Synth Ensemble · Prism Sessions</p>
+                      <p class="mock-track-artist">Sapira · 104 BPM</p>
 
-                      <div class="mock-lyrics-list" aria-hidden="true">
-                        <p class="lyric-line past">Through obsidian silence the signal wakes</p>
-                        <p class="lyric-line active">Crystalline harmonics across the night sky</p>
-                        <p class="lyric-line">Every frequency carved in sapphire light</p>
-                        <p class="lyric-line">Drifting weightless beyond the horizon</p>
+                      <div class="mock-lyrics-list">
+                        <p class="lyric-line active" data-i18n="demoCueIntro">A quiet signal emerges</p>
+                        <p class="lyric-line" data-i18n="demoCuePulse">The pulse finds its rhythm</p>
+                        <p class="lyric-line" data-i18n="demoCuePrism">Light splits through the prism</p>
+                        <p class="lyric-line" data-i18n="demoCueOutro">The echo fades into the night</p>
                       </div>
                     </div>
                   </div>
@@ -302,37 +321,27 @@
               </div>
 
               <!-- Floating Glass Playback Dock -->
-              <div class="mock-dock">
+              <div class="mock-dock" id="preview-audio-controls">
+                <audio id="preview-audio" src="./audio/midnight-refraction.mp3" preload="none"></audio>
                 <div class="mock-timeline">
-                  <span class="mock-time">01:42</span>
-                  <div class="mock-bar-track">
-                    <div class="mock-bar-fill"></div>
-                    <span class="chapter-tick" style="left: 24%" title="Chapter 1: Intro"></span>
-                    <span class="chapter-tick" style="left: 58%" title="Chapter 2: Prism"></span>
-                    <span class="chapter-tick" style="left: 82%" title="Chapter 3: Finale"></span>
-                  </div>
-                  <span class="mock-time">04:18</span>
+                  <span class="mock-time" id="preview-time">0:00</span>
+                  <input id="preview-seek" class="preview-seek" type="range" min="0" max="18.46" step="0.01" value="0" aria-label="Playback position" disabled />
+                  <span class="mock-time" id="preview-duration">0:18</span>
                 </div>
-
                 <div class="mock-controls-row">
                   <div class="mock-left-tools">
-                    <span class="kbd-badge">⌘K</span>
-                    <span class="dock-label" data-i18n="dockPalette">Command Palette</span>
+                    <span class="dock-label" data-i18n="demoHint">Press play to hear the demo</span>
                   </div>
-
                   <div class="mock-transport">
-                    <span class="transport-ghost" aria-hidden="true">⏮</span>
-                    <button type="button" id="mock-play-btn" class="transport-play" aria-label="Play or Pause preview">
-                      ❚❚
-                    </button>
-                    <span class="transport-ghost" aria-hidden="true">⏭</span>
+                    <button type="button" id="preview-previous" class="transport-ghost" aria-label="Previous section" disabled>⏮</button>
+                    <button type="button" id="mock-play-btn" class="transport-play" aria-label="Play demo">▶</button>
+                    <button type="button" id="preview-next" class="transport-ghost" aria-label="Next section" disabled>⏭</button>
                   </div>
-
                   <div class="mock-right-tools">
-                    <span class="hud-mini-pill">SLEEP · 30M</span>
-                    <span class="hud-mini-pill">MINI · W</span>
+                    <span class="dock-label" data-i18n="demoSpectrum">Live spectrum</span>
                   </div>
                 </div>
+                <p class="preview-error" id="preview-audio-error" data-i18n="demoError" role="status" hidden>Audio could not start. Try pressing play again.</p>
               </div>
             </div>
           </div>
@@ -343,6 +352,7 @@
       <section id="features" class="features-section">
         <div class="container">
           <div class="section-heading">
+            <p class="section-eyebrow" data-i18n="eyebrowFeatures">The player</p>
             <h2 class="section-title" data-i18n="featuresTitle">
               Made for the way you watch and listen.
             </h2>
@@ -350,45 +360,49 @@
 
           <div class="bento-grid">
             <article class="bento-card bento-wide">
-              <div class="card-icon">◈</div>
+              <div class="feature-visual feature-visual--formats" aria-hidden="true"><span>MP4</span><span>MKV</span><span>FLAC</span></div>
               <h3 data-i18n="feat1Title">Your formats, one player</h3>
               <p data-i18n="feat1Desc">Play MKV, MP4, FLAC and more. FFmpeg extends compatibility with legacy video and audio formats.</p>
               <div class="tag-list">
-                <span>MP4 / MKV / AVI</span>
                 <span>HEVC / H.264 / AV1</span>
-                <span>FLAC / ALAC / OPUS</span>
                 <span>Multi-Audio &amp; Embedded Subs</span>
               </div>
             </article>
 
             <article class="bento-card">
-              <div class="card-icon">✦</div>
+              <div class="feature-visual feature-visual--cinema" aria-hidden="true"><img src="./hero-prism.webp" alt="" loading="lazy" width="1376" height="768" /></div>
               <h3 data-i18n="feat2Title">Cinema with Ambilight</h3>
               <p data-i18n="feat2Desc">Ambient light follows the picture. Adjust the frame and explore films with subtitles, chapters and frame-by-frame playback.</p>
+              <a class="feature-link" href="#preview" data-preview-mode="cinema" data-i18n="featureLinkCinema">Explore Cinema mode</a>
             </article>
 
             <article class="bento-card">
-              <div class="card-icon">♫</div>
+              <div class="feature-visual feature-visual--audio" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
               <h3 data-i18n="feat3Title">Sound and synced lyrics</h3>
               <p data-i18n="feat3Desc">Fine-tune your sound with the five-band equalizer. Follow the lyrics as the song plays.</p>
+              <a class="feature-link" href="#preview" data-preview-mode="audio" data-i18n="featureLinkAudio">Try the audio demo</a>
             </article>
 
             <article class="bento-card">
-              <div class="card-icon">◉</div>
+              <div class="feature-visual feature-visual--radio" aria-hidden="true"><i></i><i></i><i></i></div>
               <h3 data-i18n="feat4Title">Streams and live radio</h3>
               <p data-i18n="feat4Desc">Open HLS streams, discover radio stations or use yt-dlp with YouTube and SoundCloud links.</p>
+              <a class="feature-link" href="#preview" data-preview-mode="radio" data-i18n="featureLinkRadio">Explore the radio interface</a>
             </article>
 
             <article class="bento-card">
-              <div class="card-icon">⌘</div>
+              <div class="feature-visual feature-visual--controls" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></div>
               <h3 data-i18n="feat5Title">Keep playback within reach</h3>
               <p data-i18n="feat5Desc">Open the command palette from your keyboard, switch to the mini-player and organize files in M3U playlists.</p>
-              <div class="tag-list">
-                <span>5 Live Themes</span>
-                <span>English &amp; Română</span>
-                <span>Electron 45 Sandbox + CSP</span>
-                <span>MIT Open Source</span>
+              <a class="feature-link" href="#shortcuts" data-open-shortcuts data-i18n="showShortcuts">View keyboard shortcuts</a>
+            </article>
+            <article class="bento-card bento-photos">
+              <div>
+                <h3 data-i18n="photoFeatureTitle">View and edit photos</h3>
+                <p data-i18n="photoFeatureDesc">Browse folders with thumbnails and image details. Sort photos, save favorites, or play a slideshow.</p>
+                <p data-i18n="photoFeatureEdit">Crop, rotate, mirror and adjust brightness. Compare with the original, then export a separate copy as PNG, JPG or WebP.</p>
               </div>
+              <div class="photo-feature-visual" aria-hidden="true"></div>
             </article>
           </div>
         </div>
@@ -424,23 +438,28 @@
       <section id="android" class="android-section">
         <div class="container android-layout">
           <div class="android-copy">
+            <p class="section-eyebrow" data-i18n="eyebrowAndroid">On the go</p>
             <h2 class="section-title" data-i18n="androidTitle">Sapira on Android.</h2>
             <p class="section-sub" data-i18n="androidIntro">Play your library on the go. Resume a film where you left off, use fullscreen gestures, or keep listening with the screen locked.</p>
-            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 18px;">
-              <a id="dl-android-hero" class="btn btn-primary" href="#card-android">
+            <div class="android-actions">
+              <a id="dl-android-hero" class="btn btn-primary" href="https://sapira-downloads.afterluma.workers.dev/dl/v0.1.0-photo2/Sapira-Media-Player-Full-0.1.0-android.apk">
                 <span data-i18n="ctaDownloadAndroid">Download for Android (.apk)</span>
               </a>
               <a class="hero-quiet-link" href="https://github.com/ValentinBorsan/sapira-media-player/tree/main/android" data-i18n="androidSource">Explore the Android project</a>
             </div>
           </div>
-          <div class="android-visual" aria-hidden="true">
-            <div class="android-phone">
-              <picture>
-                <source srcset="./hero-prism.webp" type="image/webp" />
-                <img src="./hero-prism.jpg" alt="" loading="lazy" width="1920" height="1080" />
-              </picture>
+          <div class="android-visual">
+            <div class="android-phone" aria-hidden="true">
+              <div class="android-screen">
+                <span class="android-screen-orbit"></span>
+              </div>
               <div class="android-glass"></div>
             </div>
+            <button type="button" class="android-prism-button" aria-pressed="false" aria-labelledby="android-prism-label">
+              <span class="android-prism-halo" aria-hidden="true"></span>
+              <img class="android-screen-logo" src="./sapira-logo.png" alt="" width="512" height="512" loading="lazy" />
+              <span id="android-prism-label" class="android-prism-label" data-i18n="androidPrismPlay">Play prism animation</span>
+            </button>
           </div>
         </div>
       </section>
@@ -448,6 +467,7 @@
       <section id="download" class="download-section">
         <div class="container">
           <div class="section-heading">
+            <p class="section-eyebrow" data-i18n="eyebrowDownload">Get Sapira</p>
             <h2 class="section-title" data-i18n="downloadTitle">Download Sapira</h2>
             <p class="section-sub" data-i18n="downloadSub">
               Choose the build for macOS, Windows, Linux, or Android.
@@ -463,6 +483,10 @@
             <!-- macOS Card -->
             <div class="os-card" id="card-mac">
               <div class="os-card-header">
+                <div class="os-card-top">
+                  <span class="os-mark os-mark--mac" aria-hidden="true"><i></i></span>
+                  <span class="os-recommendation" data-i18n="downloadRecommended">For your device</span>
+                </div>
                 <div class="os-badge-row">
                   <div class="os-badge">macOS 12+</div>
                   <span class="os-dl-count" data-os-count="mac" hidden></span>
@@ -472,11 +496,11 @@
               </div>
 
               <div class="dl-buttons-stack">
-                <a id="dl-mac-arm64" class="dl-btn primary" href="https://github.com/ValentinBorsan/sapira-media-player/releases" rel="noopener noreferrer">
+                <a id="dl-mac-arm64" class="dl-btn primary" href="https://sapira-downloads.afterluma.workers.dev/dl/v0.1.0-photo2/Sapira-Media-Player-0.1.0-arm64.dmg" rel="noopener noreferrer">
                   <span>Apple Silicon (.dmg)</span>
                   <small>arm64 · Apple Silicon</small>
                 </a>
-                <a id="dl-mac-x64" class="dl-btn" href="https://github.com/ValentinBorsan/sapira-media-player/releases" rel="noopener noreferrer">
+                <a id="dl-mac-x64" class="dl-btn" href="https://sapira-downloads.afterluma.workers.dev/dl/v0.1.0-photo2/Sapira-Media-Player-0.1.0-x64.dmg" rel="noopener noreferrer">
                   <span>macOS Intel (.dmg)</span>
                   <small>x64 · Mac Intel</small>
                 </a>
@@ -499,20 +523,27 @@
             <!-- Windows Card -->
             <div class="os-card" id="card-win">
               <div class="os-card-header">
+                <div class="os-card-top">
+                  <span class="os-mark os-mark--win" aria-hidden="true"><i></i></span>
+                  <span class="os-recommendation" data-i18n="downloadRecommended">For your device</span>
+                </div>
                 <div class="os-badge-row">
                   <div class="os-badge">Windows 10 / 11</div>
                   <span class="os-dl-count" data-os-count="windows" hidden></span>
                 </div>
                 <h3>Windows</h3>
-                <p data-i18n="winDesc">Full NSIS setup installer with file associations or zero-install portable executable.</p>
+                <p data-i18n="winDesc">Install from Microsoft Store or download the standalone installer or portable edition.</p>
               </div>
 
               <div class="dl-buttons-stack">
-                <a id="dl-win-setup" class="dl-btn primary" href="https://github.com/ValentinBorsan/sapira-media-player/releases" rel="noopener noreferrer">
+                <a id="dl-win-store" class="dl-btn primary" href="https://apps.microsoft.com/detail/9pcft2g74cnk?ocid=webpdpshare">
+                  <span data-i18n="winStore">Get Sapira Media Player from the Microsoft Store</span>
+                </a>
+                <a id="dl-win-setup" class="dl-btn" href="https://sapira-downloads.afterluma.workers.dev/dl/v0.1.0-photo2/Sapira-Media-Player-Setup-0.1.0-x64.exe" rel="noopener noreferrer">
                   <span>Windows Installer (.exe)</span>
                   <small>x64 · NSIS Setup</small>
                 </a>
-                <a id="dl-win-portable" class="dl-btn" href="https://github.com/ValentinBorsan/sapira-media-player/releases" rel="noopener noreferrer">
+                <a id="dl-win-portable" class="dl-btn" href="https://sapira-downloads.afterluma.workers.dev/dl/v0.1.0-photo2/Sapira-Media-Player-Portable-0.1.0-x64.exe" rel="noopener noreferrer">
                   <span>Windows Portable (.exe)</span>
                   <small>x64 · Zero-Install</small>
                 </a>
@@ -535,6 +566,10 @@
             <!-- Linux Card -->
             <div class="os-card" id="card-linux">
               <div class="os-card-header">
+                <div class="os-card-top">
+                  <span class="os-mark os-mark--linux" aria-hidden="true"><i></i></span>
+                  <span class="os-recommendation" data-i18n="downloadRecommended">For your device</span>
+                </div>
                 <div class="os-badge-row">
                   <div class="os-badge">Linux x64</div>
                   <span class="os-dl-count" data-os-count="linux" hidden></span>
@@ -544,11 +579,11 @@
               </div>
 
               <div class="dl-buttons-stack">
-                <a id="dl-linux-appimage" class="dl-btn primary" data-dl-os="linux" href="https://github.com/ValentinBorsan/sapira-media-player/releases" rel="noopener noreferrer">
+                <a id="dl-linux-appimage" class="dl-btn primary" data-dl-os="linux" href="https://sapira-downloads.afterluma.workers.dev/dl/v0.1.0-photo2/Sapira-Media-Player-0.1.0-x86_64.AppImage" rel="noopener noreferrer">
                   <span>Linux AppImage</span>
                   <small>x86_64 · Universal Portable</small>
                 </a>
-                <a id="dl-linux-deb" class="dl-btn" data-dl-os="linux" href="https://github.com/ValentinBorsan/sapira-media-player/releases" rel="noopener noreferrer">
+                <a id="dl-linux-deb" class="dl-btn" data-dl-os="linux" href="https://sapira-downloads.afterluma.workers.dev/dl/v0.1.0-photo2/Sapira-Media-Player-0.1.0-amd64.deb" rel="noopener noreferrer">
                   <span>Ubuntu / Debian (.deb)</span>
                   <small>amd64 · Native Package</small>
                 </a>
@@ -571,6 +606,10 @@
             <!-- Android Card -->
             <div class="os-card" id="card-android">
               <div class="os-card-header">
+                <div class="os-card-top">
+                  <span class="os-mark os-mark--android" aria-hidden="true"><i></i></span>
+                  <span class="os-recommendation" data-i18n="downloadRecommended">For your device</span>
+                </div>
                 <div class="os-badge-row">
                   <div class="os-badge">Android 8.0+</div>
                   <span class="os-dl-count" data-os-count="android" hidden></span>
@@ -580,11 +619,11 @@
               </div>
 
               <div class="dl-buttons-stack">
-                <a id="dl-android-full" class="dl-btn primary" href="https://github.com/ValentinBorsan/sapira-media-player/releases" rel="noopener noreferrer">
+                <a id="dl-android-full" class="dl-btn primary" href="https://sapira-downloads.afterluma.workers.dev/dl/v0.1.0-photo2/Sapira-Media-Player-Full-0.1.0-android.apk" rel="noopener noreferrer">
                   <span data-i18n="androidFullBtn">Sapira Full (.apk)</span>
                   <small data-i18n="androidFullSub">ARM64 / Universal · YouTube 1080p &amp; Background</small>
                 </a>
-                <span class="dl-btn" style="opacity: 0.68; cursor: default;" aria-disabled="true">
+                <span class="dl-btn" aria-disabled="true">
                   <span data-i18n="androidPlayBtn">Google Play Store</span>
                   <small data-i18n="androidPlaySub">Coming soon · Official Play edition</small>
                 </span>
@@ -605,7 +644,7 @@
           <p class="checksum-note">
             <span data-i18n="checksumsLabel">SHA-256 checksums</span>
             <a
-              href="https://pub-c9b95716429943f88f4ec4cc39a49efd.r2.dev/v0.1.0/SHA256SUMS.txt"
+              href="https://pub-c9b95716429943f88f4ec4cc39a49efd.r2.dev/v0.1.0-photo2/SHA256SUMS.txt"
               target="_blank"
               rel="noopener noreferrer"
               class="checksum-link"
@@ -614,7 +653,7 @@
             </a>
             <span> · </span>
             <a href="./privacy.html" class="policy-link" data-i18n="privacyPolicy">
-              Privacy &amp; Code Signing Policy
+              Privacy Policy
             </a>
           </p>
         </div>
@@ -623,28 +662,36 @@
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <div class="footer-brand">
-          <img src="./sapira-logo.png" alt="" width="22" height="22" />
-          <span>Sapira Media Player</span>
-          <span class="footer-sep">·</span>
-          <span data-i18n="footerLicense">MIT Open-Source License</span>
-          <span class="footer-sep footer-signpath-sep">·</span>
-          <span class="footer-signpath">
-            Free Windows code signing provided by
-            <a href="https://signpath.io/" target="_blank" rel="noopener noreferrer">SignPath.io</a>,
-            certificate by
-            <a href="https://signpath.org/" target="_blank" rel="noopener noreferrer">SignPath Foundation</a>.
-          </span>
+        <div class="footer-main">
+          <div class="footer-identity">
+            <a href="#" class="footer-brand" aria-label="Sapira Media Player">
+              <img src="./sapira-logo.png" alt="" width="36" height="36" />
+              <span>Sapira Media Player</span>
+            </a>
+            <p class="footer-line" data-i18n="footerLine">A quiet player for films, lossless music, and live radio.</p>
+          </div>
+          <nav class="footer-links" aria-labelledby="footer-product">
+            <h2 id="footer-product" data-i18n="footerProduct">Product</h2>
+            <a href="#preview" data-i18n="navPreview">Interface</a>
+            <a href="#features" data-i18n="navFeatures">Features</a>
+            <a href="#android" data-i18n="navAndroid">Android</a>
+            <a href="#download" data-i18n="navDownload">Download</a>
+          </nav>
+          <nav class="footer-links" aria-labelledby="footer-resources">
+            <h2 id="footer-resources" data-i18n="footerResources">Resources</h2>
+            <a id="github-footer-link" href="https://github.com/ValentinBorsan/sapira-media-player" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a id="releases-footer-link" href="https://github.com/ValentinBorsan/sapira-media-player/releases" target="_blank" rel="noopener noreferrer" data-i18n="footerReleases">Releases</a>
+            <a href="./privacy.html" data-i18n="privacyPolicy">Privacy Policy</a>
+          </nav>
         </div>
-        <div class="footer-links">
-          <a href="./privacy.html" data-i18n="privacyPolicy">Privacy &amp; Code Signing Policy</a>
-          <a id="github-footer-link" href="https://github.com/ValentinBorsan/sapira-media-player" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a id="releases-footer-link" href="https://github.com/ValentinBorsan/sapira-media-player/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-          <a href="#preview" data-i18n="navPreview">Interface</a>
+        <div class="footer-bottom">
+          <span data-i18n="footerLicense">MIT Open-Source License</span>
+          <a href="#" data-i18n="footerBackToTop">Back to top</a>
         </div>
       </div>
     </footer>
 
-    <script src="./app.js" defer></script>
+    <script src="./hero-aurora.js" defer></script>
+    <script src="./app.js?v=95e6a2510a" defer></script>
   </body>
 </html>

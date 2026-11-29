@@ -25,6 +25,6 @@ Network connections occur **only** when explicitly initiated by the user:
 
 When interacting with any of the optional third-party endpoints above, standard HTTP request metadata (such as your IP address) is visible to the respective service under its own privacy terms.
 
-## 3. Code Signing Transparency
+## 3. Store & Distribution Integrity
 
-Free code signing on Windows is provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). See [CODE_SIGNING_POLICY.md](./CODE_SIGNING_POLICY.md).
+Official builds for Microsoft Store (`.appx`), macOS, Linux, and Android are compiled reproducibly from the public MIT-licensed repository and published with verifiable `SHA256SUMS.txt` checksums. When distributed through the Microsoft Store, packages are cryptographically signed by Microsoft upon Partner Center certification.

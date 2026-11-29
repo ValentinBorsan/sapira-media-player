@@ -59,7 +59,11 @@ const AUDIO_EXTENSIONS = new Set([
 
 const SUBTITLE_EXTENSIONS = new Set(['.srt', '.vtt', '.ass', '.ssa', '.sub']);
 
+const IMAGE_MIME_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' };
+const IMAGE_EXTENSIONS = Object.keys(IMAGE_MIME_TYPES);
+
 const MIME_TYPES: Record<string, string> = {
+  ...IMAGE_MIME_TYPES,
   '.mp4': 'video/mp4',
   '.m4v': 'video/mp4',
   '.webm': 'video/webm',
@@ -95,7 +99,7 @@ interface ScannedMediaFile {
   path: string;
   name: string;
   ext: string;
-  kind: 'video' | 'audio';
+  kind: 'video' | 'audio' | 'image';
   size: number;
 }
 
@@ -121,7 +125,7 @@ protocol.registerSchemesAsPrivileged([
       supportFetchAPI: true,
       corsEnabled: true,
       stream: true,
-      bypassCSP: true,
+
     },
   },
 ]);
@@ -132,11 +136,45 @@ let isMiniMode = false;
 let savedNormalBounds: Electron.Rectangle | null = null;
 let savedAlwaysOnTopBeforeMini = false;
 
-function getMediaKind(filePath: string): 'video' | 'audio' | null {
+function getMediaKind(filePath: string): ScannedMediaFile['kind'] | null {
   const ext = path.extname(filePath).toLowerCase();
   if (VIDEO_EXTENSIONS.has(ext)) return 'video';
   if (AUDIO_EXTENSIONS.has(ext)) return 'audio';
+  if (IMAGE_EXTENSIONS.includes(ext)) return 'image';
   return null;
+}
+
+const approvedMedia = new Map<string, string>();
+
+function mediaApprovalFile() {
+  return path.join(app.getPath('userData'), 'approved-media.json');
+}
+
+function restoreMediaApprovals() {
+  try {
+    const entries: unknown = JSON.parse(fs.readFileSync(mediaApprovalFile(), 'utf8'));
+    if (!Array.isArray(entries)) return;
+    for (const entry of entries) {
+      if (Array.isArray(entry) && entry.length === 2 &&
+          typeof entry[0] === 'string' && typeof entry[1] === 'string' &&
+          path.isAbsolute(entry[0]) && path.isAbsolute(entry[1])) {
+        approvedMedia.set(entry[0], entry[1]);
+      }
+    }
+  } catch {
+    // First launch or an unreadable approvals file.
+  }
+}
+
+function authorizedMediaPath(filePath: string): string | null {
+  const requested = path.resolve(filePath);
+  const approved = approvedMedia.get(requested);
+  if (!approved) return null;
+  try {
+    return fs.realpathSync(requested) === approved && fs.statSync(approved).isFile() ? approved : null;
+  } catch {
+    return null;
+  }
 }
 
 function inspectSingleFile(filePath: string): ScannedMediaFile | null {
@@ -162,6 +200,7 @@ function inspectSingleFile(filePath: string): ScannedMediaFile | null {
 function collectMediaFromPaths(inputPaths: string[], maxDepth = 3): ScannedMediaFile[] {
   const results: ScannedMediaFile[] = [];
   const seen = new Set<string>();
+  let approvalsChanged = false;
 
   const walk = (targetPath: string, depth: number) => {
     let stat: fs.Stats;
@@ -176,6 +215,12 @@ function collectMediaFromPaths(inputPaths: string[], maxDepth = 3): ScannedMedia
       if (seen.has(resolved)) return;
       const item = inspectSingleFile(resolved);
       if (item) {
+        let canonical: string;
+        try { canonical = fs.realpathSync(resolved); } catch { return; }
+        if (approvedMedia.get(resolved) !== canonical) {
+          approvedMedia.set(resolved, canonical);
+          approvalsChanged = true;
+        }
         seen.add(resolved);
         results.push(item);
       }
@@ -200,6 +245,15 @@ function collectMediaFromPaths(inputPaths: string[], maxDepth = 3): ScannedMedia
 
   for (const p of inputPaths) {
     walk(p, 0);
+  }
+  if (approvalsChanged) {
+    try {
+      const target = mediaApprovalFile();
+      fs.writeFileSync(`${target}.tmp`, JSON.stringify([...approvedMedia]), { mode: 0o600 });
+      fs.renameSync(`${target}.tmp`, target);
+    } catch (error) {
+      console.warn('[media] could not persist file approvals', error);
+    }
   }
   return results;
 }
@@ -227,8 +281,14 @@ function registerMediaProtocol() {
         return new Response('Missing path parameter', { status: 400, headers: MEDIA_CORS_HEADERS });
       }
 
-      const filePath = path.resolve(rawPath);
-      const kind = getMediaKind(filePath);
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response('Method not allowed', { status: 405, headers: MEDIA_CORS_HEADERS });
+      }
+      const filePath = authorizedMediaPath(rawPath);
+      if (!filePath) {
+        return new Response('Media path not authorized', { status: 403, headers: MEDIA_CORS_HEADERS });
+      }
+      const kind = getMediaKind(rawPath);
       if (!kind) {
         return new Response('Unsupported media type', { status: 403, headers: MEDIA_CORS_HEADERS });
       }
@@ -239,7 +299,7 @@ function registerMediaProtocol() {
 
       const stat = fs.statSync(filePath);
       const fileSize = stat.size;
-      const ext = path.extname(filePath).toLowerCase();
+      const ext = path.extname(rawPath).toLowerCase();
       const contentType = MIME_TYPES[ext] || 'application/octet-stream';
       const rangeHeader = request.headers.get('range');
 
@@ -421,6 +481,18 @@ function createWindow() {
     }
   });
 
+  mainWindow.webContents.on('will-prevent-unload', (event) => {
+    if (!mainWindow) return;
+    const choice = dialog.showMessageBoxSync(mainWindow, {
+      type: 'warning',
+      message: 'Discard unsaved changes?',
+      buttons: ['Keep editing', 'Discard changes'],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (choice === 1) event.preventDefault();
+  });
+
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
     if (pendingOpenPaths.length > 0) {
@@ -479,6 +551,7 @@ function createWindow() {
 
 function registerIpcHandlers() {
   const videoExtsNoDot = Array.from(VIDEO_EXTENSIONS).map((e) => e.slice(1));
+  const imageExtsNoDot = IMAGE_EXTENSIONS.map((ext) => ext.slice(1));
   const audioExtsNoDot = Array.from(AUDIO_EXTENSIONS).map((e) => e.slice(1));
 
   handleTrustedIpc('dialog:openFiles', async () => {
@@ -488,10 +561,11 @@ function registerIpcHandlers() {
       filters: [
         {
           name: 'All Supported Media',
-          extensions: [...videoExtsNoDot, ...audioExtsNoDot],
+          extensions: [...videoExtsNoDot, ...audioExtsNoDot, ...imageExtsNoDot],
         },
         { name: 'Video', extensions: videoExtsNoDot },
         { name: 'Audio', extensions: audioExtsNoDot },
+        { name: 'Images', extensions: imageExtsNoDot },
       ],
     });
     if (result.canceled || result.filePaths.length === 0) return [];
@@ -503,11 +577,12 @@ function registerIpcHandlers() {
       title: 'Open Media Folder in Sapira',
       properties: ['openDirectory'],
     });
-    if (result.canceled || result.filePaths.length === 0) return [];
-    return collectMediaFromPaths(result.filePaths);
+    if (result.canceled || result.filePaths.length === 0) return null;
+    const folderPath = result.filePaths[0];
+    return { path: folderPath, name: path.basename(folderPath) || folderPath, items: collectMediaFromPaths([folderPath]) };
   });
 
-  handleTrustedIpc('media:inspectPaths', async (_event, paths: string[]) => {
+  handleTrustedIpc('media:inspectDroppedPaths', async (_event, paths: string[]) => {
     if (!Array.isArray(paths)) return [];
     const validPaths = paths.filter((p): p is string => typeof p === 'string' && p.length > 0);
     return collectMediaFromPaths(validPaths);
@@ -575,7 +650,8 @@ function registerIpcHandlers() {
   });
 
   handleTrustedIpc('media:probe', async (_event, filePath: string) => {
-    if (typeof filePath !== 'string' || !filePath || !getMediaKind(filePath)) {
+    const authorized = typeof filePath === 'string' && getMediaKind(filePath) && authorizedMediaPath(filePath);
+    if (!authorized) {
       return {
         ffmpegAvailable: false,
         duration: 0,
@@ -586,7 +662,7 @@ function registerIpcHandlers() {
         canCopyVideo: false,
       };
     }
-    return probeMediaFile(path.resolve(filePath));
+    return probeMediaFile(authorized);
   });
 
   handleTrustedIpc(
@@ -604,11 +680,9 @@ function registerIpcHandlers() {
       if (!params || typeof params.filePath !== 'string' || !params.filePath) return '';
       const remote = /^(https?|mux):\/\//i.test(params.filePath);
       if (remote && (!getFfmpegPath() || !isResolvedStream(params.filePath))) return '';
-      if (!remote && !getMediaKind(params.filePath)) return '';
-      return buildTranscodeStreamUrl({
-        ...params,
-        filePath: remote ? params.filePath : path.resolve(params.filePath),
-      });
+      const filePath = remote ? params.filePath : authorizedMediaPath(params.filePath);
+      if (!filePath || (!remote && !getMediaKind(params.filePath))) return '';
+      return buildTranscodeStreamUrl({ ...params, filePath });
     }
   );
 
@@ -618,9 +692,14 @@ function registerIpcHandlers() {
       if (!payload || typeof payload.filePath !== 'string' || !getMediaKind(payload.filePath)) {
         return null;
       }
-      return extractEmbeddedSubtitle(path.resolve(payload.filePath), payload.subTrackIndex ?? 0);
+      const filePath = authorizedMediaPath(payload.filePath);
+      return filePath ? extractEmbeddedSubtitle(filePath, payload.subTrackIndex ?? 0) : null;
     }
   );
+
+  const isRegularSidecar = (filePath: string) => {
+    try { return fs.lstatSync(filePath).isFile(); } catch { return false; }
+  };
 
   const readSubtitleSafe = (filePath: string) => {
     const ext = path.extname(filePath).toLowerCase();
@@ -647,13 +726,8 @@ function registerIpcHandlers() {
     return readSubtitleSafe(result.filePaths[0]);
   });
 
-  handleTrustedIpc('subtitle:readFile', async (_event, filePath: string) => {
-    if (typeof filePath !== 'string') return null;
-    return readSubtitleSafe(path.resolve(filePath));
-  });
-
   handleTrustedIpc('subtitle:findForVideo', async (_event, videoPath: string) => {
-    if (typeof videoPath !== 'string' || !videoPath) return null;
+    if (typeof videoPath !== 'string' || !authorizedMediaPath(videoPath)) return null;
     try {
       const resolved = path.resolve(videoPath);
       const dir = path.dirname(resolved);
@@ -662,7 +736,7 @@ function registerIpcHandlers() {
 
       for (const ext of ['.srt', '.vtt', '.ass', '.ssa', '.sub']) {
         const exact = entries.find((e) => e.toLowerCase() === `${base}${ext}`);
-        if (exact) return readSubtitleSafe(path.join(dir, exact));
+        if (exact && isRegularSidecar(path.join(dir, exact))) return readSubtitleSafe(path.join(dir, exact));
       }
 
       const langMatch = entries.find((e) => {
@@ -672,7 +746,7 @@ function registerIpcHandlers() {
           SUBTITLE_EXTENSIONS.has(path.extname(lower))
         );
       });
-      if (langMatch) return readSubtitleSafe(path.join(dir, langMatch));
+      if (langMatch && isRegularSidecar(path.join(dir, langMatch))) return readSubtitleSafe(path.join(dir, langMatch));
       return null;
     } catch {
       return null;
@@ -704,23 +778,34 @@ function registerIpcHandlers() {
     return readLyricsSafe(result.filePaths[0]);
   });
 
-  handleTrustedIpc('lyrics:readFile', async (_event, filePath: string) => {
-    if (typeof filePath !== 'string') return null;
-    return readLyricsSafe(path.resolve(filePath));
-  });
-
   handleTrustedIpc('lyrics:findForAudio', async (_event, audioPath: string) => {
-    if (typeof audioPath !== 'string' || !audioPath) return null;
+    if (typeof audioPath !== 'string' || !authorizedMediaPath(audioPath)) return null;
     try {
       const resolved = path.resolve(audioPath);
       const dir = path.dirname(resolved);
       const base = path.basename(resolved, path.extname(resolved)).toLowerCase();
       const entries = fs.readdirSync(dir);
       const match = entries.find((e) => e.toLowerCase() === `${base}.lrc`);
-      return match ? readLyricsSafe(path.join(dir, match)) : null;
+      return match && isRegularSidecar(path.join(dir, match)) ? readLyricsSafe(path.join(dir, match)) : null;
     } catch {
       return null;
     }
+  });
+
+  handleTrustedIpc('media:saveEditedImage', async (_event, payload: { data: Uint8Array; name: string; format: 'png' | 'jpg' | 'webp' }) => {
+    if (!payload || !['png', 'jpg', 'webp'].includes(payload.format) ||
+        typeof payload.name !== 'string' || !(payload.data instanceof Uint8Array) ||
+        payload.data.byteLength === 0 || payload.data.byteLength > 128 * 1024 * 1024) {
+      throw new Error('Invalid edited image');
+    }
+    const name = payload.name.replace(/[^\p{L}\p{N} ._-]/gu, '_').replace(/^\.+/, '').slice(0, 100) || 'Sapira';
+    const result = await dialog.showSaveDialog({
+      defaultPath: path.join(app.getPath('pictures'), `${name}-edit.${payload.format}`),
+      filters: [{ name: payload.format.toUpperCase(), extensions: [payload.format] }],
+    });
+    if (result.canceled || !result.filePath) return false;
+    await fs.promises.writeFile(result.filePath, payload.data);
+    return true;
   });
 
   handleTrustedIpc(
@@ -933,6 +1018,7 @@ app.whenReady().then(() => {
   );
 
   setupApplicationMenu();
+  restoreMediaApprovals();
   registerMediaProtocol();
   registerIpcHandlers();
   createWindow();

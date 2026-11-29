@@ -1,4 +1,4 @@
-export type MediaKind = 'video' | 'audio';
+export type MediaKind = 'video' | 'audio' | 'image';
 export type RepeatMode = 'off' | 'all' | 'one';
 export type AspectMode = 'fit' | 'fill' | '16:9' | '21:9';
 export type SubtitleSize = 'sm' | 'md' | 'lg';
@@ -99,6 +99,12 @@ export interface SubtitleFilePayload {
   content: string;
 }
 
+export interface ScannedFolder {
+  path: string;
+  name: string;
+  items: ScannedMediaFile[];
+}
+
 export interface ScannedMediaFile {
   path: string;
   name: string;
@@ -130,9 +136,8 @@ export interface MediaTrack {
 export interface SapiraBridge {
   platform: string;
   openFiles: () => Promise<ScannedMediaFile[]>;
-  openFolder: () => Promise<ScannedMediaFile[]>;
-  inspectPaths: (paths: string[]) => Promise<ScannedMediaFile[]>;
-  getPathForFile: (file: File) => string;
+  openFolder: () => Promise<ScannedFolder | null>;
+  inspectDroppedMedia: () => Promise<ScannedMediaFile[]>;
   toMediaUrl: (filePath: string) => string;
   probeMedia: (filePath: string) => Promise<MediaProbeResult>;
   getTranscodeUrl: (params: {
@@ -155,10 +160,9 @@ export interface SapiraBridge {
   readAudioMetadata: (filePath: string) => Promise<AudioMetadata>;
   openSubtitle: () => Promise<SubtitleFilePayload | null>;
   findSubtitleForVideo: (videoPath: string) => Promise<SubtitleFilePayload | null>;
-  readSubtitleFile: (filePath: string) => Promise<SubtitleFilePayload | null>;
   openLyrics: () => Promise<SubtitleFilePayload | null>;
   findLyricsForAudio: (audioPath: string) => Promise<SubtitleFilePayload | null>;
-  readLyricsFile: (filePath: string) => Promise<SubtitleFilePayload | null>;
+  saveEditedImage: (payload: { data: Uint8Array; name: string; format: 'png' | 'jpg' | 'webp' }) => Promise<boolean>;
   saveScreenshot: (payload: {
     dataUrl: string;
     trackName: string;

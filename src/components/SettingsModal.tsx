@@ -292,6 +292,11 @@ export function SettingsModal({
               </button>
             </div>
           </div>
+
+          <div className="settings-section">
+            <div className="settings-section-title" role="heading" aria-level={3}>{t.creditsSection}</div>
+            <p className="setting-desc">{t.aiCredit}</p>
+          </div>
         </div>
 
         <div className="settings-footer">

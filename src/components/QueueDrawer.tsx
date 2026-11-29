@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   Film,
   FolderOpen,
   Globe,
+  ImageIcon,
   ListPlus,
   Music,
   Play,
@@ -18,12 +19,13 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { MediaTrack } from '../types/media';
+import { FolderImages } from './FolderImages';
+import type { MediaTrack, ScannedFolder, ScannedMediaFile } from '../types/media';
 import { formatFileSize } from '../utils/format';
 import type { SavedPlaylist } from '../utils/playlists';
 import type { RecentMediaEntry } from '../utils/recents';
 
-type DrawerTab = 'queue' | 'playlists' | 'recents';
+type DrawerTab = 'queue' | 'playlists' | 'recents' | 'images';
 type MediaFilter = 'all' | 'audio' | 'video';
 
 interface QueueDrawerProps {
@@ -33,6 +35,10 @@ interface QueueDrawerProps {
   isPlaying: boolean;
   playlists: SavedPlaylist[];
   recents: RecentMediaEntry[];
+  folder: ScannedFolder | null;
+  language: string;
+  onStartSlideshow: (items: ScannedMediaFile[]) => void;
+  onSelectFolderItem: (item: ScannedMediaFile) => void;
   onClose: () => void;
   onSelect: (index: number) => void;
   onMoveTrack: (fromIndex: number, toIndex: number) => void;
@@ -60,6 +66,10 @@ export const QueueDrawer = memo(function QueueDrawer({
   isPlaying,
   playlists,
   recents,
+  folder,
+  language,
+  onSelectFolderItem,
+  onStartSlideshow,
   onClose,
   onSelect,
   onMoveTrack,
@@ -80,6 +90,10 @@ export const QueueDrawer = memo(function QueueDrawer({
   onClearRecents,
 }: QueueDrawerProps) {
   const [tab, setTab] = useState<DrawerTab>('queue');
+  useEffect(() => {
+    if (folder?.items.some((item) => item.kind === 'image')) setTab('images');
+  }, [folder]);
+
   const [filter, setFilter] = useState<MediaFilter>('all');
   const [search, setSearch] = useState('');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
@@ -166,6 +180,9 @@ export const QueueDrawer = memo(function QueueDrawer({
               }}
             >
               Recents
+            </button>
+            <button className={`drawer-tab ${tab === 'images' ? 'active' : ''}`} onClick={() => setTab('images')}>
+              {language === 'ro' ? 'Imagini' : 'Images'}
             </button>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close library">
@@ -310,7 +327,9 @@ export const QueueDrawer = memo(function QueueDrawer({
                       onClick={() => onSelect(originalIndex)}
                     >
                       <div className="queue-item-icon">
-                        {active ? (
+                        {track.kind === 'image' ? (
+                          <ImageIcon size={15} />
+                        ) : active ? (
                           <div className={`eq-bars ${!isPlaying ? 'paused' : ''}`}>
                             <span />
                             <span />
@@ -590,7 +609,7 @@ export const QueueDrawer = memo(function QueueDrawer({
                     onClick={() => onPlayPlaylist(activePlaylist.id, originalIndex)}
                   >
                     <div className="queue-item-icon">
-                      {track.kind === 'video' ? <Film size={15} /> : <Music size={15} />}
+                      {track.kind === 'video' ? <Film size={15} /> : track.kind === 'image' ? <ImageIcon size={15} /> : <Music size={15} />}
                     </div>
 
                     <div className="queue-item-info">
@@ -618,6 +637,10 @@ export const QueueDrawer = memo(function QueueDrawer({
               </div>
             )}
           </>
+        )}
+
+        {tab === 'images' && (
+          <FolderImages folder={folder} language={language} onSelect={onSelectFolderItem} onStartSlideshow={onStartSlideshow} onOpenFolder={onAddFolder} />
         )}
 
         {tab === 'recents' && (
@@ -652,6 +675,8 @@ export const QueueDrawer = memo(function QueueDrawer({
                     <div className="queue-item-icon">
                       {item.isRemote ? (
                         <Globe size={15} />
+                      ) : item.kind === 'image' ? (
+                        <ImageIcon size={15} />
                       ) : item.kind === 'video' ? (
                         <Film size={15} />
                       ) : (

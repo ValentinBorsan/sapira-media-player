@@ -1,11 +1,18 @@
+/// <reference lib="dom" />
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 export interface ScannedMediaFile {
   path: string;
   name: string;
   ext: string;
-  kind: 'video' | 'audio';
+  kind: 'video' | 'audio' | 'image';
   size: number;
+}
+
+interface ScannedFolder {
+  path: string;
+  name: string;
+  items: ScannedMediaFile[];
 }
 
 export interface AudioMetadata {
@@ -22,19 +29,20 @@ export interface SubtitleFilePayload {
   content: string;
 }
 
+let droppedMedia: Promise<ScannedMediaFile[]> = Promise.resolve([]);
+window.addEventListener('drop', (event) => {
+  if (!event.isTrusted || !event.dataTransfer) return;
+  const paths = Array.from(event.dataTransfer.files, (file) => webUtils.getPathForFile(file)).filter(Boolean);
+  droppedMedia = paths.length
+    ? ipcRenderer.invoke('media:inspectDroppedPaths', paths).catch(() => [])
+    : Promise.resolve([]);
+}, true);
+
 const sapiraApi = {
   platform: process.platform,
   openFiles: (): Promise<ScannedMediaFile[]> => ipcRenderer.invoke('dialog:openFiles'),
-  openFolder: (): Promise<ScannedMediaFile[]> => ipcRenderer.invoke('dialog:openFolder'),
-  inspectPaths: (paths: string[]): Promise<ScannedMediaFile[]> =>
-    ipcRenderer.invoke('media:inspectPaths', paths),
-  getPathForFile: (file: File): string => {
-    try {
-      return webUtils.getPathForFile(file);
-    } catch {
-      return '';
-    }
-  },
+  openFolder: (): Promise<ScannedFolder | null> => ipcRenderer.invoke('dialog:openFolder'),
+  inspectDroppedMedia: (): Promise<ScannedMediaFile[]> => droppedMedia,
   toMediaUrl: (filePath: string): string =>
     `sapira-media://local/?path=${encodeURIComponent(filePath)}`,
   probeMedia: (filePath: string) => ipcRenderer.invoke('media:probe', filePath),
@@ -62,14 +70,11 @@ const sapiraApi = {
     ipcRenderer.invoke('dialog:openSubtitle'),
   findSubtitleForVideo: (videoPath: string): Promise<SubtitleFilePayload | null> =>
     ipcRenderer.invoke('subtitle:findForVideo', videoPath),
-  readSubtitleFile: (filePath: string): Promise<SubtitleFilePayload | null> =>
-    ipcRenderer.invoke('subtitle:readFile', filePath),
   openLyrics: (): Promise<SubtitleFilePayload | null> =>
     ipcRenderer.invoke('dialog:openLyrics'),
   findLyricsForAudio: (audioPath: string): Promise<SubtitleFilePayload | null> =>
     ipcRenderer.invoke('lyrics:findForAudio', audioPath),
-  readLyricsFile: (filePath: string): Promise<SubtitleFilePayload | null> =>
-    ipcRenderer.invoke('lyrics:readFile', filePath),
+  saveEditedImage: (payload: { data: Uint8Array; name: string; format: 'png' | 'jpg' | 'webp' }): Promise<boolean> => ipcRenderer.invoke('media:saveEditedImage', payload),
   saveScreenshot: (payload: {
     dataUrl: string;
     trackName: string;

@@ -47,7 +47,7 @@ interface VerifiedStreamPreset {
   title: string;
   subtitle: string;
   url: string;
-  kind: MediaKind;
+  kind: Exclude<MediaKind, 'image'>;
 }
 
 const VERIFIED_STREAMS: VerifiedStreamPreset[] = [

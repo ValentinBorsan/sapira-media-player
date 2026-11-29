@@ -84,6 +84,8 @@ export interface UiStrings {
   subSizeLabel: string;
   subSizeDesc: string;
   interfaceSection: string;
+  creditsSection: string;
+  aiCredit: string;
   hudDelayLabel: string;
   hudDelayDesc: string;
   never: string;
@@ -137,6 +139,8 @@ export const STRINGS: Record<SapiraLanguage, UiStrings> = {
     subSizeLabel: 'Dimensiune subtitrare',
     subSizeDesc: 'Mărimea implicită a textului',
     interfaceSection: 'Interfață & Audio',
+    creditsSection: 'Credite',
+    aiCredit: 'Instrumente de inteligență artificială au fost folosite la proiectarea și implementarea aplicației Sapira Media Player.',
     hudDelayLabel: 'Ascundere automată HUD',
     hudDelayDesc: 'Ascunde controalele în timpul redării video',
     never: 'Niciodată',
@@ -188,6 +192,8 @@ export const STRINGS: Record<SapiraLanguage, UiStrings> = {
     subSizeLabel: 'Subtitle size',
     subSizeDesc: 'Default caption scale',
     interfaceSection: 'Interface & Audio',
+    creditsSection: 'Credits',
+    aiCredit: 'Artificial intelligence tools helped design and implement Sapira Media Player.',
     hudDelayLabel: 'HUD auto-hide delay',
     hudDelayDesc: 'Hide controls during video playback',
     never: 'Never',

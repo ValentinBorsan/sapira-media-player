@@ -84,7 +84,11 @@ const FORCE_TRANSCODE_EXTS = new Set([
 let cachedFfmpegPath: string | null | undefined;
 let cachedFfprobePath: string | null | undefined;
 let serverPort = 0;
-const sessionToken = crypto.randomBytes(16).toString('hex');
+const streamSigningKey = crypto.randomBytes(32);
+
+function signStreamQuery(query: URLSearchParams): string {
+  return crypto.createHmac('sha256', streamSigningKey).update(query.toString()).digest('hex');
+}
 const activeFfmpegProcs = new Set<ChildProcess>();
 let activeStreamKey = '';
 let transcodeServer: http.Server | null = null;
@@ -416,7 +420,11 @@ export function startTranscodeServer(): Promise<number> {
         }
 
         const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${serverPort}`);
-        if (reqUrl.pathname !== '/stream' || reqUrl.searchParams.get('token') !== sessionToken) {
+        const signature = reqUrl.searchParams.get('token') ?? '';
+        reqUrl.searchParams.delete('token');
+        const signed = /^[0-9a-f]{64}$/.test(signature) &&
+          crypto.timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(signStreamQuery(reqUrl.searchParams), 'hex'));
+        if (reqUrl.pathname !== '/stream' || !signed || (req.method !== 'GET' && req.method !== 'HEAD')) {
           res.writeHead(403, corsHeaders);
           res.end('Forbidden');
           return;
@@ -597,7 +605,6 @@ export async function buildTranscodeStreamUrl(params: {
 }): Promise<string> {
   const port = await startTranscodeServer();
   const q = new URLSearchParams({
-    token: sessionToken,
     path: params.filePath,
     kind: params.kind,
     start: String(params.startSeconds ?? 0),
@@ -605,6 +612,7 @@ export async function buildTranscodeStreamUrl(params: {
     copyVideo: params.copyVideo ? '1' : '0',
     t: String(Date.now()),
   });
+  q.set('token', signStreamQuery(q));
   return `http://127.0.0.1:${port}/stream?${q.toString()}`;
 }
 

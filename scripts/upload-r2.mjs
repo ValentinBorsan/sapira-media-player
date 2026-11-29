@@ -247,6 +247,12 @@ async function uploadMultipartFile({ workerUrl, secret, localPath, key, contentT
 async function main() {
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   const version = pkg.version || '0.1.0';
+  const releaseDir = process.env.SAPIRA_RELEASE_DIR || 'release';
+  const releasePrefix = process.env.SAPIRA_RELEASE_PREFIX || `v${version}`;
+  if (!/^v\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?$/.test(releasePrefix)) {
+    throw new Error('Invalid SAPIRA_RELEASE_PREFIX');
+  }
+  const onlyDesktop = process.argv.includes('--only-desktop');
   const token = resolveAuthToken();
   const oneTimeSecret = crypto.randomBytes(32).toString('hex');
 
@@ -255,57 +261,62 @@ async function main() {
 
   const allFiles = [
     {
-      local: `release/Sapira-Media-Player-${version}-arm64.dmg`,
-      key: `v${version}/Sapira-Media-Player-${version}-arm64.dmg`,
+      local: `${releaseDir}/Sapira-Media-Player-${version}-arm64.dmg`,
+      key: `${releasePrefix}/Sapira-Media-Player-${version}-arm64.dmg`,
       type: 'application/x-apple-diskimage',
     },
     {
-      local: `release/Sapira-Media-Player-${version}-x64.dmg`,
-      key: `v${version}/Sapira-Media-Player-${version}-x64.dmg`,
+      local: `${releaseDir}/Sapira-Media-Player-${version}-x64.dmg`,
+      key: `${releasePrefix}/Sapira-Media-Player-${version}-x64.dmg`,
       type: 'application/x-apple-diskimage',
     },
     {
-      local: `release/Sapira-Media-Player-Setup-${version}-x64.exe`,
-      key: `v${version}/Sapira-Media-Player-Setup-${version}-x64.exe`,
+      local: `${releaseDir}/Sapira-Media-Player-Setup-${version}-x64.exe`,
+      key: `${releasePrefix}/Sapira-Media-Player-Setup-${version}-x64.exe`,
       type: 'application/vnd.microsoft.portable-executable',
     },
     {
-      local: `release/Sapira-Media-Player-Portable-${version}-x64.exe`,
-      key: `v${version}/Sapira-Media-Player-Portable-${version}-x64.exe`,
+      local: `${releaseDir}/Sapira-Media-Player-Portable-${version}-x64.exe`,
+      key: `${releasePrefix}/Sapira-Media-Player-Portable-${version}-x64.exe`,
       type: 'application/vnd.microsoft.portable-executable',
     },
-    ...(fs.existsSync(`release/Sapira-Media-Player-${version}-x86_64.AppImage`)
+    ...(fs.existsSync(`${releaseDir}/Sapira-Media-Player-${version}-x86_64.AppImage`)
       ? [
           {
-            local: `release/Sapira-Media-Player-${version}-x86_64.AppImage`,
-            key: `v${version}/Sapira-Media-Player-${version}-x86_64.AppImage`,
+            local: `${releaseDir}/Sapira-Media-Player-${version}-x86_64.AppImage`,
+            key: `${releasePrefix}/Sapira-Media-Player-${version}-x86_64.AppImage`,
             type: 'application/vnd.appimage',
           },
         ]
       : []),
-    ...(fs.existsSync(`release/Sapira-Media-Player-${version}-amd64.deb`)
+    ...(fs.existsSync(`${releaseDir}/Sapira-Media-Player-${version}-amd64.deb`)
       ? [
           {
-            local: `release/Sapira-Media-Player-${version}-amd64.deb`,
-            key: `v${version}/Sapira-Media-Player-${version}-amd64.deb`,
+            local: `${releaseDir}/Sapira-Media-Player-${version}-amd64.deb`,
+            key: `${releasePrefix}/Sapira-Media-Player-${version}-amd64.deb`,
             type: 'application/vnd.debian.binary-package',
           },
         ]
       : []),
-    ...(fs.existsSync(`release/Sapira-Media-Player-Full-${version}-android.apk`)
+    ...(fs.existsSync(`${releaseDir}/Sapira-Media-Player-Full-${version}-android.apk`)
       ? [
           {
-            local: `release/Sapira-Media-Player-Full-${version}-android.apk`,
-            key: `v${version}/Sapira-Media-Player-Full-${version}-android.apk`,
+            local: `${releaseDir}/Sapira-Media-Player-Full-${version}-android.apk`,
+            key: `${releasePrefix}/Sapira-Media-Player-Full-${version}-android.apk`,
             type: 'application/vnd.android.package-archive',
           },
         ]
       : []),
-    ...(fs.existsSync('release/SHA256SUMS.txt')
+    ...(fs.existsSync(`${releaseDir}/Sapira Media Player-${version}-arm64-mac.zip`) ? [{
+      local: `${releaseDir}/Sapira Media Player-${version}-arm64-mac.zip`,
+      key: `${releasePrefix}/Sapira Media Player-${version}-arm64-mac.zip`,
+      type: 'application/zip',
+    }] : []),
+    ...(fs.existsSync(`${releaseDir}/SHA256SUMS.txt`)
       ? [
           {
-            local: 'release/SHA256SUMS.txt',
-            key: `v${version}/SHA256SUMS.txt`,
+            local: `${releaseDir}/SHA256SUMS.txt`,
+            key: `${releasePrefix}/SHA256SUMS.txt`,
             type: 'text/plain; charset=utf-8',
           },
         ]
@@ -321,7 +332,7 @@ async function main() {
             f.local.endsWith('.deb') ||
             f.local.endsWith('SHA256SUMS.txt')
         )
-      : allFiles;
+      : onlyDesktop ? allFiles.filter((f) => !f.local.endsWith('.apk')) : allFiles;
 
   console.log('Provisioning temporary R2 multipart edge uploader...');
   const workerUrl = await deployTempUploaderWorker(token, oneTimeSecret);
@@ -332,7 +343,7 @@ async function main() {
         throw new Error(`Missing installer file: ${item.local}`);
       }
       const sizeMb = (fs.statSync(item.local).size / (1024 * 1024)).toFixed(1);
-      console.log(`\nUploading ${item.local} (${sizeMb} MB) in 20MB multipart chunks...`);
+      console.log(`\nUploading ${item.local} (${sizeMb} MB) in multipart chunks...`);
       await uploadMultipartFile({
         workerUrl,
         secret: oneTimeSecret,
@@ -342,7 +353,7 @@ async function main() {
       });
       console.log(`\n✓ Live: ${PUBLIC_DOMAIN}/${item.key}`);
     }
-    console.log('\nAll 4 installers uploaded to Cloudflare R2!');
+    console.log(`\nUploaded ${files.length} files to Cloudflare R2.`);
   } finally {
     console.log('Cleaning up temporary uploader Worker...');
     await deleteTempUploaderWorker(token);

@@ -1,3 +1,5 @@
+import type { ScannedFolder, ScannedMediaFile } from './types/media';
+import { ImageStage } from './components/ImageStage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type Hls from 'hls.js';
 import { AmbilightCanvas } from './components/AmbilightCanvas';
@@ -120,6 +122,7 @@ export function App() {
   const [settings, setSettings] = useState<SapiraSettings>(() => loadSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [openedFolder, setOpenedFolder] = useState<ScannedFolder | null>(null);
   const [streamModalOpen, setStreamModalOpen] = useState(false);
   const [mediaInfoOpen, setMediaInfoOpen] = useState(false);
   const [contextMenuPos, setContextMenuPos] = useState<{ x: number; y: number } | null>(null);
@@ -151,6 +154,7 @@ export function App() {
   const [sleepFadeFactor, setSleepFadeFactor] = useState(1);
 
   const [queue, setQueue] = useState<MediaTrack[]>([]);
+  const [slideshow, setSlideshow] = useState<string[]>([]);
   const [currentIndex, setCurrentIndex] = useState<number>(-1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -372,6 +376,38 @@ export function App() {
     });
   }, []);
 
+  const startSlideshow = (items: ScannedMediaFile[]) => {
+    if (items.length < 2) return;
+    const nextQueue = [...queue];
+    const ids = items.map((item) => {
+      const existing = nextQueue.find((track) => track.path === item.path && track.kind === 'image');
+      if (existing) return existing.id;
+      const track = createTrackFromScanned(item);
+      nextQueue.push(track);
+      return track.id;
+    });
+    setQueue(nextQueue);
+    setCurrentIndex(nextQueue.findIndex((track) => track.id === ids[0]));
+    setSlideshow(ids);
+    setQueueOpen(false);
+  };
+
+  useEffect(() => {
+    if (slideshow.length === 0) return;
+    const position = currentTrack ? slideshow.indexOf(currentTrack.id) : -1;
+    if (position < 0) {
+      setSlideshow([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const nextId = slideshow[position + 1];
+      const nextIndex = queue.findIndex((track) => track.id === nextId);
+      if (nextIndex < 0) setSlideshow([]);
+      else setCurrentIndex(nextIndex);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [slideshow, currentTrack?.id, queue]);
+
   const handleOpenFiles = useCallback(async () => {
     if (window.sapira) {
       const items = await window.sapira.openFiles();
@@ -387,8 +423,11 @@ export function App() {
 
   const handleOpenFolder = useCallback(async () => {
     if (window.sapira) {
-      const items = await window.sapira.openFolder();
-      const tracks = items.map(createTrackFromScanned);
+      const folder = await window.sapira.openFolder();
+      if (!folder) return;
+      setOpenedFolder(folder);
+      if (folder.items.some((item) => item.kind === 'image')) setQueueOpen(true);
+      const tracks = folder.items.map(createTrackFromScanned);
       if (tracks.length > 0) {
         appendTracks(tracks);
         showOsd(`Added ${tracks.length} ${tracks.length === 1 ? 'file' : 'files'}`);
@@ -506,6 +545,14 @@ export function App() {
           isRemote: currentTrack.isRemote,
         })
       );
+    }
+
+    if (currentTrack.kind === 'image') {
+      setIsPlaying(false);
+      setCurrentTime(0);
+      setDuration(0);
+      setBuffered(0);
+      return;
     }
 
     let cancelled = false;
@@ -891,7 +938,7 @@ export function App() {
 
   const togglePlay = useCallback(() => {
     const el = mediaRef.current;
-    if (!el || !currentTrack) return;
+    if (!el || !currentTrack || currentTrack.kind === 'image') return;
     if (!currentTrack.isRemote) {
       ensureAudioAnalyser();
     }
@@ -1611,7 +1658,9 @@ export function App() {
         showOsd('Desktop folder picker required for persistent playlists', true);
         return;
       }
-      const items = await window.sapira.openFolder();
+      const folder = await window.sapira.openFolder();
+      if (!folder) return;
+      const { items } = folder;
       if (items.length === 0) {
         showOsd('No supported media found in folder');
         return;
@@ -1712,6 +1761,7 @@ export function App() {
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog.image-editor[open]')) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandPaletteOpen((v) => !v);
@@ -1750,6 +1800,13 @@ export function App() {
       }
 
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (currentTrack?.kind === 'image' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        if (e.key === 'ArrowLeft' && currentIndex > 0) setCurrentIndex(currentIndex - 1);
+        if (e.key === 'ArrowRight' && currentIndex < queue.length - 1) setCurrentIndex(currentIndex + 1);
+        return;
+      }
 
       switch (e.key) {
         case ' ':
@@ -1994,6 +2051,8 @@ export function App() {
   }, [
     bumpHud,
     commandPaletteOpen,
+    currentIndex,
+    queue.length,
     currentTrack,
     handleCycleAbLoop,
     handleCycleAspect,
@@ -2059,9 +2118,7 @@ export function App() {
     // Check if any dropped file is .lrc lyrics
     const lrcFile = files.find((f) => /\.lrc$/i.test(f.name));
     if (lrcFile) {
-      const content = window.sapira
-        ? (await window.sapira.readLyricsFile(window.sapira.getPathForFile(lrcFile)))?.content
-        : await lrcFile.text();
+      const content = await lrcFile.text().catch(() => '');
       if (content) {
         const parsed = parseLrc(content);
         if (parsed.lines.length > 0) {
@@ -2080,33 +2137,17 @@ export function App() {
     const nonSubFiles = files.filter((f) => !/\.(srt|vtt|ass|ssa|sub|lrc)$/i.test(f.name));
 
     if (subFile) {
-      if (window.sapira) {
-        const subPath = window.sapira.getPathForFile(subFile);
-        if (subPath) {
-          const payload = await window.sapira.readSubtitleFile(subPath);
-          if (payload) applySubtitlePayload(payload.name, payload.content);
-        }
-      } else {
-        const text = await subFile.text();
-        applySubtitlePayload(subFile.name, text);
-      }
+      const text = await subFile.text().catch(() => '');
+      if (text) applySubtitlePayload(subFile.name, text);
       if (nonSubFiles.length === 0) return;
     }
 
     if (window.sapira) {
-      const paths = nonSubFiles
-        .map((f) => window.sapira!.getPathForFile(f))
-        .filter((p): p is string => Boolean(p));
-
-      if (paths.length > 0) {
-        const scanned = await window.sapira.inspectPaths(paths);
-        const tracks = scanned.map(createTrackFromScanned);
-        if (tracks.length > 0) {
-          appendTracks(tracks);
-          showOsd(`Added ${tracks.length} ${tracks.length === 1 ? 'file' : 'files'}`);
-        } else if (!subFile) {
-          showOsd('No supported media files dropped', true);
-        }
+      const scanned = await window.sapira.inspectDroppedMedia();
+      const tracks = scanned.map(createTrackFromScanned);
+      if (tracks.length > 0) {
+        appendTracks(tracks);
+        showOsd(`Added ${tracks.length} ${tracks.length === 1 ? 'file' : 'files'}`);
         return;
       }
     }
@@ -2189,7 +2230,7 @@ export function App() {
         ref={fileInputRef}
         type="file"
         multiple
-        accept="video/*,audio/*"
+        accept="video/*,audio/*,.jpg,.jpeg,.png,.webp,.gif"
         style={{ display: 'none' }}
         onChange={handleBrowserFileInput}
       />
@@ -2324,7 +2365,7 @@ export function App() {
           }}
           onError={async () => {
             const errTrackId = currentTrack?.id;
-            if (!errTrackId) return;
+            if (!errTrackId || currentTrack.kind === 'image') return;
 
             if (currentTrack?.isRemote) {
               const el = mediaRef.current;
@@ -2422,6 +2463,19 @@ export function App() {
           }}
         />
 
+        {currentTrack?.kind === 'image' && (
+          <ImageStage
+            key={currentTrack.id}
+            track={currentTrack}
+            onStopSlideshow={slideshow.length ? () => setSlideshow([]) : undefined}
+            language={settings.language}
+            isFullscreen={isFullscreen}
+            onPrev={currentIndex > 0 ? () => setCurrentIndex(currentIndex - 1) : undefined}
+            onNext={currentIndex < queue.length - 1 ? () => setCurrentIndex(currentIndex + 1) : undefined}
+            onFullscreen={handleToggleFullscreen}
+          />
+        )}
+
         {activeCue && !miniMode && (
           <div className={`subtitle-layer ${effectiveHudVisible ? 'hud-raised' : ''}`}>
             <span className={`subtitle-text size-${subtitleSize}`}>{activeCue.text}</span>
@@ -2469,7 +2523,7 @@ export function App() {
           </>
         )}
 
-        {miniMode && (
+        {miniMode && currentTrack?.kind !== 'image' && (
           <MiniPlayer
             track={currentTrack}
             metadata={audioMeta}
@@ -2486,7 +2540,7 @@ export function App() {
         )}
       </main>
 
-      {currentTrack && !miniMode && (
+      {currentTrack && currentTrack.kind !== 'image' && !miniMode && (
         <PlayerControls
           visible={effectiveHudVisible}
           isVideoMode={isVideoMode}
@@ -2570,6 +2624,10 @@ export function App() {
         isPlaying={isPlaying}
         playlists={playlists}
         recents={recents}
+        folder={openedFolder}
+        onStartSlideshow={startSlideshow}
+        language={settings.language}
+        onSelectFolderItem={(item) => handlePlayRecent({ ...item, playedAt: Date.now() })}
         onClose={() => setQueueOpen(false)}
         onSelect={(idx) => setCurrentIndex(idx)}
         onMoveTrack={handleMoveTrack}

@@ -6,7 +6,8 @@
 const RELEASE_CONFIG = {
   version: '0.1.0',
   githubRepo: 'ValentinBorsan/sapira-media-player',
-  customDownloadBaseUrl: 'https://sapira-downloads.afterluma.workers.dev/dl/v0.1.0',
+  customDownloadBaseUrl: 'https://sapira-downloads.afterluma.workers.dev/dl/v0.1.0-photo2',
+  androidDownloadBaseUrl: 'https://sapira-downloads.afterluma.workers.dev/dl/v0.1.0-photo2',
   statsApiUrl: 'https://sapira-downloads.afterluma.workers.dev/stats',
   files: {
     macArm64: 'Sapira-Media-Player-0.1.0-arm64.dmg',
@@ -22,6 +23,28 @@ const RELEASE_CONFIG = {
 const I18N = {
   ro: {
     navPreview: 'Interfață',
+    featureLinkCinema: 'Explorează modul Cinema',
+    photoFeatureTitle: 'Vizualizează și editează fotografii',
+    photoFeatureDesc: 'Explorează folderele cu miniaturi și detalii pentru fiecare imagine. Sortează fotografiile, salvează-le la Favorite sau pornește o prezentare automată.',
+    photoFeatureEdit: 'Decupează, rotește, oglindește și reglează luminozitatea. Compară cu originalul, apoi salvează o copie separată în format PNG, JPG sau WebP.',
+    featureLinkAudio: 'Încearcă demonstrația audio',
+    featureLinkRadio: 'Explorează interfața radio',
+    demoInstrumental: 'PIESĂ INSTRUMENTALĂ ORIGINALĂ',
+    demoCueIntro: 'Un semnal prinde contur',
+    demoCuePulse: 'Pulsul își găsește ritmul',
+    demoCuePrism: 'Lumina se desparte prin prismă',
+    demoCueOutro: 'Ecoul se pierde în noapte',
+    demoHint: 'Apasă Redare pentru a asculta',
+    demoSpectrum: 'Spectru în timp real',
+    demoError: 'Sunetul nu a pornit. Apasă din nou Redare.',
+    demoPlay: 'Redă piesa demo',
+    demoPause: 'Pune piesa pe pauză',
+    demoSeek: 'Poziția de redare',
+    demoPrevious: 'Secțiunea anterioară',
+    demoNext: 'Secțiunea următoare',
+    heroSound: 'Sunet animație',
+    pauseHero: 'Pauză animație',
+    playHero: 'Pornește animația',
     navFeatures: 'Funcții',
     navDownload: 'Descărcare',
     heroTitleLead: "Filme și muzică.",
@@ -29,12 +52,12 @@ const I18N = {
     heroSubtitle: "Redă filme, muzică fără pierderi și streamuri live pe macOS, Windows, Linux și Android.",
     ctaDownloadDefault: 'Descarcă Sapira',
     ctaDownloadMac: 'Alege versiunea macOS',
-    ctaDownloadWin: 'Descarcă pentru Windows',
+    ctaDownloadWin: 'Obține Sapira din Microsoft Store',
     ctaDownloadLinux: 'Alege versiunea Linux',
     ctaDownloadAndroid: 'Descarcă pentru Android (.apk)',
     ctaPreview: "Explorează interfața",
     checksumsLabel: "Sume de control SHA-256",
-    privacyPolicy: "Confidențialitate și semnarea codului",
+    privacyPolicy: "Politică de confidențialitate",
     modeAudio: 'Audio Core & Versuri',
     modeCinema: 'Cinema 4K & Ambilight',
     modeRadio: 'YouTube & 30k+ Radio',
@@ -68,10 +91,12 @@ const I18N = {
     downloadTitle: "Descarcă Sapira",
     downloadSub: "Alege versiunea pentru macOS, Windows, Linux sau Android.",
     downloadsTotalLabel: "descărcări totale",
+    downloadRecommended: "Pentru dispozitivul tău",
     downloadsOsSuffix: "descărcări",
     macDesc: 'Optimizat nativ pentru Apple Silicon (M1–M4) și procesoare Intel.',
     macGatekeeperNote: 'Prima rulare pe macOS (build open-source nesemnat Apple):',
-    winDesc: 'Instalator complet cu asocieri de fișiere sau versiune portabilă fără instalare.',
+    winDesc: 'Instalează din Microsoft Store sau descarcă direct instalatorul ori versiunea portabilă.',
+    winStore: 'Obține Sapira Media Player din Microsoft Store',
     optionalToolsNote: 'Opțional (pentru linkuri YouTube & transcodare AC3/DTS):',
     linuxDesc: 'AppImage universal pentru orice distribuție și pachet nativ .deb pentru Ubuntu, Debian & Mint.',
     linuxInstallNote: 'Fă executabil fișierul AppImage (suport Wayland & VA-API activ):',
@@ -82,14 +107,28 @@ const I18N = {
     androidPlaySub: 'În curând · Ediția oficială Play',
     androidInstallNote: 'APK semnat RSA-4096 · Poți trimite linkuri direct prin Share din YouTube către Sapira Full.',
     footerLicense: 'Licență MIT Open-Source',
+    footerProduct: 'Produs',
+    footerResources: 'Resurse',
+    footerReleases: 'Versiuni',
+    footerBackToTop: 'Înapoi sus',
     navAndroid: "Android",
     skipLink: "Sari la conținut",
     heroKicker: "PLAYER MEDIA OPEN-SOURCE",
     heroNote: "Gratuit sub licența MIT. Fără cont sau telemetrie.",
+    specCinema: "Cinema 4K",
+    specAudio: "Audio fără pierderi",
+    specLight: "Ambilight GPU",
+    specOpen: "MIT · fără telemetrie",
+    eyebrowPreview: "Interfață",
+    eyebrowFeatures: "Playerul",
+    eyebrowAndroid: "În mișcare",
+    eyebrowDownload: "Descarcă",
+    footerLine: "Un player liniștit pentru filme, muzică fără pierderi și radio live.",
     previewTitle: "Descoperă playerul.",
     previewIntro: "Explorează interfața desktop în această demonstrație interactivă.",
     showShortcuts: "Vezi comenzile rapide",
     androidTitle: "Sapira pe Android.",
+    androidPrismPlay: "Redă animația prismei",
     androidIntro: "Ia biblioteca cu tine. Reia un film de unde ai rămas, folosește gesturile în ecran complet sau ascultă cu ecranul blocat.",
     androidSource: "Explorează proiectul Android",
     installHelp: "Note de instalare",
@@ -99,6 +138,28 @@ const I18N = {
   },
   en: {
     navPreview: 'Interface',
+    featureLinkCinema: 'Explore Cinema mode',
+    photoFeatureTitle: 'View and edit photos',
+    photoFeatureDesc: 'Browse folders with thumbnails and image details. Sort photos, save favorites, or play a slideshow.',
+    photoFeatureEdit: 'Crop, rotate, mirror and adjust brightness. Compare with the original, then export a separate copy as PNG, JPG or WebP.',
+    featureLinkAudio: 'Try the audio demo',
+    featureLinkRadio: 'Explore the radio interface',
+    demoInstrumental: 'ORIGINAL INSTRUMENTAL',
+    demoCueIntro: 'A quiet signal emerges',
+    demoCuePulse: 'The pulse finds its rhythm',
+    demoCuePrism: 'Light splits through the prism',
+    demoCueOutro: 'The echo fades into the night',
+    demoHint: 'Press play to hear the demo',
+    demoSpectrum: 'Live spectrum',
+    demoError: 'Audio could not start. Try pressing play again.',
+    demoPlay: 'Play demo',
+    demoPause: 'Pause demo',
+    demoSeek: 'Playback position',
+    demoPrevious: 'Previous section',
+    demoNext: 'Next section',
+    heroSound: 'Animation sound',
+    pauseHero: 'Pause animation',
+    playHero: 'Play animation',
     navFeatures: 'Features',
     navDownload: 'Download',
     heroTitleLead: "Your media.",
@@ -106,12 +167,12 @@ const I18N = {
     heroSubtitle: "An open-source player for films, lossless music and live streams on macOS, Windows, Linux and Android.",
     ctaDownloadDefault: 'Download Sapira',
     ctaDownloadMac: 'Choose macOS build',
-    ctaDownloadWin: 'Download for Windows',
+    ctaDownloadWin: 'Get Sapira from Microsoft Store',
     ctaDownloadLinux: 'Choose Linux build',
     ctaDownloadAndroid: 'Download for Android (.apk)',
     ctaPreview: "Explore the interface",
     checksumsLabel: "SHA-256 checksums",
-    privacyPolicy: "Privacy & Code Signing Policy",
+    privacyPolicy: "Privacy Policy",
     modeAudio: 'Audio Core & Lyrics',
     modeCinema: '4K Cinema & Ambilight',
     modeRadio: 'YouTube & 30k+ Radio',
@@ -145,10 +206,12 @@ const I18N = {
     downloadTitle: "Download Sapira",
     downloadSub: "Choose the build for macOS, Windows, Linux, or Android.",
     downloadsTotalLabel: "total downloads",
+    downloadRecommended: "For your device",
     downloadsOsSuffix: "downloads",
     macDesc: 'Natively compiled for Apple Silicon (M1–M4) and Intel Macs.',
     macGatekeeperNote: 'First launch on macOS (unsigned open-source build):',
-    winDesc: 'Full NSIS setup installer with file associations or zero-install portable executable.',
+    winDesc: 'Install from Microsoft Store or download the standalone installer or portable edition.',
+    winStore: 'Get Sapira Media Player from the Microsoft Store',
     optionalToolsNote: 'Optional power tools (for YouTube links & AC3/DTS remux):',
     linuxDesc: 'Universal AppImage for any distro and native .deb package for Ubuntu, Debian & Mint.',
     linuxInstallNote: 'Make AppImage executable (Wayland & VA-API enabled):',
@@ -159,14 +222,28 @@ const I18N = {
     androidPlaySub: 'Coming soon · Official Play edition',
     androidInstallNote: 'Signed RSA-4096 release APK · Share links directly from YouTube to Sapira Full.',
     footerLicense: 'MIT Open-Source License',
+    footerProduct: 'Product',
+    footerResources: 'Resources',
+    footerReleases: 'Releases',
+    footerBackToTop: 'Back to top',
     navAndroid: "Android",
     skipLink: "Skip to content",
     heroKicker: "OPEN-SOURCE MEDIA PLAYER",
     heroNote: "Free under the MIT license. No account or telemetry.",
+    specCinema: "4K cinema",
+    specAudio: "Lossless audio",
+    specLight: "GPU Ambilight",
+    specOpen: "MIT · no telemetry",
+    eyebrowPreview: "Interface",
+    eyebrowFeatures: "The player",
+    eyebrowAndroid: "On the go",
+    eyebrowDownload: "Get Sapira",
+    footerLine: "A quiet player for films, lossless music, and live radio.",
     previewTitle: "Meet the player.",
     previewIntro: "Explore the desktop interface in this interactive preview.",
     showShortcuts: "View keyboard shortcuts",
     androidTitle: "Sapira on Android.",
+    androidPrismPlay: "Play prism animation",
     androidIntro: "Play your library on the go. Resume a film where you left off, use fullscreen gestures, or keep listening with the screen locked.",
     androidSource: "Explore the Android project",
     installHelp: "Installation notes",
@@ -188,7 +265,30 @@ const THEME_COLORS = {
   let currentLang = (localStorage.getItem('sapira.landing.lang') || 'en') === 'ro' ? 'ro' : 'en';
   let currentTheme = localStorage.getItem('sapira.landing.theme') || 'sapphire';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let previewPlaying = !reducedMotion.matches;
+  const hero = document.querySelector('.hero-inner');
+  const heroMotionToggle = document.getElementById('hero-motion-toggle');
+
+  function updateHeroMotionLabel() {
+    if (!hero || !heroMotionToggle) return;
+    const dict = I18N[currentLang];
+    heroMotionToggle.hidden = reducedMotion.matches;
+    heroMotionToggle.textContent = hero.hasAttribute('data-motion-paused') ? dict.playHero : dict.pauseHero;
+  }
+
+  if (hero && heroMotionToggle) {
+    heroMotionToggle.addEventListener('click', () => {
+      hero.toggleAttribute('data-motion-paused');
+      updateHeroMotionLabel();
+    });
+    reducedMotion.addEventListener('change', updateHeroMotionLabel);
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(([entry]) => {
+        hero.toggleAttribute('data-motion-offscreen', !entry.isIntersecting);
+      });
+      observer.observe(hero);
+    }
+  }
+
 
   const detectedOs = (() => {
     const ua = navigator.userAgent.toLowerCase();
@@ -205,6 +305,7 @@ const THEME_COLORS = {
     currentTheme = theme;
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('sapira.landing.theme', theme);
+    if (spectrumFrame === null) renderSpectrum();
     document.querySelectorAll('.theme-dot').forEach((btn) => {
       const active = btn.getAttribute('data-set-theme') === theme;
       btn.classList.toggle('active', active);
@@ -215,6 +316,8 @@ const THEME_COLORS = {
   function applyLanguage(lang) {
     currentLang = lang === 'en' ? 'en' : 'ro';
     document.documentElement.lang = currentLang;
+    updateHeroMotionLabel();
+    updatePreviewControls();
     localStorage.setItem('sapira.landing.lang', currentLang);
     const dict = I18N[currentLang];
 
@@ -247,8 +350,8 @@ const THEME_COLORS = {
     const repo = RELEASE_CONFIG.githubRepo.trim();
     const ghBase = repo ? `https://github.com/${repo}` : '';
 
-    const buildUrl = (fileName) => {
-      if (base) return `${base}/${fileName}`;
+    const buildUrl = (fileName, downloadBase = base) => {
+      if (downloadBase) return `${downloadBase}/${fileName}`;
       if (ghBase) return `${ghBase}/releases/latest/download/${fileName}`;
       return '#download';
     };
@@ -269,21 +372,21 @@ const THEME_COLORS = {
     if (winPort) winPort.href = buildUrl(RELEASE_CONFIG.files.winPortable);
     if (linuxAppImage) linuxAppImage.href = buildUrl(RELEASE_CONFIG.files.linuxAppImage);
     if (linuxDeb) linuxDeb.href = buildUrl(RELEASE_CONFIG.files.linuxDeb);
-    if (androidFull) androidFull.href = buildUrl(RELEASE_CONFIG.files.androidFull);
-    if (androidHero) androidHero.href = buildUrl(RELEASE_CONFIG.files.androidFull);
+    if (androidFull) androidFull.href = buildUrl(RELEASE_CONFIG.files.androidFull, RELEASE_CONFIG.androidDownloadBaseUrl);
+    if (androidHero) androidHero.href = buildUrl(RELEASE_CONFIG.files.androidFull, RELEASE_CONFIG.androidDownloadBaseUrl);
 
     if (detectedOs === 'mac') {
       document.getElementById('card-mac')?.classList.add('recommended');
       if (primaryCta) primaryCta.href = '#card-mac';
     } else if (detectedOs === 'windows') {
       document.getElementById('card-win')?.classList.add('recommended');
-      if (primaryCta) primaryCta.href = base || ghBase ? buildUrl(RELEASE_CONFIG.files.winSetup) : '#card-win';
+      if (primaryCta) primaryCta.href = document.getElementById('dl-win-store')?.href ?? '#card-win';
     } else if (detectedOs === 'linux') {
       document.getElementById('card-linux')?.classList.add('recommended');
       if (primaryCta) primaryCta.href = '#card-linux';
     } else if (detectedOs === 'android') {
       document.getElementById('card-android')?.classList.add('recommended');
-      if (primaryCta) primaryCta.href = base || ghBase ? buildUrl(RELEASE_CONFIG.files.androidFull) : '#card-android';
+      if (primaryCta) primaryCta.href = RELEASE_CONFIG.androidDownloadBaseUrl || ghBase ? buildUrl(RELEASE_CONFIG.files.androidFull, RELEASE_CONFIG.androidDownloadBaseUrl) : '#card-android';
     }
 
     if (ghBase) {
@@ -312,9 +415,6 @@ const THEME_COLORS = {
             if (x64Url && macX64) macX64.href = x64Url;
             if (setupUrl && winSetup) winSetup.href = setupUrl;
             if (portUrl && winPort) winPort.href = portUrl;
-            if (primaryCta) {
-              if (detectedOs === 'windows' && setupUrl) primaryCta.href = setupUrl;
-            }
           })
           .catch(() => {});
       }
@@ -363,13 +463,15 @@ const THEME_COLORS = {
         panel.classList.toggle('active', active);
         panel.hidden = !active;
       });
+      if (previewDock) previewDock.hidden = mode !== 'audio';
+      if (mode !== 'audio') previewAudio?.pause();
       if (codecBadge) {
         codecBadge.textContent =
           mode === 'cinema'
             ? 'MKV · HEVC 4K HDR · 24 FPS'
             : mode === 'radio'
               ? 'HLS / ICECAST · 256 KBPS LIVE'
-              : 'FLAC · 24-BIT / 96KHZ';
+              : 'MP3 · STEREO';
       }
       if (ambilightHalo) {
         ambilightHalo.classList.toggle('cinema-boost', mode === 'cinema');
@@ -377,18 +479,131 @@ const THEME_COLORS = {
     });
   });
 
-  // Play / Pause animation toggle
-  const playBtn = document.getElementById('mock-play-btn');
-  function updatePreviewButton() {
-    if (!playBtn) return;
-    playBtn.textContent = previewPlaying ? '❚❚' : '▶';
-    playBtn.setAttribute('aria-pressed', String(previewPlaying));
-  }
-  updatePreviewButton();
-  playBtn?.addEventListener('click', () => {
-    previewPlaying = !previewPlaying;
-    updatePreviewButton();
+  document.querySelectorAll('[data-preview-mode]').forEach(link => {
+    link.addEventListener('click', event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      modeTabs.find(tab => tab.dataset.mode === link.dataset.previewMode)?.click();
+    });
   });
+  document.querySelector('[data-open-shortcuts]')?.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const shortcuts = document.querySelector('.shortcut-disclosure');
+    if (shortcuts) shortcuts.open = true;
+  });
+
+  const androidVisual = document.querySelector('.android-visual');
+  const androidPrismButton = androidVisual?.querySelector('.android-prism-button');
+  androidPrismButton?.addEventListener('click', () => {
+    const expanded = androidVisual.classList.toggle('android-visual--zoomed');
+    androidPrismButton.setAttribute('aria-pressed', String(expanded));
+  });
+  if (androidVisual && 'IntersectionObserver' in window && !reducedMotion.matches) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      androidVisual.classList.add('android-visual--entered');
+      observer.disconnect();
+    }, { threshold: 0.25 });
+    observer.observe(androidVisual);
+  }
+
+  const previewDock = document.getElementById('preview-audio-controls');
+  const previewAudio = document.getElementById('preview-audio');
+  const playBtn = document.getElementById('mock-play-btn');
+  const seek = document.getElementById('preview-seek');
+  const previous = document.getElementById('preview-previous');
+  const next = document.getElementById('preview-next');
+  const previewTime = document.getElementById('preview-time');
+  const previewDuration = document.getElementById('preview-duration');
+  const previewError = document.getElementById('preview-audio-error');
+  const lyricLines = [...document.querySelectorAll('#panel-audio .lyric-line')];
+  const cues = [0, 8 * 60 / 104, 16 * 60 / 104, 24 * 60 / 104];
+  const heroSound = document.getElementById('hero-sound-toggle');
+  let audioContext;
+  let analyser;
+  let frequencyData;
+  let spectrumFrame = null;
+
+  function formatPreviewTime(time) {
+    const seconds = Math.floor(time || 0);
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+
+  function updatePreviewControls() {
+    if (!previewAudio || !playBtn) return;
+    const dict = I18N[currentLang];
+    const playing = !previewAudio.paused && !previewAudio.ended;
+    playBtn.textContent = playing ? '❚❚' : '▶';
+    playBtn.setAttribute('aria-label', playing ? dict.demoPause : dict.demoPlay);
+    seek?.setAttribute('aria-label', dict.demoSeek);
+    previous?.setAttribute('aria-label', dict.demoPrevious);
+    next?.setAttribute('aria-label', dict.demoNext);
+  }
+
+  function updatePreviewPosition() {
+    if (!previewAudio || !seek) return;
+    const { currentTime, duration } = previewAudio;
+    const active = cues.reduce((index, cue, i) => currentTime >= cue ? i : index, 0);
+    const ready = Number.isFinite(duration) && duration > 0;
+    seek.disabled = !ready;
+    if (ready) seek.max = String(duration);
+    seek.value = String(currentTime);
+    seek.setAttribute('aria-valuetext', formatPreviewTime(currentTime));
+    if (previewTime) previewTime.textContent = formatPreviewTime(currentTime);
+    if (previewDuration && ready) previewDuration.textContent = formatPreviewTime(duration);
+    if (previous) previous.disabled = !ready || (active === 0 && currentTime < 1);
+    if (next) next.disabled = !ready || active === cues.length - 1;
+    lyricLines.forEach((line, i) => {
+      line.classList.toggle('active', i === active);
+      line.classList.toggle('past', i < active);
+      if (i === active) line.setAttribute('aria-current', 'true');
+      else line.removeAttribute('aria-current');
+    });
+  }
+
+  if (previewAudio && playBtn) {
+    playBtn.addEventListener('click', async () => {
+      if (!previewAudio.paused) {
+        previewAudio.pause();
+        return;
+      }
+      if (previewError) previewError.hidden = true;
+      try {
+        if (heroSound?.getAttribute('aria-pressed') === 'true') heroSound.click();
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext && !audioContext) {
+          audioContext = new AudioContext();
+          analyser = audioContext.createAnalyser();
+          analyser.fftSize = 2048;
+          analyser.smoothingTimeConstant = 0.72;
+          frequencyData = new Uint8Array(analyser.frequencyBinCount);
+          audioContext.createMediaElementSource(previewAudio).connect(analyser);
+          analyser.connect(audioContext.destination);
+        }
+        if (previewAudio.ended) previewAudio.currentTime = 0;
+        await Promise.all([audioContext?.resume(), previewAudio.play()]);
+      } catch {
+        if (previewAudio.paused && previewError) previewError.hidden = false;
+      }
+    });
+    seek?.addEventListener('input', () => { previewAudio.currentTime = Number(seek.value); });
+    previous?.addEventListener('click', () => {
+      previewAudio.currentTime = cues.filter(cue => cue < previewAudio.currentTime - 0.75).at(-1) ?? 0;
+    });
+    next?.addEventListener('click', () => {
+      previewAudio.currentTime = cues.find(cue => cue > previewAudio.currentTime + 0.01) ?? previewAudio.currentTime;
+    });
+    ['loadedmetadata', 'timeupdate', 'seeked'].forEach(event => previewAudio.addEventListener(event, updatePreviewPosition));
+    ['play', 'pause', 'ended'].forEach(event => previewAudio.addEventListener(event, () => {
+      updatePreviewControls();
+      if (spectrumFrame === null) renderSpectrum();
+    }));
+    heroSound?.addEventListener('click', () => {
+      if (heroSound.getAttribute('aria-pressed') === 'true') previewAudio.pause();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) previewAudio.pause();
+    });
+  }
 
   // Copy CLI helper buttons
   document.querySelectorAll('.copy-btn').forEach((btn) => {
@@ -408,9 +623,12 @@ const THEME_COLORS = {
   // Animated Radial Spectrum Canvas in Audio Core preview
   const canvas = document.getElementById('spectrum-canvas');
   const ctx = canvas instanceof HTMLCanvasElement ? canvas.getContext('2d') : null;
-  let phase = 0;
+
 
   function renderSpectrum() {
+    spectrumFrame = null;
+    const active = analyser && previewAudio && !previewAudio.paused && !reducedMotion.matches;
+    if (active) analyser.getByteFrequencyData(frequencyData);
     if (ctx && canvas instanceof HTMLCanvasElement) {
       const w = canvas.width;
       const h = canvas.height;
@@ -425,7 +643,6 @@ const THEME_COLORS = {
 
       const bars = 64;
       const innerR = 92;
-      if (previewPlaying) phase += 0.045;
 
       ctx.strokeStyle = grad;
       ctx.lineWidth = 2.6;
@@ -433,11 +650,9 @@ const THEME_COLORS = {
 
       for (let i = 0; i < bars; i++) {
         const angle = (i / bars) * Math.PI * 2 - Math.PI / 2;
-        const wave = previewPlaying
-          ? 0.35 +
-            0.35 * Math.sin(phase * 1.8 + i * 0.32) +
-            0.3 * Math.cos(phase * 2.7 - i * 0.19)
-          : 0.14;
+        const mirrored = Math.min(i, bars - i) / (bars / 2);
+        const bin = Math.round(2 * 155 ** mirrored);
+        const wave = active ? (frequencyData[bin] / 255) ** 1.35 : 0.06;
         const len = 8 + Math.max(2, wave * 34);
         const x1 = cx + Math.cos(angle) * innerR;
         const y1 = cy + Math.sin(angle) * innerR;
@@ -452,8 +667,12 @@ const THEME_COLORS = {
       }
       ctx.globalAlpha = 1;
     }
-    requestAnimationFrame(renderSpectrum);
+    if (active) spectrumFrame = requestAnimationFrame(renderSpectrum);
   }
+
+  reducedMotion.addEventListener('change', () => {
+    if (spectrumFrame === null) renderSpectrum();
+  });
 
   let downloadStats = null;
 
@@ -554,5 +773,5 @@ const THEME_COLORS = {
   applyLanguage(currentLang);
   wireDownloadLinks();
   loadDownloadStats();
-  requestAnimationFrame(renderSpectrum);
+  updatePreviewPosition();
 })();

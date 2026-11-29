@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
@@ -166,6 +167,7 @@ fun SapiraApp(
     val theme = state.theme
     val currentTrack = state.currentTrack
 
+    var photosOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var section by remember { mutableStateOf(NavSection.STAGE) }
     var settingsSheetOpen by remember { mutableStateOf(false) }
     var streamModalOpen by remember { mutableStateOf(false) }
@@ -272,6 +274,11 @@ fun SapiraApp(
         return
     }
 
+    if (photosOpen) {
+        PhotoLibrary(ro = state.language.code == "ro", onClose = { photosOpen = false })
+        return
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -337,6 +344,9 @@ fun SapiraApp(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onPickMediaFiles) {
                         Icon(Icons.Rounded.FolderOpen, contentDescription = t.openFiles, tint = Color.White)
+                    }
+                    IconButton(onClick = { photosOpen = true }) {
+                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = if (state.language.code == "ro") "Fotografii" else "Photos", tint = Color.White)
                     }
                     IconButton(onClick = { streamModalOpen = true }) {
                         Icon(Icons.Rounded.Language, contentDescription = t.openStream, tint = Color.White)

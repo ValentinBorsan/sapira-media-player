@@ -43,6 +43,8 @@ export const AUDIO_EXTS = new Set([
   'amr',
 ]);
 
+const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
+
 export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 export function formatTime(seconds: number): string {
@@ -77,6 +79,7 @@ export function inferMediaKind(filename: string, mimeType = ''): MediaKind | nul
   if (ext === 'm3u8') return 'video';
   if (VIDEO_EXTS.has(ext)) return 'video';
   if (AUDIO_EXTS.has(ext)) return 'audio';
+  if (IMAGE_EXTS.has(ext)) return 'image';
   if (mimeType.startsWith('video/')) return 'video';
   if (mimeType.startsWith('audio/')) return 'audio';
   return null;
