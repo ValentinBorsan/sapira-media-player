@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   flatpak-x64:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -16,6 +16,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder desktop-file-utils appstream binutils
+          flatpak --version
+          flatpak-builder --version
+          dpkg --compare-versions "$(dpkg-query -W -f='${Version}' flatpak-builder)" ge 1.4
       - name: Install locked dependencies
         run: npm ci
       - name: Build local Flatpak
