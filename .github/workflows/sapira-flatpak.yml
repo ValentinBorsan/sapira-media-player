@@ -1,0 +1,31 @@
+name: Sapira Flatpak (test build)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  flatpak-x64:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Install Linux packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder desktop-file-utils appstream binutils
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build local Flatpak
+        run: bash scripts/sapira-flatpak-build.sh
+      - name: Upload test bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: sapira-flatpak-x86_64
+          path: |
+            release-flatpak/v*/*.flatpak
+            release-flatpak/v*/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7

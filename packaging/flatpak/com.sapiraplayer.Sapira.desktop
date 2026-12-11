@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sapira Media Player
+Comment=Play local audio and video
+Comment[ro]=Redă fișiere audio și video locale
+Comment[it]=Riproduci file audio e video locali
+Exec=sapira
+Icon=com.sapiraplayer.Sapira
+Terminal=false
+Categories=AudioVideo;Audio;Video;Player;
+StartupWMClass=com.sapiraplayer.Sapira

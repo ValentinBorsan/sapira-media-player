@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.sapiraplayer.Sapira</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Sapira Media Player</name>
+  <summary>Play local audio and video</summary>
+  <summary xml:lang="ro">Redă fișiere audio și video locale</summary>
+  <summary xml:lang="it">Riproduci file audio e video locali</summary>
+  <developer id="com.sapiraplayer"><name>Valentin Borșan</name></developer>
+  <description>
+    <p>Sapira Media Player is a free and open-source desktop media player for listening to music and watching videos.</p>
+    <p xml:lang="ro">Sapira Media Player este un player multimedia gratuit și open-source pentru muzică și videoclipuri.</p>
+    <p xml:lang="it">Sapira Media Player è un lettore multimediale gratuito e open source per musica e video.</p>
+  </description>
+  <launchable type="desktop-id">com.sapiraplayer.Sapira.desktop</launchable>
+  <url type="homepage">https://sapiraplayer.com/</url>
+  <url type="bugtracker">https://github.com/ValentinBorsan/sapira-media-player/issues</url>
+  <url type="vcs-browser">https://github.com/ValentinBorsan/sapira-media-player</url>
+</component>
