@@ -131,10 +131,21 @@ export interface MediaTrack {
   remoteDuration?: number;
   remoteArtist?: string;
   remoteCoverUrl?: string;
+  remoteFallbacks?: string[];
+  remoteCountry?: string;
+  /** On-demand catalog source (finite tracks, not live radio). */
+  remoteSource?: 'jamendo';
+  remoteLicenseUrl?: string;
+  remoteLicenseType?: string;
+  remotePageUrl?: string;
 }
 
 export interface SapiraBridge {
   platform: string;
+  isWindowsStore?: boolean;
+  getAppVersion: () => Promise<string>;
+  checkUpdate: () => Promise<import('../../electron/appUpdates').UpdateStatus>;
+  openUpdate: () => Promise<void>;
   openFiles: () => Promise<ScannedMediaFile[]>;
   openFolder: () => Promise<ScannedFolder | null>;
   inspectDroppedMedia: () => Promise<ScannedMediaFile[]>;
@@ -161,6 +172,7 @@ export interface SapiraBridge {
   openSubtitle: () => Promise<SubtitleFilePayload | null>;
   findSubtitleForVideo: (videoPath: string) => Promise<SubtitleFilePayload | null>;
   openLyrics: () => Promise<SubtitleFilePayload | null>;
+  openPdf: () => Promise<{ path: string; name: string; data: Uint8Array } | null>;
   findLyricsForAudio: (audioPath: string) => Promise<SubtitleFilePayload | null>;
   saveEditedImage: (payload: { data: Uint8Array; name: string; format: 'png' | 'jpg' | 'webp' }) => Promise<boolean>;
   saveScreenshot: (payload: {

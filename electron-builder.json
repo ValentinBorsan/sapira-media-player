@@ -12,53 +12,138 @@
     "dist-electron/**/*",
     "package.json"
   ],
+  "electronLanguages": [
+    "en-US",
+    "ro",
+    "it"
+  ],
   "fileAssociations": [
     {
       "ext": [
-        "mp4", "mkv", "webm", "mov", "m4v", "avi",
-        "flv", "wmv", "mpg", "mpeg", "m2ts", "mts", "ts", "vob", "3gp", "ogv"
+        "mp4",
+        "mkv",
+        "webm",
+        "mov",
+        "m4v",
+        "avi",
+        "flv",
+        "wmv",
+        "mpg",
+        "mpeg",
+        "m2ts",
+        "mts",
+        "ts",
+        "vob",
+        "3gp",
+        "ogv"
       ],
       "name": "Video File",
       "role": "Viewer"
     },
     {
       "ext": [
-        "mp3", "flac", "wav", "ogg", "oga", "m4a", "aac", "opus",
-        "wma", "aiff", "aif", "alac", "ape", "wv", "mka", "ac3", "dts"
+        "mp3",
+        "flac",
+        "wav",
+        "ogg",
+        "oga",
+        "m4a",
+        "aac",
+        "opus",
+        "wma",
+        "aiff",
+        "aif",
+        "alac",
+        "ape",
+        "wv",
+        "mka",
+        "ac3",
+        "dts"
       ],
       "name": "Audio File",
+      "role": "Viewer"
+    },
+    {
+      "ext": [
+        "png",
+        "jpg",
+        "jpeg",
+        "webp",
+        "gif",
+        "bmp",
+        "avif",
+        "tif",
+        "tiff",
+        "heic",
+        "heif"
+      ],
+      "name": "Image File",
       "role": "Viewer"
     }
   ],
   "mac": {
     "category": "public.app-category.video",
-    "icon": "build/icon.icns",
-    "identity": null,
+    "icon": "build/platform-icons/macos.icns",
+    "identity": "-",
+    "hardenedRuntime": true,
+    "entitlements": "build/entitlements.mac.plist",
+    "entitlementsInherit": "build/entitlements.mac.inherit.plist",
+    "notarize": false,
     "target": [
       {
         "target": "dmg",
-        "arch": ["arm64", "x64"]
+        "arch": [
+          "arm64",
+          "x64"
+        ]
       },
       {
         "target": "zip",
-        "arch": ["arm64"]
+        "arch": [
+          "arm64"
+        ]
       }
     ]
   },
   "dmg": {
     "artifactName": "Sapira-Media-Player-${version}-${arch}.${ext}",
-    "title": "Sapira Media Player"
+    "title": "Sapira Media Player",
+    "background": "build/sapira-dmg.png",
+    "icon": "build/icon.icns",
+    "window": {
+      "width": 660,
+      "height": 420
+    },
+    "iconSize": 100,
+    "iconTextSize": 13,
+    "contents": [
+      {
+        "x": 170,
+        "y": 230,
+        "type": "file"
+      },
+      {
+        "x": 490,
+        "y": 230,
+        "type": "link",
+        "path": "/Applications"
+      }
+    ]
   },
   "win": {
-    "icon": "build/icon.ico",
+    "icon": "build/platform-icons/windows.ico",
     "target": [
       {
         "target": "nsis",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       },
       {
         "target": "portable",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       }
     ]
   },
@@ -69,24 +154,37 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Sapira Media Player"
+    "shortcutName": "Sapira Media Player",
+    "include": "build/installer/sapira-welcome.nsh",
+    "installerSidebar": "build/installer/installer-sidebar.bmp",
+    "uninstallerSidebar": "build/installer/uninstaller-sidebar.bmp",
+    "installerHeader": "build/installer/installer-header.bmp",
+    "installerIcon": "build/installer/setup.ico",
+    "uninstallerIcon": "build/installer/setup.ico"
   },
   "portable": {
     "artifactName": "Sapira-Media-Player-Portable-${version}-${arch}.${ext}"
   },
   "appx": {
     "applicationId": "SapiraMediaPlayer",
-    "identityName": "SapiraMediaPlayer",
+    "identityName": "ValentinBorsan.SapiraMediaPlayer",
     "displayName": "Sapira Media Player",
-    "publisher": "CN=SapiraMediaPlayer",
+    "publisher": "CN=36BE7216-3EC5-45AD-B1FE-AEDAFE09590A",
     "publisherDisplayName": "Valentin Borsan",
     "backgroundColor": "#04050A",
-    "languages": ["en-US", "ro-RO"],
+    "languages": [
+      "en-US",
+      "ro-RO",
+      "it-IT"
+    ],
     "showNameOnTiles": true,
-    "capabilities": ["internetClient", "runFullTrust"]
+    "capabilities": [
+      "internetClient",
+      "runFullTrust"
+    ]
   },
   "linux": {
-    "icon": "build/icon.png",
+    "icon": "build/platform-icons/linux.png",
     "category": "AudioVideo",
     "synopsis": "Minimalist open-source 4K video & lossless audio player",
     "maintainer": "Valentin Borșan <afterluma@gmail.com>",
@@ -96,18 +194,29 @@
         "Name": "Sapira Media Player",
         "Comment": "Open-source audio & 4K cinema media player",
         "Categories": "AudioVideo;Audio;Video;Player;",
-        "StartupWMClass": "sapira-media-player"
+        "StartupWMClass": "sapira-media-player",
+        "GenericName": "Media Player",
+        "GenericName[ro]": "Player multimedia",
+        "GenericName[it]": "Lettore multimediale",
+        "Comment[ro]": "Player multimedia gratuit și open-source",
+        "Comment[it]": "Lettore multimediale gratuito e open source"
       }
     },
     "target": [
       {
         "target": "AppImage",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       },
       {
         "target": "deb",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       }
     ]
-  }
+  },
+  "afterSign": "./scripts/sapira-mac-after-sign.cjs",
+  "afterAllArtifactBuild": "./scripts/sapira-mac-after-artifacts.cjs"
 }

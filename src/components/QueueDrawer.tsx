@@ -10,12 +10,17 @@ import {
   FolderOpen,
   Globe,
   ImageIcon,
+  ListEnd,
   ListPlus,
   Music,
+  Pin,
   Play,
   Plus,
+  Redo2,
   Search,
+  Sparkles,
   Trash2,
+  Undo2,
   Upload,
   X,
 } from 'lucide-react';
@@ -57,6 +62,17 @@ interface QueueDrawerProps {
   onImportPlaylist: () => void;
   onPlayRecent: (entry: RecentMediaEntry) => void;
   onClearRecents: () => void;
+  pinned?: boolean;
+  onTogglePin?: () => void;
+  canUndoQueue?: boolean;
+  canRedoQueue?: boolean;
+  onUndoQueue?: () => void;
+  onRedoQueue?: () => void;
+  smartShuffle?: boolean;
+  onToggleSmartShuffle?: () => void;
+  onPlayNext?: (index: number) => void;
+  onExportM3U?: () => void;
+  onImportM3U?: () => void;
 }
 
 export const QueueDrawer = memo(function QueueDrawer({
@@ -88,6 +104,17 @@ export const QueueDrawer = memo(function QueueDrawer({
   onImportPlaylist,
   onPlayRecent,
   onClearRecents,
+  pinned = false,
+  onTogglePin,
+  canUndoQueue = false,
+  canRedoQueue = false,
+  onUndoQueue,
+  onRedoQueue,
+  smartShuffle = false,
+  onToggleSmartShuffle,
+  onPlayNext,
+  onExportM3U,
+  onImportM3U,
 }: QueueDrawerProps) {
   const [tab, setTab] = useState<DrawerTab>('queue');
   useEffect(() => {
@@ -147,9 +174,12 @@ export const QueueDrawer = memo(function QueueDrawer({
 
   return (
     <>
-      <div className={`drawer-backdrop ${open ? 'open' : ''}`} onClick={onClose} />
+      {!pinned && <div className={`drawer-backdrop ${open ? 'open' : ''}`} onClick={onClose} />}
 
-      <aside className={`queue-drawer ${open ? 'open' : ''}`} aria-label="Library and Playlists">
+      <aside
+        className={`queue-drawer ${open || pinned ? 'open' : ''} ${pinned ? 'is-pinned' : ''}`}
+        aria-label="Library and Playlists"
+      >
         <div className="drawer-header">
           <div className="drawer-tabs">
             <button
@@ -182,12 +212,37 @@ export const QueueDrawer = memo(function QueueDrawer({
               Recents
             </button>
             <button className={`drawer-tab ${tab === 'images' ? 'active' : ''}`} onClick={() => setTab('images')}>
-              {language === 'ro' ? 'Imagini' : 'Images'}
+              {language === 'ro' ? 'Imagini' : language === 'it' ? 'Immagini' : 'Images'}
             </button>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close library">
-            <X size={16} />
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            {onTogglePin && (
+              <button
+                type="button"
+                className={`icon-btn ${pinned ? 'active' : ''}`}
+                onClick={onTogglePin}
+                title={
+                  pinned
+                    ? language === 'ro'
+                      ? 'Desprinde coada'
+                      : language === 'it'
+                        ? 'Sgancia la coda'
+                        : 'Unpin queue'
+                    : language === 'ro'
+                      ? 'Ține coada deschisă lateral'
+                      : language === 'it'
+                        ? 'Tieni aperta la coda'
+                        : 'Keep queue open'
+                }
+                aria-label="Pin queue"
+              >
+                <Pin size={14} />
+              </button>
+            )}
+            <button className="icon-btn" onClick={onClose} aria-label="Close library">
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
         {/* Inline Playlist Creation Bar */}
@@ -255,6 +310,66 @@ export const QueueDrawer = memo(function QueueDrawer({
                 </button>
               )}
               <div style={{ flex: 1 }} />
+              {onUndoQueue && (
+                <button
+                  type="button"
+                  className="queue-mini-btn"
+                  disabled={!canUndoQueue}
+                  onClick={onUndoQueue}
+                  title="Undo queue change"
+                >
+                  <Undo2 size={13} />
+                </button>
+              )}
+              {onRedoQueue && (
+                <button
+                  type="button"
+                  className="queue-mini-btn"
+                  disabled={!canRedoQueue}
+                  onClick={onRedoQueue}
+                  title="Redo queue change"
+                >
+                  <Redo2 size={13} />
+                </button>
+              )}
+              {onToggleSmartShuffle && (
+                <button
+                  type="button"
+                  className={`drawer-chip-btn ${smartShuffle ? 'accent' : ''}`}
+                  onClick={onToggleSmartShuffle}
+                  title={
+                    language === 'ro'
+                      ? 'Smart Shuffle: evită același artist consecutiv'
+                      : language === 'it'
+                        ? 'Smart Shuffle: evita lo stesso artista'
+                        : 'Smart Shuffle: avoid consecutive tracks by same artist'
+                  }
+                >
+                  <Sparkles size={12} />
+                  Smart
+                </button>
+              )}
+              {onImportM3U && (
+                <button
+                  type="button"
+                  className="drawer-chip-btn"
+                  onClick={onImportM3U}
+                  title="Import .M3U / .M3U8"
+                >
+                  <Upload size={12} />
+                  M3U
+                </button>
+              )}
+              {queue.length > 0 && onExportM3U && (
+                <button
+                  type="button"
+                  className="drawer-chip-btn"
+                  onClick={onExportM3U}
+                  title="Export queue as .M3U"
+                >
+                  <Download size={12} />
+                </button>
+              )}
               {queue.length > 0 && (
                 <button className="drawer-chip-btn danger" onClick={onClear} title="Clear queue">
                   <Trash2 size={13} />
@@ -353,6 +468,22 @@ export const QueueDrawer = memo(function QueueDrawer({
                       </div>
 
                       <div className="queue-item-actions" onClick={(e) => e.stopPropagation()}>
+                        {!active && onPlayNext && (
+                          <button
+                            type="button"
+                            className="queue-mini-btn"
+                            onClick={() => onPlayNext(originalIndex)}
+                            title={
+                              language === 'ro'
+                                ? 'Redă următorul'
+                                : language === 'it'
+                                  ? 'Riproduci dopo'
+                                  : 'Play next'
+                            }
+                          >
+                            <ListEnd size={12} />
+                          </button>
+                        )}
                         {canReorder && originalIndex > 0 && (
                           <button
                             className="queue-mini-btn"

@@ -1,23 +1,38 @@
-import { FilePlus2, FolderOpen, Globe, ListMusic } from 'lucide-react';
-import { STRINGS, type SapiraLanguage } from '../utils/i18n';
+import { Disc3, FilePlus2, FolderOpen, History, ListMusic, Radio } from 'lucide-react';
+import type { RecentMediaEntry } from '../utils/recents';
+import { STRINGS, tr, type SapiraLanguage } from '../utils/i18n';
 import { PrismLogo } from './PrismLogo';
+
+export interface StoredRadioStation {
+  name: string;
+  url: string;
+  artist?: string;
+}
 
 interface EmptyStageProps {
   language: SapiraLanguage;
   showTelemetry: boolean;
+  recentItem?: RecentMediaEntry | null;
+  lastStation?: StoredRadioStation | null;
   onOpenFiles: () => void;
   onOpenFolder: () => void;
   onOpenStream: () => void;
   onOpenLibrary: () => void;
+  onResumeRecent?: (entry: RecentMediaEntry) => void;
+  onPlayLastStation?: (station: StoredRadioStation) => void;
 }
 
 export function EmptyStage({
   language,
   showTelemetry,
+  recentItem,
+  lastStation,
   onOpenFiles,
   onOpenFolder,
   onOpenStream,
   onOpenLibrary,
+  onResumeRecent,
+  onPlayLastStation,
 }: EmptyStageProps) {
   const t = STRINGS[language];
 
@@ -39,57 +54,105 @@ export function EmptyStage({
         </>
       )}
 
-      <div className="empty-card">
-        <div className="emblem-chamber">
-          <div className="orbital-ring outer" />
-          <div className="orbital-ring inner" />
-          <div className="empty-emblem">
-            <PrismLogo size={130} idle className="emblem-logo-float" />
+      <div className="editorial-scene">
+        <div className="record-sleeve" onClick={onOpenFiles} role="presentation">
+          <div className="record-platter">
+            <div className="record-grooves" aria-hidden="true" />
+            <div className="record-prism-center">
+              <PrismLogo size={96} idle className="emblem-logo-float" />
+            </div>
           </div>
         </div>
 
-        <h1 className="empty-title">Sapira Media Player</h1>
-        <p className="empty-subtitle">
-          {t.emptySubtitle1}
-          <br />
-          {t.emptySubtitle2}
-        </p>
+        <div className="scene-copy">
+          <span className="scene-eyebrow">SAPIRA · DESKTOP STUDIO</span>
+          <h1 className="editorial-title">
+            {tr(language, {
+              ro: 'Ce deschidem?',
+              en: 'What shall we play?',
+              it: 'Cosa apriamo?',
+            })}
+          </h1>
+          <p className="editorial-subtitle">
+            {tr(language, {
+              ro: 'Alege muzică lossless, filme 4K, fotografii sau posturi de radio live — ori trage fișiere direct în fereastră.',
+              en: 'Choose lossless music, 4K movies, photos, or live radio stations — or drop files anywhere in the window.',
+              it: 'Scegli musica lossless, film 4K, foto o stazioni radio live — oppure trascina i file nella finestra.',
+            })}
+          </p>
 
-        <div className="empty-actions" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button className="btn-primary" onClick={onOpenFiles}>
-            <FilePlus2 size={16} />
-            {t.openMedia}
-          </button>
-          <button className="btn-ghost" onClick={onOpenFolder}>
-            <FolderOpen size={16} />
-            {t.openFolder}
-          </button>
-          <button className="btn-ghost" onClick={onOpenStream}>
-            <Globe size={16} />
-            {t.openUrl}
-          </button>
-          <button className="btn-ghost" onClick={onOpenLibrary}>
-            <ListMusic size={16} />
-            {t.playlists}
-          </button>
-        </div>
+          {(recentItem || lastStation) && (
+            <div className="editorial-resume-row">
+              {recentItem && onResumeRecent && (
+                <button
+                  type="button"
+                  className="resume-chip"
+                  onClick={() => onResumeRecent(recentItem)}
+                  title={recentItem.path}
+                >
+                  <History size={13} />
+                  <span>
+                    {tr(language, { ro: 'Continuă:', en: 'Continue:', it: 'Riprendi:' })}{' '}
+                    <strong>{recentItem.name}</strong>
+                  </span>
+                </button>
+              )}
+              {lastStation && onPlayLastStation && (
+                <button
+                  type="button"
+                  className="resume-chip"
+                  onClick={() => onPlayLastStation(lastStation)}
+                >
+                  <Disc3 size={13} />
+                  <span>
+                    {tr(language, { ro: 'Ultimul post:', en: 'Last station:', it: 'Ultima stazione:' })}{' '}
+                    <strong>{lastStation.name}</strong>
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
 
-        <div className="empty-hints">
-          <span className="hint-item">
-            <kbd>Space</kbd> Play
-          </span>
-          <span className="hint-item">
-            <kbd>⌘K</kbd> {t.commandPalette}
-          </span>
-          <span className="hint-item">
-            <kbd>F</kbd> Fullscreen
-          </span>
-          <span className="hint-item">
-            <kbd>,</kbd> {t.settings}
-          </span>
-          <span className="hint-item">
-            <kbd>?</kbd> {t.shortcuts}
-          </span>
+          <div className="editorial-actions">
+            <button type="button" className="btn-bright" onClick={onOpenFiles}>
+              <FilePlus2 size={16} />
+              <span>
+                {tr(language, { ro: 'Deschide fișier', en: 'Open file', it: 'Apri file' })}
+              </span>
+            </button>
+            <button type="button" className="btn-ghost" onClick={onOpenFolder}>
+              <FolderOpen size={16} />
+              <span>{t.openFolder}</span>
+            </button>
+            <button type="button" className="btn-ghost" onClick={onOpenStream}>
+              <Radio size={16} />
+              <span>
+                {tr(language, { ro: 'Radio & URL', en: 'Radio & URL', it: 'Radio e URL' })}
+              </span>
+            </button>
+            <button type="button" className="btn-ghost" onClick={onOpenLibrary}>
+              <ListMusic size={16} />
+              <span>{t.playlists}</span>
+            </button>
+          </div>
+
+          <div className="empty-hints">
+            <span className="hint-item">
+              <kbd>Space</kbd> {tr(language, { ro: 'Redă', en: 'Play', it: 'Riproduci' })}
+            </span>
+            <span className="hint-item">
+              <kbd>⌘K</kbd> {t.commandPalette}
+            </span>
+            <span className="hint-item">
+              <kbd>Q</kbd> {t.queue}
+            </span>
+            <span className="hint-item">
+              <kbd>F</kbd> Fullscreen
+            </span>
+            <span className="hint-item">
+              <kbd>?</kbd> {t.shortcuts}
+            </span>
+          </div>
         </div>
       </div>
     </section>

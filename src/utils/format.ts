@@ -1,3 +1,4 @@
+import { imageExtensions } from '../../electron/imageFormats';
 import type { MediaKind, MediaTrack, ScannedMediaFile } from '../types/media';
 
 export const VIDEO_EXTS = new Set([
@@ -43,7 +44,7 @@ export const AUDIO_EXTS = new Set([
   'amr',
 ]);
 
-const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
+const IMAGE_EXTS = new Set(imageExtensions);
 
 export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
@@ -161,6 +162,12 @@ export function createTrackFromStreamUrl(
     muxKey?: string;
     muxCopyVideo?: boolean;
     duration?: number;
+    fallbacks?: string[];
+    country?: string;
+    source?: 'jamendo';
+    licenseUrl?: string;
+    licenseType?: string;
+    pageUrl?: string;
   }
 ): MediaTrack | null {
   const trimmed = rawUrl.trim();
@@ -178,7 +185,9 @@ export function createTrackFromStreamUrl(
       cleanSource || (isExternalPlatformUrl(trimmed) ? trimmed : undefined);
     const ext = isHls
       ? 'HLS'
-      : canonicalSource
+      : extra?.source === 'jamendo'
+        ? 'MP3'
+        : canonicalSource
         ? 'WEB'
         : rawExt
           ? rawExt.toUpperCase().slice(0, 5)
@@ -202,6 +211,12 @@ export function createTrackFromStreamUrl(
       remoteDuration: extra?.duration,
       remoteArtist: extra?.artist?.trim() || undefined,
       remoteCoverUrl: extra?.coverUrl?.trim() || undefined,
+      remoteFallbacks: extra?.fallbacks?.length ? [...extra.fallbacks] : undefined,
+      remoteCountry: extra?.country || undefined,
+      remoteSource: extra?.source,
+      remoteLicenseUrl: extra?.licenseUrl,
+      remoteLicenseType: extra?.licenseType,
+      remotePageUrl: extra?.pageUrl,
     };
   } catch {
     return null;

@@ -38,10 +38,19 @@ const WEB_PLATFORM_HOSTS = [
 ];
 
 let cachedYtDlpPath: string | null | undefined;
+let lastYtDlpNullCheckMs = 0;
 
 export function findYtDlpPath(): string | null {
-  if (cachedYtDlpPath !== undefined && cachedYtDlpPath !== null && fs.existsSync(cachedYtDlpPath)) {
-    return cachedYtDlpPath;
+  if (process.windowsStore) {
+    return null;
+  }
+  if (cachedYtDlpPath) {
+    if (fs.existsSync(cachedYtDlpPath)) {
+      return cachedYtDlpPath;
+    }
+    cachedYtDlpPath = undefined;
+  } else if (cachedYtDlpPath === null && Date.now() - lastYtDlpNullCheckMs < 60_000) {
+    return null;
   }
 
   const isWin = process.platform === 'win32';
@@ -76,7 +85,7 @@ export function findYtDlpPath(): string | null {
 
   try {
     const cmd = isWin ? 'where' : 'which';
-    const res = spawnSync(cmd, [binName], { encoding: 'utf8', timeout: 2500 });
+    const res = spawnSync(cmd, [binName], { encoding: 'utf8', timeout: 2500, windowsHide: true });
     if (res.status === 0 && res.stdout) {
       const first = res.stdout.split(/\r?\n/)[0]?.trim();
       if (first && fs.existsSync(first)) {
@@ -89,6 +98,7 @@ export function findYtDlpPath(): string | null {
   }
 
   cachedYtDlpPath = null;
+  lastYtDlpNullCheckMs = Date.now();
   return null;
 }
 

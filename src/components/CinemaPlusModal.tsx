@@ -1,0 +1,664 @@
+import { useMemo, useRef, useState } from 'react';
+import { Captions, Film, ListOrdered, Mic, Repeat, Scissors, Search, Trash2, Upload, X } from 'lucide-react';
+import type { ProbedChapter, SubtitleCue, VideoAdjustments } from '../types/media';
+import {
+  captionColorHex,
+  captionFontFamily,
+  type CinemaPlusSettings,
+  defaultCinemaSettings,
+  PICTURE_PRESETS,
+  type PicturePresetId,
+} from '../utils/cinemaPlus';
+import { formatTime } from '../utils/format';
+import { tr, type SapiraLanguage } from '../utils/i18n';
+import { parseSubtitles } from '../utils/subtitles';
+
+interface CinemaPlusModalProps {
+  open: boolean;
+  language: SapiraLanguage;
+  currentTime: number;
+  duration: number;
+  settings: CinemaPlusSettings;
+  primaryCues: SubtitleCue[];
+  primaryOffset: number;
+  secondaryCues: SubtitleCue[];
+  secondaryName: string | null;
+  secondaryOffset: number;
+  embeddedChapters: ProbedChapter[];
+  manualChapters: ProbedChapter[];
+  onOpenVideoEditor?: () => void;
+  onClose: () => void;
+  onChangeSettings: (next: CinemaPlusSettings) => void;
+  onApplyPicturePreset: (
+    preset: Exclude<PicturePresetId, 'custom'>,
+    values: Pick<VideoAdjustments, 'brightness' | 'contrast' | 'saturation'>
+  ) => void;
+  onLoadPrimarySubtitle: () => void;
+  onPrimaryOffsetChange: (offset: number) => void;
+  onSetSecondarySubtitle: (cues: SubtitleCue[], name: string | null) => void;
+  onSecondaryOffsetChange: (offset: number) => void;
+  onAddManualChapter: (title: string) => void;
+  onRemoveManualChapter: (start: number) => void;
+  onSeekTo: (time: number) => void;
+  onLoopCue: (start: number, end: number) => void;
+}
+
+type CinemaTab = 'subtitles' | 'picture' | 'chapters' | 'dialogue';
+
+export function CinemaPlusModal({
+  open,
+  language,
+  currentTime,
+  duration,
+  settings,
+  primaryCues,
+  primaryOffset,
+  secondaryCues,
+  secondaryName,
+  secondaryOffset,
+  embeddedChapters,
+  manualChapters,
+  onOpenVideoEditor,
+  onClose,
+  onChangeSettings,
+  onApplyPicturePreset,
+  onLoadPrimarySubtitle,
+  onPrimaryOffsetChange,
+  onSetSecondarySubtitle,
+  onSecondaryOffsetChange,
+  onAddManualChapter,
+  onRemoveManualChapter,
+  onSeekTo,
+  onLoopCue,
+}: CinemaPlusModalProps) {
+  const [tab, setTab] = useState<CinemaTab>('subtitles');
+  const [chapterTitle, setChapterTitle] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchTrack, setSearchTrack] = useState<'primary' | 'secondary'>('primary');
+  const [syncPickedCue, setSyncPickedCue] = useState<SubtitleCue | null>(null);
+  const secondSubInputRef = useRef<HTMLInputElement | null>(null);
+
+  const searchResults = useMemo(() => {
+    const cues = searchTrack === 'secondary' ? secondaryCues : primaryCues;
+    const offset = searchTrack === 'secondary' ? secondaryOffset : primaryOffset;
+    const q = searchQuery.trim().toLowerCase();
+    const words = q.split(/\s+/).filter(Boolean);
+    const matches = words.length
+      ? cues.filter((c) => words.every((w) => c.text.toLowerCase().includes(w)))
+      : cues;
+    return matches.slice(0, 80).map((cue) => ({
+      cue,
+      effectiveStart: Math.max(0, cue.start + offset),
+      effectiveEnd: Math.max(0.5, cue.end + offset),
+    }));
+  }, [primaryCues, secondaryCues, primaryOffset, secondaryOffset, searchQuery, searchTrack]);
+
+  if (!open) return null;
+
+  const handleSecondSubFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseSubtitles(text);
+      if (parsed.length > 0) {
+        onSetSecondarySubtitle(parsed, file.name);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="settings-modal"
+        style={{ width: 'min(660px, 100%)', maxHeight: 'min(88vh, 760px)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <input
+          ref={secondSubInputRef}
+          type="file"
+          accept=".srt,.vtt,.ass,.ssa"
+          hidden
+          onChange={handleSecondSubFile}
+        />
+
+        <div className="shortcuts-header">
+          <div>
+            <span className="scene-eyebrow">SAPIRA · CINEMA STUDIO</span>
+            <h2
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: 30,
+                fontWeight: 400,
+                margin: 0,
+              }}
+            >
+              Cinema Plus
+            </h2>
+          </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {onOpenVideoEditor && (
+              <button
+                type="button"
+                className="drawer-chip-btn accent"
+                onClick={() => {
+                  onClose();
+                  onOpenVideoEditor();
+                }}
+              >
+                <Scissors size={12} />
+                {tr(language, { ro: 'Editor video', en: 'Video editor', it: 'Editor video' })}
+              </button>
+            )}
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div style={{ padding: '10px 20px 0', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`drawer-tab ${tab === 'subtitles' ? 'active' : ''}`}
+            onClick={() => setTab('subtitles')}
+          >
+            <Captions size={13} />
+            {tr(language, { ro: 'Subtitrări (Dual)', en: 'Dual Subtitles', it: 'Sottotitoli Doppi' })}
+          </button>
+          <button
+            type="button"
+            className={`drawer-tab ${tab === 'picture' ? 'active' : ''}`}
+            onClick={() => setTab('picture')}
+          >
+            <Film size={13} />
+            {tr(language, { ro: 'Preseturi Imagine', en: 'Picture Presets', it: 'Preset Immagine' })}
+          </button>
+          <button
+            type="button"
+            className={`drawer-tab ${tab === 'chapters' ? 'active' : ''}`}
+            onClick={() => setTab('chapters')}
+          >
+            <ListOrdered size={13} />
+            {tr(language, { ro: 'Capitole', en: 'Chapters', it: 'Capitoli' })}
+            <span className="drawer-count">{embeddedChapters.length + manualChapters.length}</span>
+          </button>
+          <button
+            type="button"
+            className={`drawer-tab ${tab === 'dialogue' ? 'active' : ''}`}
+            onClick={() => setTab('dialogue')}
+          >
+            <Search size={13} />
+            {tr(language, { ro: 'Dialog & Sync Voce', en: 'Dialogue & Voice Sync', it: 'Dialoghi e Sync Voce' })}
+          </button>
+        </div>
+
+        <div className="settings-body" style={{ gap: 14 }}>
+          {tab === 'subtitles' && (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button type="button" className="drawer-chip-btn accent" onClick={onLoadPrimarySubtitle}>
+                  <Upload size={13} />
+                  {tr(language, {
+                    ro: 'Încarcă subtitrarea 1 (.srt/.vtt/.ass)',
+                    en: 'Load primary (.srt/.vtt/.ass)',
+                    it: 'Carica principale (.srt/.vtt/.ass)',
+                  })}
+                </button>
+                <button
+                  type="button"
+                  className="drawer-chip-btn"
+                  onClick={() => secondSubInputRef.current?.click()}
+                >
+                  <Upload size={13} />
+                  {secondaryName
+                    ? `2: ${secondaryName}`
+                    : tr(language, {
+                        ro: 'Încarcă a doua subtitrare (bilingv)',
+                        en: 'Load second subtitle (bilingual)',
+                        it: 'Carica secondo sottotitolo',
+                      })}
+                </button>
+                {secondaryCues.length > 0 && (
+                  <button
+                    type="button"
+                    className="drawer-chip-btn danger"
+                    onClick={() => onSetSecondarySubtitle([], null)}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+                <div className="fx-slider-row">
+                  <div className="fx-slider-label">
+                    <span>{tr(language, { ro: 'Mărime text', en: 'Text scale', it: 'Dimensione testo' })}</span>
+                    <span className="fx-slider-val">{settings.scalePct}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={75}
+                    max={175}
+                    step={5}
+                    value={settings.scalePct}
+                    onChange={(e) =>
+                      onChangeSettings({ ...settings, scalePct: Number(e.target.value) })
+                    }
+                    className="fx-range"
+                  />
+                </div>
+
+                <div className="fx-slider-row">
+                  <div className="fx-slider-label">
+                    <span>{tr(language, { ro: 'Opacitate fundal', en: 'Backdrop opacity', it: 'Opacità sfondo' })}</span>
+                    <span className="fx-slider-val">{settings.bgOpacity}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={settings.bgOpacity}
+                    onChange={(e) =>
+                      onChangeSettings({ ...settings, bgOpacity: Number(e.target.value) })
+                    }
+                    className="fx-range"
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>
+                    {tr(language, { ro: 'Culoare:', en: 'Color:', it: 'Colore:' })}
+                  </span>
+                  <div className="pill-group">
+                    {(['white', 'yellow', 'cyan'] as const).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className={`pill-opt ${settings.color === c ? 'selected' : ''}`}
+                        onClick={() => onChangeSettings({ ...settings, color: c })}
+                      >
+                        {c.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>Font:</span>
+                  <div className="pill-group">
+                    {(['sans', 'serif', 'mono'] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        className={`pill-opt ${settings.font === f ? 'selected' : ''}`}
+                        onClick={() => onChangeSettings({ ...settings, font: f })}
+                      >
+                        {f.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>
+                    {tr(language, { ro: 'Poziție:', en: 'Position:', it: 'Posizione:' })}
+                  </span>
+                  <div className="pill-group">
+                    {(['bottom', 'middle', 'top'] as const).map((pos) => (
+                      <button
+                        key={pos}
+                        type="button"
+                        className={`pill-opt ${settings.position === pos ? 'selected' : ''}`}
+                        onClick={() => onChangeSettings({ ...settings, position: pos })}
+                      >
+                        {pos.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+                <div className="fx-slider-row">
+                  <div className="fx-slider-label">
+                    <span>{tr(language, { ro: 'Decalaj pistă 1 (s)', en: 'Primary delay (s)', it: 'Ritardo traccia 1 (s)' })}</span>
+                    <span className="fx-slider-val">
+                      {primaryOffset >= 0 ? `+${primaryOffset.toFixed(1)}s` : `${primaryOffset.toFixed(1)}s`}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-15}
+                    max={15}
+                    step={0.2}
+                    value={primaryOffset}
+                    onChange={(e) => onPrimaryOffsetChange(Number(e.target.value))}
+                    className="fx-range"
+                  />
+                </div>
+
+                <div className="fx-slider-row">
+                  <div className="fx-slider-label">
+                    <span>{tr(language, { ro: 'Decalaj pistă 2 (s)', en: 'Second delay (s)', it: 'Ritardo traccia 2 (s)' })}</span>
+                    <span className="fx-slider-val">
+                      {secondaryOffset >= 0 ? `+${secondaryOffset.toFixed(1)}s` : `${secondaryOffset.toFixed(1)}s`}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-15}
+                    max={15}
+                    step={0.2}
+                    value={secondaryOffset}
+                    onChange={(e) => onSecondaryOffsetChange(Number(e.target.value))}
+                    className="fx-range"
+                    disabled={secondaryCues.length === 0}
+                  />
+                </div>
+              </div>
+
+              <div
+                style={{
+                  padding: 16,
+                  borderRadius: 12,
+                  background: 'var(--surface-1)',
+                  border: '1px solid var(--border-2)',
+                  textAlign: 'center',
+                }}
+              >
+                <span
+                  style={{
+                    display: 'inline-block',
+                    padding: '5px 13px',
+                    borderRadius: 8,
+                    color: captionColorHex(settings.color),
+                    backgroundColor: `rgba(4, 6, 12, ${settings.bgOpacity / 100})`,
+                    fontFamily: captionFontFamily(settings.font),
+                    fontSize: `${Math.round((19 * settings.scalePct) / 100)}px`,
+                  }}
+                >
+                  Sapira · Cinema Plus Preview
+                </span>
+              </div>
+
+              <button
+                type="button"
+                className="drawer-chip-btn"
+                style={{ alignSelf: 'flex-start' }}
+                onClick={() =>
+                  onChangeSettings({ ...defaultCinemaSettings(), picture: settings.picture })
+                }
+              >
+                {tr(language, {
+                  ro: 'Resetează stilul subtitrărilor',
+                  en: 'Reset subtitle style',
+                  it: 'Ripristina stile sottotitoli',
+                })}
+              </button>
+            </>
+          )}
+
+          {tab === 'picture' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+              {(Object.keys(PICTURE_PRESETS) as Array<Exclude<PicturePresetId, 'custom'>>).map(
+                (key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`drawer-chip-btn ${settings.picture === key ? 'accent' : ''}`}
+                    style={{ height: 48, justifyContent: 'center', fontSize: 13.5 }}
+                    onClick={() => {
+                      onChangeSettings({ ...settings, picture: key });
+                      onApplyPicturePreset(key, PICTURE_PRESETS[key]);
+                    }}
+                  >
+                    {key.charAt(0).toUpperCase() + key.slice(1)}
+                  </button>
+                )
+              )}
+            </div>
+          )}
+
+          {tab === 'chapters' && (
+            <>
+              {duration > 0 && (
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    type="text"
+                    className="drawer-input"
+                    placeholder={tr(language, {
+                      ro: `Nume capitol la ${formatTime(currentTime)}…`,
+                      en: `Chapter title at ${formatTime(currentTime)}…`,
+                      it: `Nome capitolo a ${formatTime(currentTime)}…`,
+                    })}
+                    value={chapterTitle}
+                    onChange={(e) => setChapterTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && chapterTitle.trim()) {
+                        onAddManualChapter(chapterTitle.trim());
+                        setChapterTitle('');
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="drawer-chip-btn accent"
+                    onClick={() => {
+                      if (!chapterTitle.trim()) return;
+                      onAddManualChapter(chapterTitle.trim());
+                      setChapterTitle('');
+                    }}
+                  >
+                    + {formatTime(currentTime)}
+                  </button>
+                </div>
+              )}
+
+              {embeddedChapters.length === 0 && manualChapters.length === 0 ? (
+                <p style={{ fontSize: 13, color: 'var(--text-dim)' }}>
+                  {tr(language, {
+                    ro: 'Niciun capitol încorporat sau manual. Adaugă un reper mai sus.',
+                    en: 'No embedded or manual chapters yet. Add one above.',
+                    it: 'Nessun capitolo incorporato o manuale. Aggiungine uno sopra.',
+                  })}
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {embeddedChapters.map((ch) => (
+                    <div
+                      key={`emb-${ch.start}-${ch.title}`}
+                      className="playlist-card"
+                      style={{ padding: '8px 11px', cursor: 'pointer' }}
+                      onClick={() => {
+                        onSeekTo(ch.start);
+                        onClose();
+                      }}
+                    >
+                      <div className="playlist-card-info">
+                        <span className="queue-item-name">
+                          <strong style={{ color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
+                            {formatTime(ch.start)}
+                          </strong>{' '}
+                          · {ch.title}
+                        </span>
+                        <span className="queue-item-meta">MKV / MP4 Chapter</span>
+                      </div>
+                    </div>
+                  ))}
+                  {manualChapters.map((ch) => (
+                    <div key={`man-${ch.start}`} className="playlist-card" style={{ padding: '8px 11px' }}>
+                      <div
+                        className="playlist-card-info"
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => {
+                          onSeekTo(ch.start);
+                          onClose();
+                        }}
+                      >
+                        <span className="queue-item-name">
+                          <strong style={{ color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
+                            {formatTime(ch.start)}
+                          </strong>{' '}
+                          · {ch.title}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="queue-mini-btn danger"
+                        onClick={() => onRemoveManualChapter(ch.start)}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {tab === 'dialogue' && (
+            <>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <div className="search-input-wrap" style={{ flex: 1 }}>
+                  <Search size={14} className="search-icon" />
+                  <input
+                    type="text"
+                    className="drawer-input search"
+                    placeholder={tr(language, {
+                      ro: 'Caută o replică în film…',
+                      en: 'Search movie dialogue…',
+                      it: 'Cerca nei dialoghi del film…',
+                    })}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+                {secondaryCues.length > 0 && (
+                  <div className="pill-group">
+                    <button
+                      type="button"
+                      className={`pill-opt ${searchTrack === 'primary' ? 'selected' : ''}`}
+                      onClick={() => setSearchTrack('primary')}
+                    >
+                      #1
+                    </button>
+                    <button
+                      type="button"
+                      className={`pill-opt ${searchTrack === 'secondary' ? 'selected' : ''}`}
+                      onClick={() => setSearchTrack('secondary')}
+                    >
+                      #2
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {syncPickedCue && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '9px 12px',
+                    borderRadius: 12,
+                    background: 'rgba(var(--accent-rgb), 0.12)',
+                    border: '1px solid var(--accent)',
+                  }}
+                >
+                  <span style={{ fontSize: 12.5 }}>
+                    <strong>Sync:</strong> „{syncPickedCue.text.slice(0, 56)}”
+                  </span>
+                  <div style={{ display: 'inline-flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="btn-bright"
+                      style={{ height: 30, padding: '0 12px', fontSize: 12 }}
+                      onClick={() => {
+                        const newOffset = Number((currentTime - syncPickedCue.start).toFixed(2));
+                        if (searchTrack === 'secondary') onSecondaryOffsetChange(newOffset);
+                        else onPrimaryOffsetChange(newOffset);
+                        setSyncPickedCue(null);
+                      }}
+                    >
+                      <Mic size={12} />
+                      {tr(language, { ro: 'Se aude acum!', en: 'I hear it now!', it: 'La sento ora!' })}
+                    </button>
+                    <button
+                      type="button"
+                      className="drawer-chip-btn"
+                      onClick={() => setSyncPickedCue(null)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {searchResults.length === 0 ? (
+                <p style={{ fontSize: 13, color: 'var(--text-dim)' }}>
+                  {tr(language, {
+                    ro: 'Încarcă o subtitrare pentru a căuta sau sincroniza replici.',
+                    en: 'Load subtitles first to search or voice-sync dialogue lines.',
+                    it: 'Carica i sottotitoli per cercare o sincronizzare le battute.',
+                  })}
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  {searchResults.map(({ cue, effectiveStart, effectiveEnd }, idx) => (
+                    <div key={`${idx}-${cue.start}`} className="playlist-card" style={{ padding: '7px 10px' }}>
+                      <div
+                        className="playlist-card-info"
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => {
+                          onSeekTo(effectiveStart);
+                          onClose();
+                        }}
+                      >
+                        <span className="queue-item-meta" style={{ color: 'var(--accent)' }}>
+                          {formatTime(effectiveStart)}
+                        </span>
+                        <span className="queue-item-name" style={{ whiteSpace: 'normal' }}>
+                          {cue.text}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="drawer-chip-btn"
+                        title={tr(language, {
+                          ro: 'Sincronizează subtitrarea pe această replică',
+                          en: 'Sync subtitle delay to this line',
+                          it: 'Sincronizza i sottotitoli su questa battuta',
+                        })}
+                        onClick={() => setSyncPickedCue(cue)}
+                      >
+                        <Mic size={11} />
+                        Sync
+                      </button>
+                      <button
+                        type="button"
+                        className="drawer-chip-btn"
+                        onClick={() => {
+                          onLoopCue(effectiveStart, effectiveEnd);
+                          onClose();
+                        }}
+                      >
+                        <Repeat size={11} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
+  Bookmark,
   Camera,
   Captions,
   FileText,
@@ -40,6 +41,12 @@ import type {
 } from '../types/media';
 import { EQ_BANDS, EQ_PRESETS, type EqPresetId, type EqState } from '../utils/equalizer';
 import { formatTime, PLAYBACK_RATES } from '../utils/format';
+import { tr, type SapiraLanguage } from '../utils/i18n';
+
+export interface TimelineBookmark {
+  time: number;
+  label?: string;
+}
 
 interface PlayerControlsProps {
   visible: boolean;
@@ -106,6 +113,15 @@ interface PlayerControlsProps {
   onToggleQueue: () => void;
   onToggleFullscreen: () => void;
   onInteraction: () => void;
+  language?: SapiraLanguage;
+  bookmarks?: TimelineBookmark[];
+  jumpBackLabel?: string | null;
+  onJumpBack?: () => void;
+  onOpenJumpPanel?: () => void;
+  onAddBookmark?: () => void;
+  onSaveAbClip?: () => void;
+  onOpenAudioLab?: () => void;
+  onOpenCinemaPlus?: () => void;
 }
 
 const ASPECT_LABELS: Record<AspectMode, string> = {
@@ -115,7 +131,7 @@ const ASPECT_LABELS: Record<AspectMode, string> = {
   '21:9': '21:9',
 };
 
-export function PlayerControls({
+export const PlayerControls = memo(function PlayerControls({
   visible,
   isVideoMode,
   isPlaying,
@@ -180,6 +196,15 @@ export function PlayerControls({
   onToggleQueue,
   onToggleFullscreen,
   onInteraction,
+  language = 'ro',
+  bookmarks = [],
+  jumpBackLabel = null,
+  onJumpBack,
+  onOpenJumpPanel,
+  onAddBookmark,
+  onSaveAbClip,
+  onOpenAudioLab,
+  onOpenCinemaPlus,
 }: PlayerControlsProps) {
   const scrubberRef = useRef<HTMLDivElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -242,7 +267,28 @@ export function PlayerControls({
     >
       <div className="player-dock">
         <div className="timeline-row">
-          <span className="time-label">{formatTime(currentTime)}</span>
+          {onOpenJumpPanel && safeDuration > 0 ? (
+            <button
+              type="button"
+              className="time-label time-jump-btn"
+              onClick={onOpenJumpPanel}
+              title={tr(language, {
+                ro: 'Mergi la un moment sau replică (G / click)',
+                en: 'Jump to time or subtitle line',
+                it: 'Vai a un momento o battuta',
+              })}
+            >
+              {formatTime(currentTime)}
+            </button>
+          ) : (
+            <span className="time-label">{formatTime(currentTime)}</span>
+          )}
+
+          {jumpBackLabel && onJumpBack && (
+            <button type="button" className="jump-back-pill" onClick={onJumpBack}>
+              ↩ {jumpBackLabel}
+            </button>
+          )}
 
           <div
             ref={scrubberRef}
@@ -268,15 +314,23 @@ export function PlayerControls({
               const hoveredChapter = chapters.find(
                 (ch) => hoverTime >= ch.start && hoverTime < ch.end
               );
+              const hoveredBookmark = bookmarks.find(
+                (bm) => Math.abs(bm.time - hoverTime) <= Math.max(1.5, safeDuration * 0.012)
+              );
               return (
                 <div className="scrubber-tooltip" style={{ left: `${hoverPercent}%` }}>
                   {formatTime(hoverTime)}
-                  {hoveredChapter ? ` · ${hoveredChapter.title}` : ''}
+                  {hoveredBookmark
+                    ? ` · ★ ${hoveredBookmark.label || tr(language, { ro: 'Semn', en: 'Bookmark', it: 'Segnalibro' })}`
+                    : hoveredChapter
+                      ? ` · ${hoveredChapter.title}`
+                      : ''}
                 </div>
               );
             })()}
 
             <div className="scrubber-track">
+              <div className="scrubber-ruler" aria-hidden="true" />
               <div className="scrubber-buffered" style={{ width: `${bufferedPercent}%` }} />
               {safeDuration > 0 &&
                 chapters.map((ch) =>
@@ -285,6 +339,16 @@ export function PlayerControls({
                       key={`${ch.start}-${ch.title}`}
                       className="scrubber-chapter-tick"
                       style={{ left: `${(ch.start / safeDuration) * 100}%` }}
+                    />
+                  ) : null
+                )}
+              {safeDuration > 0 &&
+                bookmarks.map((bm, i) =>
+                  bm.time >= 0 && bm.time <= safeDuration ? (
+                    <div
+                      key={`bm-${i}-${bm.time}`}
+                      className="scrubber-bookmark-pin"
+                      style={{ left: `${(bm.time / safeDuration) * 100}%` }}
                     />
                   ) : null
                 )}
@@ -327,17 +391,23 @@ export function PlayerControls({
               >
                 <VolumeIcon size={17} />
               </button>
-              <input
-                type="range"
-                min={0}
-                max={2}
-                step={0.02}
-                value={effectiveVolume}
-                onChange={(e) => onVolumeChange(Number(e.target.value))}
-                className={`volume-slider ${effectiveVolume > 1.01 ? 'boosted' : ''}`}
-                aria-label="Volume (up to 200% boost)"
-                title={`Volume ${Math.round(effectiveVolume * 100)}% (up to 200% Boost)`}
-              />
+              <div
+                className="sap-meter-wrap"
+                style={{ '--vol-fill': `${Math.min(100, (effectiveVolume / 2) * 100)}%` } as React.CSSProperties}
+              >
+                <input
+                  type="range"
+                  min={0}
+                  max={2}
+                  step={0.02}
+                  value={effectiveVolume}
+                  onChange={(e) => onVolumeChange(Number(e.target.value))}
+                  className={`volume-slider ${effectiveVolume > 1.01 ? 'boosted' : ''}`}
+                  aria-label="Volume (up to 200% boost)"
+                  title={`Volume ${Math.round(effectiveVolume * 100)}% (100% unity / 200% preamp)`}
+                />
+                <span className="sap-unity-tick" aria-hidden="true">100</span>
+              </div>
               <span className={`volume-pct ${effectiveVolume > 1.01 ? 'boosted' : ''}`}>
                 {Math.round(effectiveVolume * 100)}%
               </span>
@@ -358,8 +428,39 @@ export function PlayerControls({
               onClick={onCycleAbLoop}
               title="A–B Loop segment (B)"
             >
-              {abLoop.a === null ? 'A–B' : abLoop.b === null ? 'A–…' : 'A–B ●'}
+              {abLoop.a === null ? 'A–B' : abLoop.b === null ? 'A–…' : 'A–B ✓'}
             </button>
+
+            {abLoop.b !== null && onSaveAbClip && (
+              <button
+                type="button"
+                className="speed-btn active"
+                onClick={onSaveAbClip}
+                title={tr(language, {
+                  ro: 'Salvează fragmentul A–B',
+                  en: 'Save A–B clip',
+                  it: 'Salva frammento A–B',
+                })}
+              >
+                + {tr(language, { ro: 'Salvează', en: 'Save', it: 'Salva' })}
+              </button>
+            )}
+
+            {safeDuration > 0 && onAddBookmark && (
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onAddBookmark}
+                title={tr(language, {
+                  ro: 'Adaugă semn de timp (K)',
+                  en: 'Add bookmark (K)',
+                  it: 'Aggiungi segnalibro (K)',
+                })}
+                aria-label="Add bookmark"
+              >
+                <Bookmark size={14} />
+              </button>
+            )}
           </div>
 
           <div className="controls-center">
@@ -839,6 +940,28 @@ export function PlayerControls({
               )}
             </div>
 
+            {isVideoMode && onOpenCinemaPlus && (
+              <button
+                type="button"
+                className="speed-btn"
+                onClick={onOpenCinemaPlus}
+                title="Cinema Plus (Subtitrări duble, Căutare replici, Capitole)"
+              >
+                Cinema+
+              </button>
+            )}
+
+            {onOpenAudioLab && (
+              <button
+                type="button"
+                className="speed-btn"
+                onClick={onOpenAudioLab}
+                title="Audio Lab & Studio DSP"
+              >
+                Lab
+              </button>
+            )}
+
             <div className="popover-wrap">
               <button
                 className={`icon-btn ${eqState.enabled || eqMenuOpen ? 'active' : ''}`}
@@ -961,4 +1084,4 @@ export function PlayerControls({
       </div>
     </div>
   );
-}
+});

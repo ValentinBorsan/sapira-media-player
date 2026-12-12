@@ -15,11 +15,12 @@ export interface SapiraSettings {
   audioVisualizer: boolean;
   showOsd: boolean;
   autoFetchOnlineLyrics: boolean;
+  queuePinned: boolean;
 }
 
 export const DEFAULT_SETTINGS: SapiraSettings = {
   theme: 'sapphire',
-  language: 'en',
+  language: 'ro',
   autoResume: true,
   seekStepSeconds: 5,
   defaultPlaybackRate: 1,
@@ -27,10 +28,11 @@ export const DEFAULT_SETTINGS: SapiraSettings = {
   autoLoadSubtitles: true,
   defaultSubtitleSize: 'md',
   hudHideDelayMs: 2500,
-  showHudTelemetry: true,
+  showHudTelemetry: false,
   audioVisualizer: true,
   showOsd: true,
   autoFetchOnlineLyrics: false,
+  queuePinned: false,
 };
 
 const SETTINGS_KEY = 'sapira.settings.v1';

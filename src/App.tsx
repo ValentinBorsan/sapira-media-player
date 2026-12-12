@@ -1,22 +1,71 @@
+import { canEditLocalTrack, openLocalEditor } from './utils/localEditors';
+import { resolveRadioFailoverUrls } from './utils/radioBrowser';
+import { AppUpdate } from './components/AppUpdate';
+import { imageExtensions } from '../electron/imageFormats';
 import type { ScannedFolder, ScannedMediaFile } from './types/media';
-import { ImageStage } from './components/ImageStage';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type Hls from 'hls.js';
 import { AmbilightCanvas } from './components/AmbilightCanvas';
-import { AudioStage } from './components/AudioStage';
-import { CommandPalette } from './components/CommandPalette';
 import { ContextMenu } from './components/ContextMenu';
 import { EmptyStage } from './components/EmptyStage';
 import { LyricsOverlay } from './components/LyricsOverlay';
-import { MediaInfoModal } from './components/MediaInfoModal';
 import { MiniPlayer } from './components/MiniPlayer';
 import { PlayerControls } from './components/PlayerControls';
-import { QueueDrawer } from './components/QueueDrawer';
 import { SapiraLogo } from './components/SapiraLogo';
-import { SettingsModal } from './components/SettingsModal';
-import { ShortcutsModal } from './components/ShortcutsModal';
-import { StreamModal, type StreamLaunchOptions } from './components/StreamModal';
+import type { StreamLaunchOptions } from './components/StreamModal';
 import { TitleBar } from './components/TitleBar';
+
+const AudioStage = lazy(() => import('./components/AudioStage').then((m) => ({ default: m.AudioStage })));
+const ImageStage = lazy(() => import('./components/ImageStage').then((m) => ({ default: m.ImageStage })));
+const QueueDrawer = lazy(() => import('./components/QueueDrawer').then((m) => ({ default: m.QueueDrawer })));
+const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
+const CinemaCatalog = lazy(() => import('./components/CinemaCatalog').then((m) => ({ default: m.CinemaCatalog })));
+const JamendoStudio = lazy(() => import('./components/JamendoStudio').then((m) => ({ default: m.JamendoStudio })));
+const StreamModal = lazy(() => import('./components/StreamModal').then((m) => ({ default: m.StreamModal })));
+const MediaInfoModal = lazy(() => import('./components/MediaInfoModal').then((m) => ({ default: m.MediaInfoModal })));
+const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
+const ShortcutsModal = lazy(() => import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })));
+const AudioLabModal = lazy(() => import('./components/AudioLabModal').then((m) => ({ default: m.AudioLabModal })));
+const CinemaPlusModal = lazy(() => import('./components/CinemaPlusModal').then((m) => ({ default: m.CinemaPlusModal })));
+const MomentsModal = lazy(() => import('./components/MomentsModal').then((m) => ({ default: m.MomentsModal })));
+const PdfReaderModal = lazy(() => import('./components/PdfReaderModal').then((m) => ({ default: m.PdfReaderModal })));
+import type { PdfDocumentSource } from './components/PdfReaderModal';
+import {
+  applyAmbientCssVars,
+  extractPaletteFromDrawable,
+  extractPaletteFromImageUrl,
+} from './utils/ambientPalette';
+import {
+  type AudioLabState,
+  createDesktopAudioLabController,
+  type DesktopAudioLabController,
+  loadAudioLabState,
+  saveAudioLabState,
+} from './utils/audioLab';
+import {
+  addBookmarkForTrack,
+  type BookmarksMap,
+  loadBookmarksMap,
+  loadLastStation,
+  loadSavedClips,
+  parseM3U,
+  removeBookmarkForTrack,
+  type SavedAbClip,
+  saveLastStation,
+  saveSavedClips,
+  serializeM3U,
+} from './utils/bookmarksAndClips';
+import {
+  captionColorHex,
+  captionFontFamily,
+  type CinemaPlusSettings,
+  loadCinemaSettings,
+  loadManualChaptersMap,
+  type ManualChaptersMap,
+  saveCinemaSettings,
+  saveManualChaptersMap,
+} from './utils/cinemaPlus';
+import type { StoredRadioStation } from './components/EmptyStage';
 import type {
   AbLoopState,
   AspectMode,
@@ -95,10 +144,13 @@ const DEFAULT_VIDEO_FX: VideoAdjustments = {
 };
 
 export function App() {
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const mediaRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const subInputRef = useRef<HTMLInputElement | null>(null);
   const lrcInputRef = useRef<HTMLInputElement | null>(null);
+  const m3uInputRef = useRef<HTMLInputElement | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
   const hudTimerRef = useRef<number | null>(null);
   const osdTimerRef = useRef<number | null>(null);
   const lastSavedTimeRef = useRef<number>(0);
@@ -115,15 +167,48 @@ export function App() {
   const activeTrackIdRef = useRef<string | null>(null);
   const seekRequestIdRef = useRef(0);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
+  const audioLabControllerRef = useRef<DesktopAudioLabController | null>(null);
+  const [audioLabState, setAudioLabState] = useState<AudioLabState>(() => loadAudioLabState());
+  const [audioLabOpen, setAudioLabOpen] = useState(false);
+  const [cinemaPlusOpen, setCinemaPlusOpen] = useState(false);
+  const [cinemaSettings, setCinemaSettings] = useState<CinemaPlusSettings>(() => loadCinemaSettings());
+  const [manualChaptersMap, setManualChaptersMap] = useState<ManualChaptersMap>(() => loadManualChaptersMap());
+  const [secondarySubtitleCues, setSecondarySubtitleCues] = useState<SubtitleCue[]>([]);
+  const [secondarySubtitleName, setSecondarySubtitleName] = useState<string | null>(null);
+  const [secondarySubtitleOffset, setSecondarySubtitleOffset] = useState(0);
+  const [bookmarksMap, setBookmarksMap] = useState<BookmarksMap>(() => loadBookmarksMap());
+  const [savedClips, setSavedClips] = useState<SavedAbClip[]>(() => loadSavedClips());
+  const [momentsModal, setMomentsModal] = useState<{ open: boolean; tab: 'jump' | 'bookmarks' | 'clips' }>({
+    open: false,
+    tab: 'jump',
+  });
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const [pdfSource, setPdfSource] = useState<PdfDocumentSource | null>(null);
+  const [jumpBack, setJumpBack] = useState<{ time: number; trackId: string } | null>(null);
+  const jumpBackTimerRef = useRef<number | null>(null);
+  const [lastStation, setLastStation] = useState<StoredRadioStation | null>(() => loadLastStation());
+  const [stageCoverUrl, setStageCoverUrl] = useState<string | null>(null);
+  const [smartShuffle, setSmartShuffle] = useState(true);
+  const [queueUndoStack, setQueueUndoStack] = useState<MediaTrack[][]>([]);
+  const [queueRedoStack, setQueueRedoStack] = useState<MediaTrack[][]>([]);
+  const lastLocalMusicTrackRef = useRef<MediaTrack | null>(null);
+  const pendingEditorOpenRef = useRef(false);
   const [eqState, setEqState] = useState<EqState>(() => loadEqState());
   const [audioMeta, setAudioMeta] = useState<AudioMetadata>({});
   const [miniMode, setMiniMode] = useState(false);
 
   const [settings, setSettings] = useState<SapiraSettings>(() => loadSettings());
+  const [updateCheck, setUpdateCheck] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [openedFolder, setOpenedFolder] = useState<ScannedFolder | null>(null);
-  const [streamModalOpen, setStreamModalOpen] = useState(false);
+  const [streamModalOpen, setStreamModalOpen] = useState<boolean | 'radio' | 'jamendo'>(false);
+  const [jamendoMounted, setJamendoMounted] = useState(false);
+  const [cinemaCatalogOpen, setCinemaCatalogOpen] = useState(false);
+  const openJamendo = useCallback(() => {
+    setJamendoMounted(true);
+    setStreamModalOpen('jamendo');
+  }, []);
   const [mediaInfoOpen, setMediaInfoOpen] = useState(false);
   const [contextMenuPos, setContextMenuPos] = useState<{ x: number; y: number } | null>(null);
   const [playlists, setPlaylists] = useState<SavedPlaylist[]>(() => loadPlaylists());
@@ -162,10 +247,10 @@ export function App() {
   const [buffered, setBuffered] = useState(0);
   const [volume, setVolume] = useState(0.85);
   const [muted, setMuted] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState(() => loadSettings().defaultPlaybackRate);
+  const [playbackRate, setPlaybackRate] = useState(() => settings.defaultPlaybackRate);
   const [shuffle, setShuffle] = useState(false);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
-  const [aspectMode, setAspectMode] = useState<AspectMode>(() => loadSettings().defaultAspectMode);
+  const [aspectMode, setAspectMode] = useState<AspectMode>(() => settings.defaultAspectMode);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [alwaysOnTop, setAlwaysOnTop] = useState(false);
   const [hudVisible, setHudVisible] = useState(true);
@@ -180,7 +265,7 @@ export function App() {
   const [subtitleName, setSubtitleName] = useState<string | null>(null);
   const [subtitlesEnabled, setSubtitlesEnabled] = useState(true);
   const [subtitleSize, setSubtitleSize] = useState<SubtitleSize>(
-    () => loadSettings().defaultSubtitleSize
+    () => settings.defaultSubtitleSize
   );
   const [subtitleOffset, setSubtitleOffset] = useState(0);
 
@@ -193,6 +278,66 @@ export function App() {
     if (!isVideoMode || !subtitlesEnabled || subtitleCues.length === 0) return null;
     return findActiveCue(subtitleCues, currentTime, subtitleOffset);
   }, [isVideoMode, subtitlesEnabled, subtitleCues, currentTime, subtitleOffset]);
+
+  const activeSecondaryCue = useMemo(() => {
+    if (!isVideoMode || !subtitlesEnabled || secondarySubtitleCues.length === 0) return null;
+    return findActiveCue(secondarySubtitleCues, currentTime, secondarySubtitleOffset);
+  }, [isVideoMode, subtitlesEnabled, secondarySubtitleCues, currentTime, secondarySubtitleOffset]);
+
+  const trackBookmarkKey = currentTrack ? currentTrack.sourceUrl || currentTrack.path : '';
+  const currentBookmarks = useMemo(
+    () => (trackBookmarkKey ? bookmarksMap[trackBookmarkKey]?.items ?? [] : []),
+    [bookmarksMap, trackBookmarkKey]
+  );
+
+  const manualChaptersForTrack = useMemo(
+    () => (trackBookmarkKey ? manualChaptersMap[trackBookmarkKey] ?? [] : []),
+    [manualChaptersMap, trackBookmarkKey]
+  );
+
+  const combinedChapters = useMemo(() => {
+    const emb = probe?.chapters ?? [];
+    if (manualChaptersForTrack.length === 0) return emb;
+    return [...emb, ...manualChaptersForTrack].sort((a, b) => a.start - b.start);
+  }, [probe?.chapters, manualChaptersForTrack]);
+
+  useEffect(() => {
+    if (currentTrack && !currentTrack.isRemote && currentTrack.kind === 'audio') {
+      lastLocalMusicTrackRef.current = currentTrack;
+    }
+  }, [currentTrack]);
+
+  // Ambient Theme palette extraction from artwork or video frames
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    if (settings.theme !== 'ambient') {
+      applyAmbientCssVars(shell, null);
+      return;
+    }
+    let cancelled = false;
+    const cover = audioMeta.coverDataUrl || currentTrack?.remoteCoverUrl || stageCoverUrl;
+    if (cover && !isVideoMode) {
+      extractPaletteFromImageUrl(cover).then((pal) => {
+        if (!cancelled) applyAmbientCssVars(shell, pal);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+    if (isVideoMode) {
+      const sampleVideo = () => {
+        const v = mediaRef.current;
+        if (v && v.videoWidth > 0) {
+          applyAmbientCssVars(shell, extractPaletteFromDrawable(v));
+        }
+      };
+      sampleVideo();
+      const id = window.setInterval(sampleVideo, 2200);
+      return () => window.clearInterval(id);
+    }
+    applyAmbientCssVars(shell, null);
+  }, [settings.theme, audioMeta.coverDataUrl, currentTrack?.remoteCoverUrl, stageCoverUrl, isVideoMode]);
 
   const activeLyricIndex = useMemo(() => {
     if (isVideoMode || !lyricsSynced || lyricLines.length === 0) return -1;
@@ -297,12 +442,16 @@ export function App() {
         prev.connect(filter);
         prev = filter;
       }
-      prev.connect(node);
+      const labCtrl = createDesktopAudioLabController(ctx);
+      labCtrl.apply(audioLabState, true);
+      prev.connect(labCtrl.input);
+      labCtrl.output.connect(node);
       node.connect(ctx.destination);
 
       audioCtxRef.current = ctx;
       preampGainRef.current = preamp;
       eqFiltersRef.current = filters;
+      audioLabControllerRef.current = labCtrl;
       mediaSourceNodeRef.current = source;
       connectedElementRef.current = el;
       setAnalyser(node);
@@ -312,7 +461,15 @@ export function App() {
     } catch {
       // Fallback gracefully if Web Audio is unavailable
     }
-  }, [eqState.enabled, eqState.gains, volume]);
+  }, [audioLabState, eqState.enabled, eqState.gains, volume]);
+
+  useEffect(() => {
+    saveAudioLabState(audioLabState);
+    if ((audioLabState.enabled || audioLabState.nightMode || audioLabState.studioFx !== 'normal') && !isRemoteTrackRef.current) {
+      ensureAudioAnalyser();
+    }
+    audioLabControllerRef.current?.apply(audioLabState);
+  }, [audioLabState, ensureAudioAnalyser]);
 
   // Apply live EQ gains & persist state
   useEffect(() => {
@@ -454,6 +611,23 @@ export function App() {
     [appendTracks, showOsd]
   );
 
+  // Sync theme attribute onto :root so top-level <dialog> modals inherit active Aurora Glass theme
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme;
+  }, [settings.theme]);
+
+  useEffect(() => {
+    if (!pendingEditorOpenRef.current || !currentTrack) return;
+    if (canEditLocalTrack(currentTrack) && mediaRef.current) {
+      pendingEditorOpenRef.current = false;
+      window.setTimeout(() => {
+        if (mediaRef.current) {
+          void openLocalEditor(currentTrack, settings.language, abLoop, mediaRef.current);
+        }
+      }, 120);
+    }
+  }, [currentTrack, settings.language, abLoop]);
+
   // Sync Electron events (fullscreen, always-on-top & macOS open-file)
   useEffect(() => {
     if (!window.sapira) {
@@ -529,7 +703,7 @@ export function App() {
       return;
     }
 
-    if (!currentTrack.isObjectUrl) {
+    if (!currentTrack.isObjectUrl && currentTrack.remoteSource !== 'jamendo') {
       const canonicalPath = currentTrack.sourceUrl || currentTrack.path;
       setRecents((prev) =>
         pushRecentEntry(prev, {
@@ -896,8 +1070,15 @@ export function App() {
   useEffect(() => {
     const el = mediaRef.current;
     if (!el) return;
-    el.playbackRate = playbackRate;
-  }, [playbackRate]);
+    const fx = audioLabState.studioFx;
+    const fxFactor =
+      fx === '432hz' ? 432 / 440 : fx === 'slowed' ? 0.86 : fx === 'nightcore' ? 1.22 : 1;
+    const preserve = fx === 'normal';
+    if ('preservesPitch' in el) {
+      (el as HTMLMediaElement & { preservesPitch: boolean }).preservesPitch = preserve;
+    }
+    el.playbackRate = Math.max(0.25, Math.min(4, playbackRate * fxFactor));
+  }, [playbackRate, audioLabState.studioFx]);
 
   // Auto-hide HUD in video mode while playing
   const bumpHud = useCallback(() => {
@@ -1103,9 +1284,9 @@ export function App() {
     [currentTime, handleSeek, isVideoMode, probe?.fps, showOsd]
   );
 
-  const handleOpenStreamSubmit = useCallback(
-    (opts: StreamLaunchOptions) => {
-      const track = createTrackFromStreamUrl(opts.url, opts.title, opts.kind, {
+  const buildStreamTrack = useCallback(
+    (opts: StreamLaunchOptions) =>
+      createTrackFromStreamUrl(opts.url, opts.title, opts.kind, {
         artist: opts.artist,
         coverUrl: opts.coverUrl,
         forceHls: opts.forceHls,
@@ -1114,10 +1295,31 @@ export function App() {
         muxKey: opts.muxKey,
         muxCopyVideo: opts.muxCopyVideo,
         duration: opts.duration,
-      });
+        fallbacks: opts.fallbacks,
+        country: opts.country,
+        source: opts.source,
+        licenseUrl: opts.licenseUrl,
+        licenseType: opts.licenseType,
+        pageUrl: opts.pageUrl,
+      }),
+    []
+  );
+
+  const handleOpenStreamSubmit = useCallback(
+    (opts: StreamLaunchOptions) => {
+      const track = buildStreamTrack(opts);
       if (!track) {
         showOsd('Invalid stream URL (use http:// or https://)', true);
         return;
+      }
+      if (track.isRemote && track.kind === 'audio' && !track.remoteSource) {
+        const st: StoredRadioStation = {
+          name: track.name,
+          url: opts.sourceUrl || opts.url,
+          artist: opts.artist,
+        };
+        setLastStation(st);
+        saveLastStation(st);
       }
       setQueue((prev) => {
         const next = [...prev, track];
@@ -1126,7 +1328,50 @@ export function App() {
       });
       showOsd(`Streaming: ${track.name}`);
     },
-    [showOsd]
+    [buildStreamTrack, showOsd]
+  );
+
+  const handleSwitchSourceMode = useCallback(
+    (target: 'music' | 'radio' | 'jamendo') => {
+      if (target === 'jamendo') {
+        openJamendo();
+        return;
+      }
+      if (target === 'radio') {
+        const radioIdx = queue.findIndex((t) => t.isRemote && t.kind === 'audio' && !t.remoteSource);
+        if (radioIdx >= 0) {
+          setCurrentIndex(radioIdx);
+          return;
+        }
+        if (lastStation) {
+          handleOpenStreamSubmit({
+            url: lastStation.url,
+            title: lastStation.name,
+            artist: lastStation.artist,
+            kind: 'audio',
+          });
+          return;
+        }
+        setStreamModalOpen('radio');
+        return;
+      }
+
+      // target === 'music'
+      if (lastLocalMusicTrackRef.current) {
+        const prevIdx = queue.findIndex((t) => t.id === lastLocalMusicTrackRef.current?.id);
+        if (prevIdx >= 0) {
+          setCurrentIndex(prevIdx);
+          return;
+        }
+      }
+      const anyMusicIdx = queue.findIndex((t) => !t.isRemote && t.kind === 'audio');
+      if (anyMusicIdx >= 0) {
+        setCurrentIndex(anyMusicIdx);
+        return;
+      }
+      handleOpenFiles();
+    },
+    [queue, lastStation, handleOpenStreamSubmit, openJamendo]
   );
 
   const handlePlayRecent = useCallback(
@@ -1163,11 +1408,18 @@ export function App() {
   const handleNext = useCallback(() => {
     if (queue.length === 0) return;
     if (shuffle && queue.length > 1) {
-      let rand = currentIndex;
-      while (rand === currentIndex) {
-        rand = Math.floor(Math.random() * queue.length);
+      let candidates = queue.map((_, i) => i).filter((i) => i !== currentIndex);
+      if (smartShuffle && currentIndex >= 0 && queue[currentIndex]) {
+        const currArtist = (audioMeta.artist || queue[currentIndex].remoteArtist || '').trim().toLowerCase();
+        if (currArtist) {
+          const diffArtist = candidates.filter(
+            (i) => (queue[i].remoteArtist || '').trim().toLowerCase() !== currArtist
+          );
+          if (diffArtist.length > 0) candidates = diffArtist;
+        }
       }
-      setCurrentIndex(rand);
+      const pick = candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
+      setCurrentIndex(pick);
       return;
     }
     if (currentIndex < queue.length - 1) {
@@ -1175,7 +1427,7 @@ export function App() {
     } else if (repeatMode === 'all') {
       setCurrentIndex(0);
     }
-  }, [queue.length, shuffle, currentIndex, repeatMode]);
+  }, [queue, shuffle, smartShuffle, audioMeta.artist, currentIndex, repeatMode]);
 
   const handlePrev = useCallback(() => {
     const el = mediaRef.current;
@@ -1416,12 +1668,15 @@ export function App() {
       return;
     }
 
-    const artworkSrc = audioMeta.coverDataUrl || new URL('./sapira-logo.png', window.location.href).href;
+    const artworkSrc = currentTrack.remoteCoverUrl || audioMeta.coverDataUrl;
+    const artwork = artworkSrc
+      ? { src: artworkSrc }
+      : { src: new URL('./sapira-logo.png', window.location.href).href, type: 'image/png' };
     ms.metadata = new MediaMetadata({
       title: audioMeta.title || currentTrack.name,
       artist: audioMeta.artist || 'Sapira Media Player',
       album: audioMeta.album || currentTrack.ext,
-      artwork: [{ src: artworkSrc, sizes: '512x512', type: 'image/png' }],
+      artwork: [artwork],
     });
     ms.playbackState = isPlaying ? 'playing' : 'paused';
 
@@ -1552,8 +1807,124 @@ export function App() {
     [showOsd]
   );
 
+  const recordQueueSnapshot = useCallback((snapshot: MediaTrack[]) => {
+    setQueueUndoStack((prev) => [...prev.slice(-11), snapshot]);
+    setQueueRedoStack([]);
+  }, []);
+
+  const handleUndoQueue = useCallback(() => {
+    setQueueUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const target = prev[prev.length - 1];
+      setQueue((curr) => {
+        setQueueRedoStack((r) => [...r.slice(-11), curr]);
+        return target;
+      });
+      return prev.slice(0, -1);
+    });
+  }, []);
+
+  const handleRedoQueue = useCallback(() => {
+    setQueueRedoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const target = prev[prev.length - 1];
+      setQueue((curr) => {
+        setQueueUndoStack((u) => [...u.slice(-11), curr]);
+        return target;
+      });
+      return prev.slice(0, -1);
+    });
+  }, []);
+
+  const handlePlayNextInQueue = useCallback(
+    (idx: number) => {
+      if (idx < 0 || idx >= queue.length || idx === currentIndex) return;
+      recordQueueSnapshot(queue);
+      const targetPos = currentIndex < 0 ? 0 : idx < currentIndex ? currentIndex : currentIndex + 1;
+      setQueue((prev) => {
+        const next = [...prev];
+        const [item] = next.splice(idx, 1);
+        const insertAt = currentIndex < 0 ? 0 : idx < currentIndex ? currentIndex : currentIndex + 1;
+        next.splice(insertAt, 0, item);
+        return next;
+      });
+      if (idx < currentIndex) {
+        setCurrentIndex((c) => Math.max(0, c - 1));
+      }
+      showOsd(`Up next: ${queue[idx].name}`);
+      void targetPos;
+    },
+    [queue, currentIndex, recordQueueSnapshot, showOsd]
+  );
+
+  const handleExportQueueM3U = useCallback(async () => {
+    const tracks = queue.filter((track) => track.remoteSource !== 'jamendo');
+    if (!tracks.length) {
+      if (queue.length) showOsd('Jamendo tracks are available in the session queue only', true);
+      return;
+    }
+    const message = tracks.length === queue.length
+      ? 'Exported queue to .m3u'
+      : 'Exported queue to .m3u without Jamendo tracks';
+    if (window.sapira) {
+      const res = await window.sapira.exportM3u({
+        name: 'Sapira-Queue',
+        paths: tracks.map((t) => t.sourceUrl || t.path),
+      });
+      if (res.ok) showOsd(message);
+      return;
+    }
+    const content = serializeM3U(tracks.map((t) => ({ path: t.sourceUrl || t.path, name: t.name })));
+    const blob = new Blob([content], { type: 'audio/x-mpegurl' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sapira-queue.m3u';
+    a.click();
+    showOsd(message);
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }, [queue, showOsd]);
+
+  const handleImportQueueM3U = useCallback(async () => {
+    if (window.sapira) {
+      const res = await window.sapira.importM3u();
+      if (res && res.items.length > 0) {
+        recordQueueSnapshot(queue);
+        const tracks = res.items.map(createTrackFromScanned);
+        setQueue((prev) => [...prev, ...tracks]);
+        if (currentIndex === -1) setCurrentIndex(queue.length);
+        showOsd(`Imported ${tracks.length} tracks from .m3u`);
+      }
+      return;
+    }
+    m3uInputRef.current?.click();
+  }, [queue, currentIndex, recordQueueSnapshot, showOsd]);
+
+  const handleAddBookmarkQuick = useCallback(
+    (label?: string) => {
+      if (!currentTrack || duration <= 0) return;
+      const key = currentTrack.sourceUrl || currentTrack.path;
+      setBookmarksMap((prev) => addBookmarkForTrack(prev, key, currentTrack.name, currentTime, label));
+      showOsd(`★ Bookmark ${formatTime(currentTime)}`);
+    },
+    [currentTrack, currentTime, duration, showOsd]
+  );
+
+  const handleJumpWithUndo = useCallback(
+    (targetSec: number) => {
+      if (currentTrack && Math.abs(targetSec - currentTime) > 2) {
+        setJumpBack({ time: currentTime, trackId: currentTrack.id });
+        if (jumpBackTimerRef.current) window.clearTimeout(jumpBackTimerRef.current);
+        jumpBackTimerRef.current = window.setTimeout(() => setJumpBack(null), 8000);
+      }
+      handleSeek(targetSec);
+    },
+    [currentTrack, currentTime, handleSeek]
+  );
+
   const handleRemoveTrack = useCallback((idx: number) => {
     setQueue((prev) => {
+      recordQueueSnapshot(prev);
       const target = prev[idx];
       if (target?.isObjectUrl) URL.revokeObjectURL(target.url);
       const next = prev.filter((_, i) => i !== idx);
@@ -1589,6 +1960,7 @@ export function App() {
         return prev;
       }
       const next = [...prev];
+      recordQueueSnapshot(prev);
       const [moved] = next.splice(fromIndex, 1);
       next.splice(toIndex, 0, moved);
       return next;
@@ -1609,7 +1981,9 @@ export function App() {
   const handleCreatePlaylist = useCallback(
     (name: string, fromQueue = false): string => {
       const id = makePlaylistId();
-      const tracks: StoredTrackRef[] = fromQueue ? queue.map(trackToStoredRef) : [];
+      const tracks: StoredTrackRef[] = fromQueue
+        ? queue.filter((track) => track.remoteSource !== 'jamendo').map(trackToStoredRef)
+        : [];
       const created: SavedPlaylist = {
         id,
         name,
@@ -1617,7 +1991,9 @@ export function App() {
         tracks,
       };
       setPlaylists((prev) => [created, ...prev]);
-      showOsd(`Playlist "${name}" created`);
+      showOsd(fromQueue && tracks.length < queue.length
+        ? `Playlist "${name}" created without Jamendo tracks`
+        : `Playlist "${name}" created`);
       return id;
     },
     [queue, showOsd]
@@ -1761,7 +2137,7 @@ export function App() {
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog.image-editor[open]')) return;
+      if (document.querySelector('dialog.image-editor[open], dialog.app-update-dialog[open]')) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandPaletteOpen((v) => !v);
@@ -1800,6 +2176,7 @@ export function App() {
       }
 
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('dialog.local-editor[open]') || pdfOpen) return;
 
       if (currentTrack?.kind === 'image' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault();
@@ -2018,6 +2395,14 @@ export function App() {
           e.preventDefault();
           handleOpenFiles();
           break;
+        case 'x':
+        case 'X':
+          if (currentTrack && duration > 0) {
+            e.preventDefault();
+            handleAddBookmarkQuick();
+            bumpHud();
+          }
+          break;
         case ',':
           e.preventDefault();
           setSettingsOpen((v) => !v);
@@ -2115,6 +2500,21 @@ export function App() {
     const files = Array.from(e.dataTransfer.files);
     if (files.length === 0) return;
 
+    // Check if any dropped file is a .pdf document
+    const pdfFile = files.find((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+    if (pdfFile) {
+      const buf = await pdfFile.arrayBuffer().catch(() => null);
+      if (buf && buf.byteLength > 0) {
+        setPdfSource({
+          name: pdfFile.name,
+          key: `${pdfFile.name}:${pdfFile.size}`,
+          data: new Uint8Array(buf),
+        });
+        setPdfOpen(true);
+      }
+      if (files.length === 1) return;
+    }
+
     // Check if any dropped file is .lrc lyrics
     const lrcFile = files.find((f) => /\.lrc$/i.test(f.name));
     if (lrcFile) {
@@ -2206,9 +2606,20 @@ export function App() {
       }
     : undefined;
 
+  const isQueueDocked = Boolean(
+    settings.queuePinned && !isVideoMode && !miniMode && !isFullscreen
+  );
+
   return (
     <div
-      className={`sapira-shell ${!effectiveHudVisible ? 'cursor-hidden' : ''}`}
+      ref={shellRef}
+      className={[
+        'sapira-shell',
+        !effectiveHudVisible ? 'cursor-hidden' : '',
+        isQueueDocked ? 'has-pinned-queue' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       data-theme={settings.theme}
       onMouseMove={bumpHud}
       onContextMenu={(e) => {
@@ -2226,11 +2637,34 @@ export function App() {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      <div className="grain-overlay" aria-hidden="true" />
+      <input
+        ref={m3uInputRef}
+        type="file"
+        accept=".m3u,.m3u8"
+        style={{ display: 'none' }}
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          const entries = parseM3U(await f.text());
+          const streamTracks = entries
+            .filter((x) => /^https?:\/\//i.test(x.path))
+            .map((x) => createTrackFromStreamUrl(x.path, x.title))
+            .filter((x): x is MediaTrack => Boolean(x));
+          if (streamTracks.length > 0) {
+            recordQueueSnapshot(queue);
+            setQueue((prev) => [...prev, ...streamTracks]);
+            if (currentIndex === -1) setCurrentIndex(queue.length);
+            showOsd(`Imported ${streamTracks.length} streams from .m3u`);
+          }
+        }}
+      />
       <input
         ref={fileInputRef}
         type="file"
         multiple
-        accept="video/*,audio/*,.jpg,.jpeg,.png,.webp,.gif"
+        accept={`video/*,audio/*,${imageExtensions.map((ext) => `.${ext}`).join(',')}`}
         style={{ display: 'none' }}
         onChange={handleBrowserFileInput}
       />
@@ -2250,23 +2684,89 @@ export function App() {
         onChange={handleBrowserLrcInput}
       />
 
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept=".pdf,application/pdf"
+        style={{ display: 'none' }}
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          const buf = await f.arrayBuffer().catch(() => null);
+          if (buf && buf.byteLength > 0) {
+            setPdfSource({
+              name: f.name,
+              key: `${f.name}:${f.size}`,
+              data: new Uint8Array(buf),
+            });
+            setPdfOpen(true);
+          }
+        }}
+      />
+
       {!miniMode && (
         <TitleBar
           currentTrack={currentTrack}
           displayTitle={audioMeta.title || currentTrack?.name || null}
           isPlaying={isPlaying}
+          isVideoMode={isVideoMode}
           isTranscoding={isTranscoding}
           alwaysOnTop={alwaysOnTop}
           queueCount={queue.length}
           queueOpen={queueOpen}
+          queuePinned={isQueueDocked}
           settingsOpen={settingsOpen}
           isFullscreen={isFullscreen}
           hudVisible={effectiveHudVisible}
+          language={settings.language}
+          theme={settings.theme}
+          onSwitchSourceMode={handleSwitchSourceMode}
+          onOpenCinemaCatalog={() => setCinemaCatalogOpen(true)}
           onOpenCommandPalette={handleOpenCommandPalette}
           onOpenFiles={handleOpenFiles}
           onOpenFolder={handleOpenFolder}
           onOpenStream={handleOpenStreamModal}
           onOpenMediaInfo={handleOpenMediaInfoModal}
+          onOpenLocalEditor={() => {
+            if (currentTrack && canEditLocalTrack(currentTrack) && mediaRef.current) {
+              void openLocalEditor(currentTrack, settings.language, abLoop, mediaRef.current);
+              return;
+            }
+            if (window.sapira) {
+              void window.sapira.openFiles().then((items) => {
+                const avItems = items.filter((it) => it.kind === 'audio' || it.kind === 'video');
+                if (avItems.length === 0) return;
+                const tracks = avItems.map(createTrackFromScanned);
+                pendingEditorOpenRef.current = true;
+                appendTracks(tracks);
+              });
+            } else {
+              pendingEditorOpenRef.current = true;
+              fileInputRef.current?.click();
+            }
+          }}
+          onOpenAudioLab={() => setAudioLabOpen(true)}
+          onOpenPdfReader={async () => {
+            if (window.sapira) {
+              const picked = await window.sapira.openPdf();
+              if (picked) {
+                setPdfSource({
+                  name: picked.name,
+                  key: picked.path,
+                  data: picked.data,
+                });
+                setPdfOpen(true);
+              }
+            } else {
+              pdfInputRef.current?.click();
+            }
+          }}
+          onOpenCinemaPlus={() => setCinemaPlusOpen(true)}
+          onOpenClips={() => setMomentsModal({ open: true, tab: 'clips' })}
+          onOpenBackup={() => setSettingsOpen(true)}
+          onSetLanguage={(lang) => handleSettingChange('language', lang)}
+          onSetTheme={(th) => handleSettingChange('theme', th)}
           onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
           onToggleMiniMode={handleToggleMiniMode}
           onToggleQueue={handleToggleQueueDrawer}
@@ -2368,6 +2868,54 @@ export function App() {
             if (!errTrackId || currentTrack.kind === 'image') return;
 
             if (currentTrack?.isRemote) {
+              // Automatic HTTPS mirror failover for Live Radio streams
+              if (currentTrack.kind === 'audio' && !currentTrack.sourceUrl && !currentTrack.remoteSource) {
+                const pendingFallbacks = currentTrack.remoteFallbacks ?? [];
+                if (pendingFallbacks.length > 0) {
+                  const [nextMirror, ...restMirrors] = pendingFallbacks;
+                  setQueue((prev) =>
+                    prev.map((item) =>
+                      item.id === errTrackId
+                        ? {
+                            ...item,
+                            url: nextMirror,
+                            isHls: /\.m3u8(\?|$)/i.test(nextMirror),
+                            remoteFallbacks: restMirrors,
+                          }
+                        : item
+                    )
+                  );
+                  showOsd('Switched to alternate radio mirror');
+                  return;
+                }
+                if (refreshedStreamTrackRef.current !== errTrackId && currentTrack.name) {
+                  refreshedStreamTrackRef.current = errTrackId;
+                  const freshMirrors = await resolveRadioFailoverUrls({
+                    stationName: currentTrack.name,
+                    countryCode: currentTrack.remoteCountry,
+                    excludeUrl: currentTrack.url,
+                  });
+                  if (activeTrackIdRef.current !== errTrackId) return;
+                  if (freshMirrors.length > 0) {
+                    const [firstMirror, ...otherMirrors] = freshMirrors;
+                    setQueue((prev) =>
+                      prev.map((item) =>
+                        item.id === errTrackId
+                          ? {
+                              ...item,
+                              url: firstMirror,
+                              isHls: /\.m3u8(\?|$)/i.test(firstMirror),
+                              remoteFallbacks: otherMirrors,
+                            }
+                          : item
+                      )
+                    );
+                    showOsd('Switched to verified radio mirror');
+                    return;
+                  }
+                }
+              }
+
               const el = mediaRef.current;
               if (el && window.sapira && !transcodeFallbackTriedRef.current) {
                 transcodeFallbackTriedRef.current = true;
@@ -2464,21 +3012,75 @@ export function App() {
         />
 
         {currentTrack?.kind === 'image' && (
-          <ImageStage
-            key={currentTrack.id}
-            track={currentTrack}
-            onStopSlideshow={slideshow.length ? () => setSlideshow([]) : undefined}
-            language={settings.language}
-            isFullscreen={isFullscreen}
-            onPrev={currentIndex > 0 ? () => setCurrentIndex(currentIndex - 1) : undefined}
-            onNext={currentIndex < queue.length - 1 ? () => setCurrentIndex(currentIndex + 1) : undefined}
-            onFullscreen={handleToggleFullscreen}
-          />
+          <Suspense fallback={null}>
+            <ImageStage
+              key={currentTrack.id}
+              track={currentTrack}
+              onStopSlideshow={slideshow.length ? () => setSlideshow([]) : undefined}
+              language={settings.language}
+              isFullscreen={isFullscreen}
+              onPrev={currentIndex > 0 ? () => setCurrentIndex(currentIndex - 1) : undefined}
+              onNext={currentIndex < queue.length - 1 ? () => setCurrentIndex(currentIndex + 1) : undefined}
+              onFullscreen={handleToggleFullscreen}
+            />
+          </Suspense>
         )}
 
         {activeCue && !miniMode && (
-          <div className={`subtitle-layer ${effectiveHudVisible ? 'hud-raised' : ''}`}>
-            <span className={`subtitle-text size-${subtitleSize}`}>{activeCue.text}</span>
+          <div
+            className={[
+              'subtitle-layer',
+              cinemaSettings.position === 'top'
+                ? 'pos-top'
+                : cinemaSettings.position === 'middle'
+                  ? 'pos-middle'
+                  : effectiveHudVisible
+                    ? 'hud-raised'
+                    : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
+            <span
+              className={`subtitle-text size-${subtitleSize}`}
+              style={{
+                color: captionColorHex(cinemaSettings.color),
+                backgroundColor: `rgba(4, 6, 12, ${cinemaSettings.bgOpacity / 100})`,
+                fontFamily: captionFontFamily(cinemaSettings.font),
+                transform:
+                  cinemaSettings.scalePct !== 100
+                    ? `scale(${(cinemaSettings.scalePct / 100).toFixed(2)})`
+                    : undefined,
+              }}
+            >
+              {activeCue.text}
+            </span>
+          </div>
+        )}
+
+        {activeSecondaryCue && !miniMode && (
+          <div
+            className={[
+              'subtitle-layer',
+              cinemaSettings.position === 'top'
+                ? effectiveHudVisible
+                  ? 'hud-raised'
+                  : ''
+                : 'pos-top',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
+            <span
+              className={`subtitle-text size-${subtitleSize}`}
+              style={{
+                color: '#fde047',
+                backgroundColor: `rgba(4, 6, 12, ${cinemaSettings.bgOpacity / 100})`,
+                fontFamily: captionFontFamily(cinemaSettings.font),
+              }}
+            >
+              {activeSecondaryCue.text}
+            </span>
           </div>
         )}
 
@@ -2486,15 +3088,34 @@ export function App() {
           <EmptyStage
             language={settings.language}
             showTelemetry={settings.showHudTelemetry}
+            recentItem={
+              recents.find(
+                (r) =>
+                  !lastStation ||
+                  (r.path !== lastStation.url &&
+                    r.sourceUrl !== lastStation.url &&
+                    r.name !== lastStation.name)
+              ) ?? null
+            }
+            lastStation={lastStation}
             onOpenFiles={handleOpenFiles}
             onOpenFolder={handleOpenFolder}
             onOpenStream={() => setStreamModalOpen(true)}
             onOpenLibrary={() => setQueueOpen(true)}
+            onResumeRecent={handlePlayRecent}
+            onPlayLastStation={(st) =>
+              handleOpenStreamSubmit({
+                url: st.url,
+                title: st.name,
+                artist: st.artist,
+                kind: 'audio',
+              })
+            }
           />
         )}
 
         {currentTrack && currentTrack.kind === 'audio' && !miniMode && (
-          <>
+          <Suspense fallback={null}>
             <AudioStage
               track={currentTrack}
               metadata={audioMeta}
@@ -2505,7 +3126,17 @@ export function App() {
               language={settings.language}
               showTelemetry={settings.showHudTelemetry}
               showVisualizer={settings.audioVisualizer}
+              mediaRef={mediaRef}
+              transcodeOffset={isTranscoding ? transcodeOffset : 0}
+              duration={duration}
+              playbackRate={playbackRate}
+              volume={volume}
+              muted={muted}
               onTogglePlay={togglePlay}
+              onSeek={handleSeek}
+              onOpenStream={() => setStreamModalOpen(true)}
+              onOpenAudioLab={() => setAudioLabOpen(true)}
+              onCoverChange={setStageCoverUrl}
             />
             <LyricsOverlay
               open={lyricsOpen}
@@ -2520,7 +3151,7 @@ export function App() {
               onLoadFile={handleLoadLyricsFile}
               onSearchOnline={handleSearchLyricsOnline}
             />
-          </>
+          </Suspense>
         )}
 
         {miniMode && currentTrack?.kind !== 'image' && (
@@ -2564,7 +3195,7 @@ export function App() {
           subtitleOffset={subtitleOffset}
           embeddedSubtitles={probe?.subtitleTracks ?? []}
           audioTracks={probe?.audioTracks ?? []}
-          chapters={probe?.chapters ?? []}
+          chapters={combinedChapters}
           selectedAudioTrack={selectedAudioTrack}
           abLoop={abLoop}
           videoFx={videoFx}
@@ -2614,43 +3245,77 @@ export function App() {
           onToggleQueue={() => setQueueOpen((v) => !v)}
           onToggleFullscreen={handleToggleFullscreen}
           onInteraction={bumpHud}
+          language={settings.language}
+          bookmarks={currentBookmarks}
+          jumpBackLabel={
+            jumpBack && jumpBack.trackId === currentTrack.id ? formatTime(jumpBack.time) : null
+          }
+          onJumpBack={() => {
+            if (!jumpBack) return;
+            handleSeek(jumpBack.time);
+            setJumpBack(null);
+          }}
+          onOpenJumpPanel={() => setMomentsModal({ open: true, tab: 'jump' })}
+          onAddBookmark={() => handleAddBookmarkQuick()}
+          onSaveAbClip={() => setMomentsModal({ open: true, tab: 'clips' })}
+          onOpenAudioLab={() => setAudioLabOpen(true)}
+          onOpenCinemaPlus={() => setCinemaPlusOpen(true)}
         />
       )}
 
-      <QueueDrawer
-        open={queueOpen}
-        queue={queue}
-        currentIndex={currentIndex}
-        isPlaying={isPlaying}
-        playlists={playlists}
-        recents={recents}
-        folder={openedFolder}
-        onStartSlideshow={startSlideshow}
-        language={settings.language}
-        onSelectFolderItem={(item) => handlePlayRecent({ ...item, playedAt: Date.now() })}
-        onClose={() => setQueueOpen(false)}
-        onSelect={(idx) => setCurrentIndex(idx)}
-        onMoveTrack={handleMoveTrack}
-        onRemove={handleRemoveTrack}
-        onClear={handleClearQueue}
-        onAddFiles={handleOpenFiles}
-        onAddFolder={handleOpenFolder}
-        onCreatePlaylist={handleCreatePlaylist}
-        onDeletePlaylist={handleDeletePlaylist}
-        onAddFilesToPlaylist={handleAddFilesToPlaylist}
-        onAddFolderToPlaylist={handleAddFolderToPlaylist}
-        onRemoveTrackFromPlaylist={handleRemoveTrackFromPlaylist}
-        onPlayPlaylist={handlePlayPlaylist}
-        onAppendPlaylistToQueue={handleAppendPlaylistToQueue}
-        onExportPlaylist={handleExportPlaylist}
-        onImportPlaylist={handleImportPlaylist}
-        onPlayRecent={handlePlayRecent}
-        onClearRecents={() => {
-          clearRecents();
-          setRecents([]);
-          showOsd('Recent history cleared');
-        }}
-      />
+      {(queueOpen || isQueueDocked || openedFolder !== null) && (
+        <Suspense fallback={null}>
+          <QueueDrawer
+            open={queueOpen}
+            pinned={isQueueDocked}
+            onTogglePin={() => {
+              const nextPin = !settings.queuePinned;
+              handleSettingChange('queuePinned', nextPin);
+              if (nextPin) setQueueOpen(false);
+            }}
+            canUndoQueue={queueUndoStack.length > 0}
+            canRedoQueue={queueRedoStack.length > 0}
+            onUndoQueue={handleUndoQueue}
+            onRedoQueue={handleRedoQueue}
+            smartShuffle={smartShuffle}
+            onToggleSmartShuffle={() => setSmartShuffle((v) => !v)}
+            onPlayNext={handlePlayNextInQueue}
+            onExportM3U={handleExportQueueM3U}
+            onImportM3U={handleImportQueueM3U}
+            queue={queue}
+            currentIndex={currentIndex}
+            isPlaying={isPlaying}
+            playlists={playlists}
+            recents={recents}
+            folder={openedFolder}
+            onStartSlideshow={startSlideshow}
+            language={settings.language}
+            onSelectFolderItem={(item) => handlePlayRecent({ ...item, playedAt: Date.now() })}
+            onClose={() => setQueueOpen(false)}
+            onSelect={(idx) => setCurrentIndex(idx)}
+            onMoveTrack={handleMoveTrack}
+            onRemove={handleRemoveTrack}
+            onClear={handleClearQueue}
+            onAddFiles={handleOpenFiles}
+            onAddFolder={handleOpenFolder}
+            onCreatePlaylist={handleCreatePlaylist}
+            onDeletePlaylist={handleDeletePlaylist}
+            onAddFilesToPlaylist={handleAddFilesToPlaylist}
+            onAddFolderToPlaylist={handleAddFolderToPlaylist}
+            onRemoveTrackFromPlaylist={handleRemoveTrackFromPlaylist}
+            onPlayPlaylist={handlePlayPlaylist}
+            onAppendPlaylistToQueue={handleAppendPlaylistToQueue}
+            onExportPlaylist={handleExportPlaylist}
+            onImportPlaylist={handleImportPlaylist}
+            onPlayRecent={handlePlayRecent}
+            onClearRecents={() => {
+              clearRecents();
+              setRecents([]);
+              showOsd('Recent history cleared');
+            }}
+          />
+        </Suspense>
+      )}
 
       <ContextMenu
         position={contextMenuPos}
@@ -2687,63 +3352,347 @@ export function App() {
         }}
       />
 
-      <CommandPalette
-        open={commandPaletteOpen}
-        language={settings.language}
-        queue={queue}
-        playlists={playlists}
-        recents={recents}
-        onClose={() => setCommandPaletteOpen(false)}
-        onSelectQueueTrack={(idx) => setCurrentIndex(idx)}
-        onPlayPlaylist={(plId) => handlePlayPlaylist(plId, 0)}
-        onPlayRecent={handlePlayRecent}
-        onOpenFiles={handleOpenFiles}
-        onOpenFolder={handleOpenFolder}
-        onOpenStream={() => setStreamModalOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onToggleEq={handleEqToggle}
-        onToggleAmbilight={() =>
-          setVideoFx((prev) => {
-            const next = !prev.ambilight;
-            showOsd(next ? 'Ambilight Glow On' : 'Ambilight Glow Off');
-            return { ...prev, ambilight: next };
-          })
-        }
-        onSetTheme={(th) => {
-          handleSettingChange('theme', th);
-          showOsd(`Theme: ${th.toUpperCase()}`);
-        }}
-        onSetLanguage={(lang) => {
-          handleSettingChange('language', lang);
-          showOsd(lang === 'ro' ? 'Limbă: Română' : 'Language: English');
-        }}
-      />
+      <Suspense fallback={null}>
+        {commandPaletteOpen && (
+          <CommandPalette
+            open={commandPaletteOpen}
+            language={settings.language}
+            queue={queue}
+            playlists={playlists}
+            recents={recents}
+            onClose={() => setCommandPaletteOpen(false)}
+            onSelectQueueTrack={(idx) => setCurrentIndex(idx)}
+            onPlayPlaylist={(plId) => handlePlayPlaylist(plId, 0)}
+            onPlayRecent={handlePlayRecent}
+            onOpenFiles={handleOpenFiles}
+            onOpenFolder={handleOpenFolder}
+            onOpenStream={() => setStreamModalOpen(true)}
+            onOpenLocalEditor={() => {
+              if (currentTrack && canEditLocalTrack(currentTrack) && mediaRef.current) {
+                void openLocalEditor(currentTrack, settings.language, abLoop, mediaRef.current);
+                return;
+              }
+              pendingEditorOpenRef.current = true;
+              handleOpenFiles();
+            }}
+            onOpenPdfReader={async () => {
+              if (window.sapira) {
+                const picked = await window.sapira.openPdf();
+                if (picked) {
+                  setPdfSource({
+                    name: picked.name,
+                    key: picked.path,
+                    data: picked.data,
+                  });
+                  setPdfOpen(true);
+                }
+              } else {
+                pdfInputRef.current?.click();
+              }
+            }}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onToggleEq={handleEqToggle}
+            onToggleAmbilight={() =>
+              setVideoFx((prev) => {
+                const next = !prev.ambilight;
+                showOsd(next ? 'Ambilight Glow On' : 'Ambilight Glow Off');
+                return { ...prev, ambilight: next };
+              })
+            }
+            onSetTheme={(th) => {
+              handleSettingChange('theme', th);
+              showOsd(`Theme: ${th.toUpperCase()}`);
+            }}
+            onSetLanguage={(lang) => {
+              handleSettingChange('language', lang);
+              showOsd(
+                lang === 'ro'
+                  ? 'Limbă: Română'
+                  : lang === 'it'
+                    ? 'Lingua: Italiano'
+                    : 'Language: English'
+              );
+            }}
+          />
+        )}
 
-      <StreamModal
-        open={streamModalOpen}
-        onClose={() => setStreamModalOpen(false)}
-        onSubmit={handleOpenStreamSubmit}
-      />
+        {cinemaCatalogOpen && (
+          <CinemaCatalog
+            language={settings.language}
+            onClose={() => setCinemaCatalogOpen(false)}
+            onPlayPeerTube={() => mediaRef.current?.pause()}
+            onPlay={(options) => {
+              handleOpenStreamSubmit(options);
+              setCinemaCatalogOpen(false);
+            }}
+          />
+        )}
 
-      <MediaInfoModal
-        open={mediaInfoOpen}
-        track={currentTrack}
-        probe={probe}
-        isTranscoding={isTranscoding}
-        duration={duration}
-        onClose={() => setMediaInfoOpen(false)}
-      />
+        {jamendoMounted && (
+          <JamendoStudio
+            open={streamModalOpen === 'jamendo'}
+            language={settings.language}
+            queue={queue}
+            currentIndex={currentIndex}
+            mediaRef={mediaRef}
+            repeat={repeatMode}
+            shuffle={shuffle}
+            buildTrack={buildStreamTrack}
+            addTracks={(tracks) => appendTracks(tracks, false)}
+            select={setCurrentIndex}
+            previous={handlePrev}
+            next={handleNext}
+            toast={showOsd}
+            close={() => setStreamModalOpen(false)}
+          />
+        )}
 
-      <SettingsModal
-        open={settingsOpen}
-        settings={settings}
-        onClose={() => setSettingsOpen(false)}
-        onChange={handleSettingChange}
-        onReset={handleResetSettings}
-        onClearResumeHistory={handleClearResumeHistory}
-      />
+        {streamModalOpen && streamModalOpen !== 'jamendo' && (
+          <StreamModal
+            key={String(streamModalOpen)}
+            open
+            language={settings.language}
+            activeStreamUrl={currentTrack?.isRemote ? currentTrack.url : null}
+            activeStation={
+              currentTrack?.isRemote && currentTrack.kind === 'audio' && !currentTrack.remoteSource
+                ? {
+                    name: currentTrack.name,
+                    url: currentTrack.url,
+                    country: currentTrack.remoteCountry,
+                  }
+                : null
+            }
+            onClose={() => setStreamModalOpen(false)}
+            onSubmit={handleOpenStreamSubmit}
+            onOpenJamendo={openJamendo}
+            initialTab="radio"
+          />
+        )}
 
-      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        {mediaInfoOpen && (
+          <MediaInfoModal
+            open={mediaInfoOpen}
+            track={currentTrack}
+            probe={probe}
+            isTranscoding={isTranscoding}
+            duration={duration}
+            onClose={() => setMediaInfoOpen(false)}
+          />
+        )}
+
+        {settingsOpen && (
+          <SettingsModal
+            open={settingsOpen}
+            settings={settings}
+            onClose={() => setSettingsOpen(false)}
+            onChange={handleSettingChange}
+            onReset={handleResetSettings}
+            onClearResumeHistory={handleClearResumeHistory}
+            onCheckUpdates={window.sapira ? () => { setSettingsOpen(false); setUpdateCheck((n) => n + 1); } : undefined}
+            onBackupImported={(res) => {
+              if (res.theme) handleSettingChange('theme', res.theme);
+              if (res.language) handleSettingChange('language', res.language);
+              setBookmarksMap(loadBookmarksMap());
+              setSavedClips(loadSavedClips());
+              setLastStation(loadLastStation());
+              setAudioLabState(loadAudioLabState());
+              setCinemaSettings(loadCinemaSettings());
+            }}
+          />
+        )}
+
+        {audioLabOpen && (
+          <AudioLabModal
+            open={audioLabOpen}
+            language={settings.language}
+            state={audioLabState}
+            controller={audioLabControllerRef.current}
+            isRemoteStream={Boolean(currentTrack?.isRemote)}
+            onOpenAudioEditor={
+              currentTrack && canEditLocalTrack(currentTrack) && currentTrack.kind === 'audio'
+                ? () => {
+                    if (mediaRef.current) {
+                      void openLocalEditor(currentTrack, settings.language, abLoop, mediaRef.current);
+                    }
+                  }
+                : undefined
+            }
+            onClose={() => setAudioLabOpen(false)}
+            onChange={setAudioLabState}
+          />
+        )}
+
+        {cinemaPlusOpen && (
+          <CinemaPlusModal
+            open={cinemaPlusOpen}
+            language={settings.language}
+            currentTime={currentTime}
+            duration={duration}
+            settings={cinemaSettings}
+            primaryCues={subtitleCues}
+            primaryOffset={subtitleOffset}
+            secondaryCues={secondarySubtitleCues}
+            secondaryName={secondarySubtitleName}
+            secondaryOffset={secondarySubtitleOffset}
+            embeddedChapters={probe?.chapters ?? []}
+            manualChapters={manualChaptersForTrack}
+            onOpenVideoEditor={
+              currentTrack && canEditLocalTrack(currentTrack) && currentTrack.kind === 'video'
+                ? () => {
+                    if (mediaRef.current) {
+                      void openLocalEditor(currentTrack, settings.language, abLoop, mediaRef.current);
+                    }
+                  }
+                : undefined
+            }
+            onClose={() => setCinemaPlusOpen(false)}
+            onChangeSettings={(next) => {
+              setCinemaSettings(next);
+              saveCinemaSettings(next);
+            }}
+            onApplyPicturePreset={(_preset, vals) => {
+              setVideoFx((prev) => ({ ...prev, ...vals }));
+            }}
+            onLoadPrimarySubtitle={handleLoadSubtitle}
+            onPrimaryOffsetChange={setSubtitleOffset}
+            onSetSecondarySubtitle={(cues, name) => {
+              setSecondarySubtitleCues(cues);
+              setSecondarySubtitleName(name);
+              setSecondarySubtitleOffset(0);
+              if (cues.length > 0) setSubtitlesEnabled(true);
+            }}
+            onSecondaryOffsetChange={setSecondarySubtitleOffset}
+            onAddManualChapter={(title) => {
+              if (!trackBookmarkKey) return;
+              const entry = {
+                start: Math.round(currentTime * 10) / 10,
+                end: duration || currentTime + 60,
+                title,
+              };
+              setManualChaptersMap((prev) => {
+                const list = [...(prev[trackBookmarkKey] ?? []), entry].sort(
+                  (a, b) => a.start - b.start
+                );
+                const next = { ...prev, [trackBookmarkKey]: list };
+                saveManualChaptersMap(next);
+                return next;
+              });
+            }}
+            onRemoveManualChapter={(start) => {
+              if (!trackBookmarkKey) return;
+              setManualChaptersMap((prev) => {
+                const list = (prev[trackBookmarkKey] ?? []).filter(
+                  (c) => Math.abs(c.start - start) > 0.05
+                );
+                const next = { ...prev, [trackBookmarkKey]: list };
+                saveManualChaptersMap(next);
+                return next;
+              });
+            }}
+            onSeekTo={handleJumpWithUndo}
+            onLoopCue={(start, end) => {
+              setAbLoop({ a: start, b: end });
+              handleSeek(start);
+              mediaRef.current?.play().catch(() => {});
+            }}
+          />
+        )}
+
+        {momentsModal.open && (
+          <MomentsModal
+            open={momentsModal.open}
+            initialTab={momentsModal.tab}
+            language={settings.language}
+            track={currentTrack}
+            currentTime={currentTime}
+            duration={duration}
+            abLoop={abLoop}
+            subtitleCues={subtitleCues}
+            subtitleOffset={subtitleOffset}
+            bookmarks={currentBookmarks}
+            savedClips={savedClips}
+            onClose={() => setMomentsModal((m) => ({ ...m, open: false }))}
+            onJumpTo={handleJumpWithUndo}
+            onLoopCue={(start, end) => {
+              setAbLoop({ a: start, b: end });
+              handleSeek(start);
+              mediaRef.current?.play().catch(() => {});
+            }}
+            onAddBookmark={(label) => handleAddBookmarkQuick(label)}
+            onRemoveBookmark={(time) => {
+              if (!trackBookmarkKey) return;
+              setBookmarksMap((prev) => removeBookmarkForTrack(prev, trackBookmarkKey, time));
+            }}
+            onSaveCurrentClip={(name) => {
+              if (!currentTrack || abLoop.a === null || abLoop.b === null) return;
+              const entry: SavedAbClip = {
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                path: currentTrack.sourceUrl || currentTrack.path,
+                fileName: currentTrack.name,
+                name,
+                a: abLoop.a,
+                b: abLoop.b,
+                createdAt: Date.now(),
+              };
+              const next = [entry, ...savedClips].slice(0, 100);
+              setSavedClips(next);
+              saveSavedClips(next);
+              showOsd(`Saved clip: ${name}`);
+            }}
+            onPlaySavedClip={(clip) => {
+              const idx = queue.findIndex((t) => (t.sourceUrl || t.path) === clip.path);
+              if (idx >= 0) {
+                setCurrentIndex(idx);
+                window.setTimeout(() => {
+                  setAbLoop({ a: clip.a, b: clip.b });
+                  handleSeek(clip.a);
+                  mediaRef.current?.play().catch(() => {});
+                }, 120);
+              } else {
+                showOsd('Open the original file in queue first to play this clip', true);
+              }
+            }}
+            onRemoveSavedClip={(clipId) => {
+              const next = savedClips.filter((c) => c.id !== clipId);
+              setSavedClips(next);
+              saveSavedClips(next);
+            }}
+            onNotify={showOsd}
+          />
+        )}
+
+        {shortcutsOpen && (
+          <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        )}
+
+        {pdfOpen && (
+          <PdfReaderModal
+            open={pdfOpen}
+            source={pdfSource}
+            language={settings.language}
+            activeTrackTitle={currentTrack ? audioMeta.title || currentTrack.name : null}
+            isPlaying={isPlaying}
+            onTogglePlay={togglePlay}
+            onPickAnotherPdf={async () => {
+              if (window.sapira) {
+                const picked = await window.sapira.openPdf();
+                if (picked) {
+                  setPdfSource({
+                    name: picked.name,
+                    key: picked.path,
+                    data: picked.data,
+                  });
+                }
+              } else {
+                pdfInputRef.current?.click();
+              }
+            }}
+            onClose={() => setPdfOpen(false)}
+          />
+        )}
+      </Suspense>
+
+      <AppUpdate language={settings.language} busy={isPlaying || isFullscreen || settingsOpen} manual={updateCheck} />
 
       {shutterKey && <div key={shutterKey} className="shutter-flash" />}
 

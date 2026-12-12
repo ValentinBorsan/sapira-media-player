@@ -1,6 +1,16 @@
-import { RotateCcw, Sliders, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { updateCopy } from './AppUpdate';
+import { Download, RotateCcw, Sliders, Trash2, Upload, X } from 'lucide-react';
 import type { AspectMode, SubtitleSize } from '../types/media';
-import { SAPIRA_THEMES, STRINGS } from '../utils/i18n';
+import { exportPortableBackupJson, importPortableBackupJson } from '../utils/backup';
+import {
+  getThemeLabel,
+  SAPIRA_THEMES,
+  STRINGS,
+  tr,
+  type SapiraLanguage,
+  type SapiraTheme,
+} from '../utils/i18n';
 import type { SapiraSettings } from '../utils/settings';
 
 interface SettingsModalProps {
@@ -8,8 +18,10 @@ interface SettingsModalProps {
   settings: SapiraSettings;
   onClose: () => void;
   onChange: <K extends keyof SapiraSettings>(key: K, value: SapiraSettings[K]) => void;
+  onCheckUpdates?: () => void;
   onReset: () => void;
   onClearResumeHistory: () => void;
+  onBackupImported?: (res: { theme?: SapiraTheme; language?: SapiraLanguage }) => void;
 }
 
 const SEEK_STEPS: Array<3 | 5 | 10 | 15> = [3, 5, 10, 15];
@@ -22,8 +34,25 @@ export function SettingsModal({
   onClose,
   onChange,
   onReset,
+  onCheckUpdates,
   onClearResumeHistory,
+  onBackupImported,
 }: SettingsModalProps) {
+  const [about, setAbout] = useState(false);
+  const [version, setVersion] = useState<string>();
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!open || !about) return;
+    let active = true;
+    window.sapira?.getAppVersion?.().then(
+      (value) => { if (active) setVersion(value); },
+      () => { if (active) setVersion(''); },
+    );
+    return () => { active = false; };
+  }, [open, about]);
+
   if (!open) return null;
 
   const t = STRINGS[settings.language];
@@ -47,7 +76,13 @@ export function SettingsModal({
           </button>
         </div>
 
-        <div className="settings-body">
+        <div className="settings-tabs" role="group" aria-label={t.settings}>
+          <button type="button" className="drawer-chip-btn" aria-pressed={!about} onClick={() => setAbout(false)}>{t.settingsGeneral}</button>
+          <button type="button" className="drawer-chip-btn" aria-pressed={about} onClick={() => setAbout(true)}>{t.settingsAbout}</button>
+        </div>
+
+        <div className="settings-body" key={String(about)}>
+          {!about ? (<>
           {/* Identity & Language Section */}
           <div className="settings-section">
             <div className="settings-section-title">{t.appearanceSection}</div>
@@ -60,7 +95,7 @@ export function SettingsModal({
               <div className="theme-swatches">
                 {SAPIRA_THEMES.map((th) => {
                   const selected = settings.theme === th.id;
-                  const label = settings.language === 'ro' ? th.labelRo : th.labelEn;
+                  const label = getThemeLabel(th, settings.language);
                   return (
                     <button
                       key={th.id}
@@ -93,6 +128,12 @@ export function SettingsModal({
                   onClick={() => onChange('language', 'en')}
                 >
                   ENGLISH
+                </button>
+                <button
+                  className={`pill-opt ${settings.language === 'it' ? 'selected' : ''}`}
+                  onClick={() => onChange('language', 'it')}
+                >
+                  ITALIANO
                 </button>
               </div>
             </div>
@@ -294,12 +335,96 @@ export function SettingsModal({
           </div>
 
           <div className="settings-section">
-            <div className="settings-section-title" role="heading" aria-level={3}>{t.creditsSection}</div>
-            <p className="setting-desc">{t.aiCredit}</p>
+            <div className="settings-section-title">
+              {tr(settings.language, {
+                ro: 'Backup Portabil (Sapira Web ↔ Desktop)',
+                en: 'Portable Backup (Sapira Web ↔ Desktop)',
+                it: 'Backup Portatile (Sapira Web ↔ Desktop)',
+              })}
+            </div>
+            <p className="setting-desc">
+              {tr(settings.language, {
+                ro: 'Exportă sau importă fișierul JSON compatibil cu Sapira Web (temă, posturi radio favorite, Audio Lab, semne de timp și poziții).',
+                en: 'Export or import a JSON backup compatible with Sapira Web (theme, radio favorites, Audio Lab, bookmarks, and positions).',
+                it: 'Esporta o importa un file JSON compatibile con Sapira Web (tema, radio preferite, Audio Lab, segnalibri e posizioni).',
+              })}
+            </p>
+            <input
+              ref={backupInputRef}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                const text = await file.text().catch(() => '');
+                const res = importPortableBackupJson(text);
+                if (res.ok) {
+                  setBackupMsg(
+                    tr(settings.language, {
+                      ro: 'Copia de rezervă a fost importată cu succes!',
+                      en: 'Backup imported successfully!',
+                      it: 'Backup importato con successo!',
+                    })
+                  );
+                  onBackupImported?.(res);
+                } else {
+                  setBackupMsg(
+                    tr(settings.language, {
+                      ro: 'Fișier JSON invalid.',
+                      en: 'Invalid backup JSON file.',
+                      it: 'File JSON di backup non valido.',
+                    })
+                  );
+                }
+              }}
+            />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+              <button
+                type="button"
+                className="drawer-chip-btn accent"
+                onClick={() => {
+                  exportPortableBackupJson();
+                  setBackupMsg(
+                    tr(settings.language, {
+                      ro: 'Copia de rezervă JSON a fost exportată.',
+                      en: 'Backup JSON exported.',
+                      it: 'Backup JSON esportato.',
+                    })
+                  );
+                }}
+              >
+                <Download size={13} />
+                Export JSON
+              </button>
+              <button
+                type="button"
+                className="drawer-chip-btn"
+                onClick={() => backupInputRef.current?.click()}
+              >
+                <Upload size={13} />
+                Import JSON
+              </button>
+            </div>
+            {backupMsg && (
+              <span style={{ fontSize: 12, color: 'var(--accent)', marginTop: 4 }}>{backupMsg}</span>
+            )}
           </div>
+
+          </>) : (
+          <div className="settings-section">
+            <h3 className="settings-section-title">Sapira Media Player</h3>
+            <p className="setting-desc">{t.appVersion} · {version || '—'}</p>
+            <h3 className="settings-section-title">{t.creditsSection}</h3>
+            <p className="setting-desc">{t.developerCredit}</p>
+            <p className="setting-desc">{t.aiCredit}</p>
+            {onCheckUpdates && <button className="drawer-chip-btn" onClick={onCheckUpdates}>{updateCopy[settings.language][0]}</button>}
+          </div>
+          )}
         </div>
 
-        <div className="settings-footer">
+        {!about && <div className="settings-footer">
           <button className="drawer-chip-btn danger" onClick={onClearResumeHistory}>
             <Trash2 size={13} />
             {t.clearResume}
@@ -308,7 +433,7 @@ export function SettingsModal({
             <RotateCcw size={13} />
             {t.resetDefaults}
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   );

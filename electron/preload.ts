@@ -40,6 +40,10 @@ window.addEventListener('drop', (event) => {
 
 const sapiraApi = {
   platform: process.platform,
+  isWindowsStore: Boolean(process.windowsStore),
+  getAppVersion: () => ipcRenderer.invoke('app:version'),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  openUpdate: () => ipcRenderer.invoke('update:open'),
   openFiles: (): Promise<ScannedMediaFile[]> => ipcRenderer.invoke('dialog:openFiles'),
   openFolder: (): Promise<ScannedFolder | null> => ipcRenderer.invoke('dialog:openFolder'),
   inspectDroppedMedia: (): Promise<ScannedMediaFile[]> => droppedMedia,
@@ -72,6 +76,8 @@ const sapiraApi = {
     ipcRenderer.invoke('subtitle:findForVideo', videoPath),
   openLyrics: (): Promise<SubtitleFilePayload | null> =>
     ipcRenderer.invoke('dialog:openLyrics'),
+  openPdf: (): Promise<{ path: string; name: string; data: Uint8Array } | null> =>
+    ipcRenderer.invoke('dialog:openPdf'),
   findLyricsForAudio: (audioPath: string): Promise<SubtitleFilePayload | null> =>
     ipcRenderer.invoke('lyrics:findForAudio', audioPath),
   saveEditedImage: (payload: { data: Uint8Array; name: string; format: 'png' | 'jpg' | 'webp' }): Promise<boolean> => ipcRenderer.invoke('media:saveEditedImage', payload),

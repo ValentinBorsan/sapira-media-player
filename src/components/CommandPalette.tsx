@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Clock,
   Command,
+  FileText,
   Film,
   FolderOpen,
   Globe,
@@ -9,6 +10,7 @@ import {
   ListMusic,
   Music,
   Palette,
+  Scissors,
   Search,
   Settings,
   SlidersHorizontal,
@@ -16,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import type { MediaTrack } from '../types/media';
-import { SAPIRA_THEMES, STRINGS, type SapiraLanguage, type SapiraTheme } from '../utils/i18n';
+import { getThemeLabel, SAPIRA_THEMES, STRINGS, tr, type SapiraLanguage, type SapiraTheme } from '../utils/i18n';
 import type { SavedPlaylist } from '../utils/playlists';
 import type { RecentMediaEntry } from '../utils/recents';
 
@@ -42,6 +44,8 @@ interface CommandPaletteProps {
   onOpenFiles: () => void;
   onOpenFolder: () => void;
   onOpenStream: () => void;
+  onOpenLocalEditor?: () => void;
+  onOpenPdfReader?: () => void;
   onOpenSettings: () => void;
   onToggleEq: () => void;
   onToggleAmbilight: () => void;
@@ -62,6 +66,8 @@ export function CommandPalette({
   onOpenFiles,
   onOpenFolder,
   onOpenStream,
+  onOpenLocalEditor,
+  onOpenPdfReader,
   onOpenSettings,
   onToggleEq,
   onToggleAmbilight,
@@ -111,7 +117,11 @@ export function CommandPalette({
       {
         id: 'cmd-open-files',
         title: t.openMedia,
-        subtitle: language === 'ro' ? 'Alege fișiere din PC' : 'Pick media files from PC',
+        subtitle: tr(language, {
+          ro: 'Alege fișiere din PC',
+          en: 'Pick media files from PC',
+          it: 'Scegli file multimediali dal PC',
+        }),
         shortcut: 'O',
         icon: <Film size={14} />,
         run: onOpenFiles,
@@ -119,21 +129,67 @@ export function CommandPalette({
       {
         id: 'cmd-open-folder',
         title: t.openFolder,
-        subtitle: language === 'ro' ? 'Scanează un folder media' : 'Scan a media folder',
+        subtitle: tr(language, {
+          ro: 'Scanează un folder media',
+          en: 'Scan a media folder',
+          it: 'Scansiona una cartella multimediale',
+        }),
         icon: <FolderOpen size={14} />,
         run: onOpenFolder,
       },
       {
         id: 'cmd-open-stream',
         title: t.openUrl,
-        subtitle: 'HLS (.m3u8) / Radio / HTTP',
+        subtitle: 'HLS (.m3u8) / Radio Global / HTTP',
         shortcut: 'U',
         icon: <Globe size={14} />,
         run: onOpenStream,
       },
+      ...(onOpenLocalEditor
+        ? [
+            {
+              id: 'cmd-local-editor',
+              title: tr(language, {
+                ro: 'Editor Audio & Video (Tăiere, Îmbinare, Export)',
+                en: 'Audio & Video Editor (Trim, Cut, Join, Export)',
+                it: 'Editor Audio & Video (Taglia, Unisci, Esporta)',
+              }),
+              subtitle: tr(language, {
+                ro: 'Studio Local · Waveform & Multi-Clip',
+                en: 'Local Studio · Waveform & Multi-Clip',
+                it: 'Studio Locale · Waveform & Multi-Clip',
+              }),
+              icon: <Scissors size={14} />,
+              run: onOpenLocalEditor,
+            },
+          ]
+        : []),
+      ...(onOpenPdfReader
+        ? [
+            {
+              id: 'cmd-pdf-reader',
+              title: tr(language, {
+                ro: 'Cititor PDF (Partituri, Scenarii, Documente)',
+                en: 'PDF Reader (Sheet Music, Scripts, Documents)',
+                it: 'Lettore PDF (Spartiti, Copioni, Documenti)',
+              }),
+              subtitle: tr(language, {
+                ro: 'Lectură fără întreruperea muzicii',
+                en: 'Read while music or radio plays',
+                it: 'Leggi mentre ascolti musica o radio',
+              }),
+              icon: <FileText size={14} />,
+              run: onOpenPdfReader,
+            },
+          ]
+        : []),
       {
         id: 'cmd-ambilight',
-        title: language === 'ro' ? 'Comută Ambilight Cinema Glow' : 'Toggle Ambilight Cinema Glow',
+        title: tr(language, {
+          ro: 'Comută Ambilight Cinema Glow',
+          en: 'Toggle Ambilight Cinema Glow',
+          it: 'Attiva/disattiva Ambilight Cinema Glow',
+        }),
         subtitle: 'Video Pro',
         shortcut: 'D',
         icon: <Sparkles size={14} />,
@@ -141,7 +197,11 @@ export function CommandPalette({
       },
       {
         id: 'cmd-eq',
-        title: language === 'ro' ? 'Comută Egalizatorul Audio' : 'Toggle Audio Equalizer',
+        title: tr(language, {
+          ro: 'Comută Egalizatorul Audio',
+          en: 'Toggle Audio Equalizer',
+          it: 'Attiva/disattiva Equalizzatore Audio',
+        }),
         subtitle: '5-Band Web Audio EQ',
         shortcut: 'E',
         icon: <SlidersHorizontal size={14} />,
@@ -150,7 +210,11 @@ export function CommandPalette({
       {
         id: 'cmd-settings',
         title: t.settings,
-        subtitle: language === 'ro' ? 'Deschide panoul de configurare' : 'Open preferences panel',
+        subtitle: tr(language, {
+          ro: 'Deschide panoul de configurare',
+          en: 'Open preferences panel',
+          it: 'Apri il pannello delle impostazioni',
+        }),
         shortcut: ',',
         icon: <Settings size={14} />,
         run: onOpenSettings,
@@ -159,11 +223,15 @@ export function CommandPalette({
 
     // 4. Color Themes
     SAPIRA_THEMES.forEach((th) => {
-      const thName = language === 'ro' ? th.labelRo : th.labelEn;
+      const thName = getThemeLabel(th, language);
       all.push({
         id: `theme-${th.id}`,
-        title: `${language === 'ro' ? 'Temă' : 'Theme'}: ${thName}`,
-        subtitle: language === 'ro' ? 'Schimbă paleta cromatică' : 'Switch color theme',
+        title: `${tr(language, { ro: 'Temă', en: 'Theme', it: 'Tema' })}: ${thName}`,
+        subtitle: tr(language, {
+          ro: 'Schimbă paleta cromatică',
+          en: 'Switch color theme',
+          it: 'Cambia tema cromatico',
+        }),
         icon: <Palette size={14} />,
         run: () => onSetTheme(th.id),
       });
@@ -184,6 +252,13 @@ export function CommandPalette({
         subtitle: 'Switch interface to English',
         icon: <Languages size={14} />,
         run: () => onSetLanguage('en'),
+      },
+      {
+        id: 'lang-it',
+        title: 'Lingua: Italiano',
+        subtitle: "Imposta l'interfaccia in italiano",
+        icon: <Languages size={14} />,
+        run: () => onSetLanguage('it'),
       }
     );
 
@@ -280,7 +355,13 @@ export function CommandPalette({
         <div className="command-list">
           {items.length === 0 ? (
             <div className="queue-empty" style={{ padding: '28px 16px' }}>
-              <p>{language === 'ro' ? 'Niciun rezultat găsit.' : 'No matching commands or media.'}</p>
+              <p>
+                {tr(language, {
+                  ro: 'Niciun rezultat găsit.',
+                  en: 'No matching commands or media.',
+                  it: 'Nessun risultato trovato.',
+                })}
+              </p>
             </div>
           ) : (
             items.map((item, idx) => (

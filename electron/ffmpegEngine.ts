@@ -158,7 +158,7 @@ function findBinary(name: 'ffmpeg' | 'ffprobe'): string | null {
 
   try {
     const cmd = isWin ? 'where' : 'which';
-    const res = spawnSync(cmd, [binName], { encoding: 'utf8', timeout: 2500 });
+    const res = spawnSync(cmd, [binName], { encoding: 'utf8', timeout: 2500, windowsHide: true });
     if (res.status === 0 && res.stdout) {
       const first = res.stdout.split(/\r?\n/)[0]?.trim();
       if (first && fs.existsSync(first)) return first;
@@ -208,7 +208,7 @@ export async function probeMediaFile(filePath: string): Promise<MediaProbeResult
 
   let stat: fs.Stats;
   try {
-    stat = fs.statSync(filePath);
+    stat = await fs.promises.stat(filePath);
   } catch {
     return fallback;
   }
