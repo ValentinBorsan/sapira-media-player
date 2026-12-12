@@ -1,0 +1,84 @@
+.local-editor {
+  width: min(52rem, calc(100vw - 24px)); max-height: 92dvh; overflow: auto;
+  margin: auto; padding: clamp(16px, 3vw, 32px); border: 1px solid var(--border-2);
+  border-radius: 20px; color: var(--text); background: var(--surface-1);
+}
+.local-editor::backdrop { background: #02040bd9; }
+.local-editor header, .edit-actions, .edit-ranges label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.local-editor header { justify-content: space-between; }
+.local-editor h2 { font: 2rem var(--font-display); margin: 0; }
+.edit-filename { overflow-wrap: anywhere; color: var(--text-dim); }
+.local-editor button,.local-editor select,.edit-download {
+  min-height: 44px; padding: .6rem .9rem; color: var(--text); background: var(--surface-2);
+  border: 1px solid var(--border-2); border-radius: 10px; cursor: pointer; font: inherit;
+}
+.local-editor button:disabled { opacity: .48; cursor: default; }
+.local-editor canvas { width: 100%; max-height: 36svh; object-fit: contain; background: #070a10; border-radius: 12px; }
+.edit-ranges { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap: 16px; margin-block: 16px; }
+.edit-ranges output { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.edit-ranges input { width: 100%; height: 36px; accent-color: var(--accent); }
+.edit-strip { display: flex; gap: 8px; overflow-x: auto; padding-block: 10px; }
+.edit-strip button { width: 7.5rem; flex: none; }
+.edit-strip img { width: 100%; height: 3.2rem; object-fit: contain; }
+.edit-strip span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edit-strip [aria-pressed=true], .edit-download { border-color: var(--accent); }
+.edit-duration,.edit-status { font-size: .9rem; color: var(--text-dim); }
+.local-editor [hidden], .edit-entry[hidden] { display: none !important; }
+.local-editor[data-kind="audio"] canvas { touch-action: pan-y; cursor: ew-resize; }
+.edit-waveform { position: relative; }
+.edit-waveform canvas { display: block; }
+.edit-playhead { position: absolute; inset-block: 0; width: 2px; transform: translateX(-1px); background: white; box-shadow: 0 0 3px #000; pointer-events: none; }
+.edit-transport { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px; padding-block: 12px; }
+.edit-transport input { width: 100%; height: 44px; accent-color: var(--accent); }
+.edit-transport output { font-variant-numeric: tabular-nums; }
+.edit-transport .edit-actions { grid-column: 1 / -1; }
+
+/* Keep playback in view while changing editing tools. */
+html:has(.local-editor[open]),body:has(.local-editor[open]) { overflow: hidden; }
+.local-editor[open] {
+  box-sizing: border-box; display: flex; flex-direction: column; gap: 12px;
+  width: min(74rem, calc(100% - 32px)); max-width: none;
+  height: min(40rem, calc(100dvh - 32px)); max-height: none;
+  padding: clamp(14px,2vw,26px); overflow: hidden;
+}
+.edit-identity,.edit-monitor,.edit-tools,.edit-desk,.edit-page { min-width: 0; min-height: 0; }
+.local-editor header { flex-wrap: nowrap; flex: none; }
+.edit-identity { flex: 1; }
+.local-editor .edit-filename { margin: 3px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edit-desk { flex: 1; display: grid; grid-template-columns: minmax(0,1.6fr) minmax(18rem,1fr); gap: 18px; }
+.edit-monitor { display: grid; grid-template-rows: minmax(0,1fr) auto; align-self: stretch; }
+.edit-monitor .edit-waveform { min-height: 0; overflow: hidden; border-radius: 12px; }
+.edit-monitor canvas { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+.local-editor[data-kind=audio] .edit-monitor canvas { object-fit: fill; }
+.edit-tools { display: flex; flex-direction: column; gap: 12px; }
+.edit-tabs { display: flex; gap: 4px; flex: none; border-bottom: 1px solid var(--border-2); }
+.edit-tabs button { flex: 1; border: 0; border-radius: 0; background: transparent; padding-inline: 5px; }
+.edit-tabs button[aria-pressed=true] { color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+.edit-page { overflow: auto; overscroll-behavior: contain; padding: 2px; }
+.edit-page .edit-actions,.edit-page .edit-ranges { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.edit-page .edit-actions > *, .edit-page .edit-ranges label { min-width: 0; }
+.edit-page button { line-height: 1.15; padding: 6px 8px; }
+.edit-page .edit-strip { scrollbar-width: none; } .edit-strip::-webkit-scrollbar { display: none; }
+.edit-page .edit-strip button { flex: 0 0 6rem; }
+.edit-feedback { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.edit-feedback:has(.edit-status:empty):has(button[hidden]) { display: none; }
+.edit-feedback .edit-status { margin: 0; }
+@media (max-width: 720px) and (orientation: portrait) {
+  .local-editor[open] { width: 100%; height: 100dvh; border: 0; border-radius: 0;
+    padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom)); gap: 8px; }
+  .edit-desk { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; gap: 4px; }
+  .edit-tools { gap: 6px; max-height: 58dvh; }
+  .edit-ranges { margin-block: 8px; }
+  .edit-monitor .edit-transport { padding-block: 4px; }
+  .local-editor h2 { font-size: 1.5rem; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .local-editor[open] { width: 100%; height: 100dvh; border: 0; border-radius: 0;
+    padding: 6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left)); gap: 4px; }
+  .edit-desk { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+  .edit-tools { gap: 3px; }
+  .edit-identity { overflow: hidden; }
+  .local-editor h2 { font-size: 1.2rem; }
+  .edit-ranges,.edit-monitor .edit-transport { margin: 0; padding-block: 2px; }
+  .edit-page .edit-actions,.edit-page .edit-ranges { gap: 4px; }
+}
