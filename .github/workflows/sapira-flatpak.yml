@@ -4,8 +4,17 @@ on:
 permissions:
   contents: read
 jobs:
-  flatpak-x64:
-    runs-on: ubuntu-24.04
+  flatpak:
+    name: flatpak-${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -16,19 +25,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder desktop-file-utils appstream binutils
+          uname -m
           flatpak --version
           flatpak-builder --version
           dpkg --compare-versions "$(dpkg-query -W -f='${Version}' flatpak-builder)" ge 1.4
       - name: Install locked dependencies
         run: npm ci
       - name: Build local Flatpak
+        env:
+          SAPIRA_EXPECT_ARCH: ${{ matrix.arch }}
         run: bash scripts/sapira-flatpak-build.sh
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: sapira-flatpak-x86_64
+          name: sapira-flatpak-${{ matrix.arch }}
           path: |
-            release-flatpak/v*/*.flatpak
-            release-flatpak/v*/SHA256SUMS.txt
+            release-flatpak/v*/${{ matrix.arch }}/*.flatpak
+            release-flatpak/v*/${{ matrix.arch }}/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
