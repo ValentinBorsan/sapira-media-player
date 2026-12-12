@@ -1,0 +1,129 @@
+name: Sapira Desktop Release (build only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Expected app version
+        required: true
+        default: '0.2.4'
+        type: string
+      source_sha:
+        description: Full commit SHA from the successful Flatpak build
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos
+            runner: macos-15
+            script: dist:mac
+          - platform: windows-x64
+            runner: windows-2022
+            script: dist:win
+          - platform: microsoft-store-x64
+            runner: windows-2022
+            script: dist:msstore
+          - platform: linux-x86_64
+            runner: ubuntu-24.04
+            script: dist:linux
+    env:
+      EXPECTED_VERSION: ${{ inputs.version }}
+      EXPECTED_SHA: ${{ inputs.source_sha }}
+      BUILD_PLATFORM: ${{ matrix.platform }}
+      BUILD_SCRIPT: ${{ matrix.script }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Validate requested release
+        run: |
+          [[ "$EXPECTED_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$EXPECTED_SHA" =~ ^[a-fA-F0-9]{40}$ ]]
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Verify source and package versions
+        run: |
+          test "$(git rev-parse HEAD)" = "$(echo "$EXPECTED_SHA" | tr '[:upper:]' '[:lower:]')"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          const v = process.env.EXPECTED_VERSION;
+          if (p.version !== v || lock.version !== v || (lock.packages?.[''] && lock.packages[''].version !== v)) {
+            throw Error(`Version mismatch: expected ${v}; package=${p.version}; lock=${lock.version}`);
+          }
+          if (!p.scripts?.[process.env.BUILD_SCRIPT]) throw Error('Required build script missing');
+          if (!fs.existsSync('electron-builder.json')) throw Error('electron-builder.json missing');
+          if (fs.existsSync('release-desktop-candidate') || fs.existsSync('desktop-artifacts')) throw Error('Candidate output must be new');
+          console.log(`Source version ${v} confirmed`);
+          JS
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot dpkg-dev libfuse2t64
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build candidate packages (no publishing)
+        run: npm run "$BUILD_SCRIPT" -- --config.directories.output=release-desktop-candidate --publish never
+      - name: Collect packages and generate SHA-256
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          const v = process.env.EXPECTED_VERSION;
+          const platform = process.env.BUILD_PLATFORM;
+          const dir = 'release-desktop-candidate';
+          const all = fs.readdirSync(dir, {withFileTypes:true}).filter(x=>x.isFile()).map(x=>x.name);
+          const hasVersion = n => new RegExp(`(^|[^0-9])${v.replaceAll('.', '\\.')}(?![0-9])`).test(n);
+          const patterns = {
+            'macos': [/arm64\.dmg$/i, /x64\.dmg$/i, /arm64.*\.zip$/i],
+            'windows-x64': [/setup.*\.exe$/i, /portable.*\.exe$/i],
+            'microsoft-store-x64': [/\.(appx|msix)$/i],
+            'linux-x86_64': [/\.AppImage$/i, /\.deb$/i]
+          }[platform];
+          const names = new Set();
+          for (const re of patterns) {
+            const hits = all.filter(n => hasVersion(n) && re.test(n));
+            if (hits.length !== 1) throw Error(`Expected exactly one package for ${re}; found ${hits.join(', ')}; output: ${all.join(', ')}`);
+            names.add(hits[0]);
+          }
+          const out = 'desktop-artifacts';
+          fs.mkdirSync(out);
+          const hashes=[];
+          for (const name of [...names].sort()) {
+            const source=path.join(dir,name);
+            if (fs.statSync(source).size===0) throw Error(`Empty file: ${name}`);
+            fs.copyFileSync(source,path.join(out,name),fs.constants.COPYFILE_EXCL);
+            const hash=crypto.createHash('sha256');
+            for await(const chunk of fs.createReadStream(path.join(out,name))) hash.update(chunk);
+            hashes.push(`${hash.digest('hex')}  ${name}`);
+          }
+          fs.writeFileSync(path.join(out,'SHA256SUMS.txt'),hashes.join('\n')+'\n');
+          fs.writeFileSync(path.join(out,'BUILD-INFO.json'), JSON.stringify({version:v,sourceSha:process.env.EXPECTED_SHA,platform,runId:process.env.GITHUB_RUN_ID,files:[...names].sort(),status:'candidate-not-published'},null,2)+'\n');
+          console.log(hashes.join('\n'));
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sapira-${{ inputs.version }}-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: desktop-artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
