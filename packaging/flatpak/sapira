@@ -1,2 +1,19 @@
 #!/bin/sh
+# Prefer a real Wayland socket; use X11 when Wayland is absent.
+# Retain the Zypak sandbox and explicit command-line choices.
+for arg in "$@"; do
+  case "$arg" in
+    --ozone-platform|--ozone-platform=*) exec zypak-wrapper /app/main/sapira-media-player "$@" ;;
+  esac
+done
+wayland_socket=
+case "${WAYLAND_DISPLAY:-}" in
+  /*) wayland_socket=$WAYLAND_DISPLAY ;;
+  ?*) wayland_socket=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$WAYLAND_DISPLAY ;;
+esac
+if [ -n "$wayland_socket" ] && [ -S "$wayland_socket" ]; then
+  exec zypak-wrapper /app/main/sapira-media-player --ozone-platform=wayland "$@"
+elif [ -n "${DISPLAY:-}" ]; then
+  exec zypak-wrapper /app/main/sapira-media-player --ozone-platform=x11 "$@"
+fi
 exec zypak-wrapper /app/main/sapira-media-player "$@"
