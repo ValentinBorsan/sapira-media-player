@@ -1523,6 +1523,7 @@ kbd {
   position: relative;
   pointer-events: auto;
   width: min(840px, 100%);
+  container-type: inline-size;
   padding: 13px 20px 14px;
   border-radius: 22px;
   background: var(--glass-bg);
@@ -1778,27 +1779,80 @@ kbd {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 10px;
-}
-
-.controls-left {
-  display: flex;
-  align-items: center;
   gap: 6px;
 }
 
-.controls-center {
+.controls-left,
+.controls-center,
+.controls-right,
+.controls-tools {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 4px;
+}
+
+.controls-center {
   gap: 8px;
 }
 
 .controls-right {
-  display: flex;
-  align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+}
+
+.controls-tools {
+  order: -1;
+  position: relative;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.player-dock .speed-btn {
+  white-space: nowrap;
+  padding-inline: 5px;
+}
+
+/* Anchor tool menus to the whole strip, even when buttons wrap. */
+.controls-tools .popover-wrap {
+  position: static;
+}
+
+.controls-tools .popover-wrap > div {
+  right: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(50%);
+}
+
+@container (max-width: 750px) {
+  .controls-row .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .controls-row > div,
+  .controls-row .volume-group {
+    gap: 2px;
+  }
+  .controls-row .volume-slider {
+    width: 58px;
+  }
+}
+
+@container (max-width: 590px) {
+  .controls-row .volume-pct {
+    display: none;
+  }
+}
+
+@container (max-width: 560px) {
+  .controls-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .controls-center {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-content: center;
+  }
 }
 
 .play-btn {
@@ -3724,9 +3778,6 @@ kbd {
 }
 
 @media (max-width: 680px) {
-  .controls-row {
-    grid-template-columns: auto 1fr auto;
-  }
   .volume-slider {
     width: 52px;
   }

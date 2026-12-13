@@ -84,7 +84,7 @@ jobs:
             'appx.publisher' = $env:MS_STORE_PUBLISHER
             'appx.publisherDisplayName' = $env:MS_STORE_PUBLISHER_DISPLAY_NAME
           }
-          $argsList = @("electron-builder", "--win", "appx", "--x64", "--config", "electron-builder.json", "--publish", "never")
+          $argsList = @("electron-builder", "--win", "appx", "--x64", "--config", "electron-builder.json", "-c.win.icon=build/platform-icons/store.ico", "--publish", "never")
           foreach ($field in $identity.GetEnumerator()) {
             if ([string]::IsNullOrWhiteSpace($field.Value)) {
               throw "Missing Partner Center identity value for $($field.Key)."

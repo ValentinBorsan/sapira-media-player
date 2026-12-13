@@ -1,3 +1,4 @@
+import { showConnect } from './connect';
 import { checkAppUpdate, openAppUpdate } from './appUpdates';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 import fs from 'node:fs';
@@ -1054,6 +1055,10 @@ function setupApplicationMenu() {
   const isMac = process.platform === 'darwin';
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'appMenu' as const }] : []),
+    { label: 'Sapira Connect', submenu: [{
+      label: 'Sapira Connect…', accelerator: 'CommandOrControl+Shift+L',
+      click: () => { if (mainWindow) void showConnect(mainWindow); },
+    }] },
     { role: 'editMenu' as const },
     { role: 'viewMenu' as const },
     { role: 'windowMenu' as const },

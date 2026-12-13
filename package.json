@@ -1,7 +1,7 @@
 {
   "name": "sapira-media-player",
   "desktopName": "sapira-media-player.desktop",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Sapira Media Player — Minimalist open-source audio & video desktop player.",
   "author": "Valentin Borșan <afterluma@gmail.com>",
   "homepage": "https://sapiraplayer.pages.dev/",
@@ -46,6 +46,7 @@
   "dependencies": {
     "hls.js": "^1.7.4",
     "lucide-react": "^0.511.0",
+    "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

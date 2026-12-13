@@ -3,6 +3,7 @@ import {
   Bookmark,
   Camera,
   Captions,
+  Ellipsis,
   FileText,
   FlipHorizontal2,
   Languages,
@@ -209,6 +210,7 @@ export const PlayerControls = memo(function PlayerControls({
   const scrubberRef = useRef<HTMLDivElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [hoverPercent, setHoverPercent] = useState<number | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
   const [subMenuOpen, setSubMenuOpen] = useState(false);
   const [eqMenuOpen, setEqMenuOpen] = useState(false);
@@ -413,54 +415,23 @@ export const PlayerControls = memo(function PlayerControls({
               </span>
             </div>
 
-            {isVideoMode && (
-              <button
-                className={`speed-btn ${aspectMode !== 'fit' ? 'active' : ''}`}
-                onClick={onCycleAspect}
-                title="Aspect ratio (A)"
-              >
-                {ASPECT_LABELS[aspectMode]}
-              </button>
-            )}
-
             <button
-              className={`speed-btn ${abLoop.a !== null ? 'active' : ''}`}
-              onClick={onCycleAbLoop}
-              title="A–B Loop segment (B)"
+              className={`icon-btn ${shuffle ? 'active' : ''}`}
+              onClick={onToggleShuffle}
+              title="Shuffle"
+              aria-label="Toggle shuffle"
             >
-              {abLoop.a === null ? 'A–B' : abLoop.b === null ? 'A–…' : 'A–B ✓'}
+              <Shuffle size={15} />
             </button>
 
-            {abLoop.b !== null && onSaveAbClip && (
-              <button
-                type="button"
-                className="speed-btn active"
-                onClick={onSaveAbClip}
-                title={tr(language, {
-                  ro: 'Salvează fragmentul A–B',
-                  en: 'Save A–B clip',
-                  it: 'Salva frammento A–B',
-                })}
-              >
-                + {tr(language, { ro: 'Salvează', en: 'Save', it: 'Salva' })}
-              </button>
-            )}
-
-            {safeDuration > 0 && onAddBookmark && (
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={onAddBookmark}
-                title={tr(language, {
-                  ro: 'Adaugă semn de timp (K)',
-                  en: 'Add bookmark (K)',
-                  it: 'Aggiungi segnalibro (K)',
-                })}
-                aria-label="Add bookmark"
-              >
-                <Bookmark size={14} />
-              </button>
-            )}
+            <button
+              className={`icon-btn ${repeatMode !== 'off' ? 'active' : ''}`}
+              onClick={onCycleRepeat}
+              title={`Repeat: ${repeatMode}`}
+              aria-label="Cycle repeat mode"
+            >
+              {repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={15} />}
+            </button>
           </div>
 
           <div className="controls-center">
@@ -517,161 +488,259 @@ export const PlayerControls = memo(function PlayerControls({
           </div>
 
           <div className="controls-right">
+            {isVideoMode && (
+              <div className="popover-wrap">
+                <button
+                  className={`icon-btn ${(hasSubtitles && subtitlesEnabled) || subMenuOpen ? 'active' : ''}`}
+                  onClick={() => {
+                    setSubMenuOpen((v) => !v);
+                    setSpeedMenuOpen(false);
+                  }}
+                  title="Subtitles (C)"
+                  aria-label="Subtitles"
+                >
+                  <Captions size={17} />
+                </button>
+                {subMenuOpen && (
+                  <div className="subtitle-menu">
+                    <div className="subtitle-menu-header">
+                      <span>Subtitles</span>
+                      {hasSubtitles && (
+                        <button
+                          className={`pill-opt ${subtitlesEnabled ? 'selected' : ''}`}
+                          onClick={onToggleSubtitles}
+                        >
+                          {subtitlesEnabled ? 'ON' : 'OFF'}
+                        </button>
+                      )}
+                    </div>
+                    {subtitleName ? (
+                      <div className="subtitle-file-label" title={subtitleName}>
+                        {subtitleName}
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        No subtitle loaded. Drop a .srt or .vtt file anytime.
+                      </div>
+                    )}
+                    <div className="subtitle-row">
+                      <span>Size</span>
+                      <div className="pill-group">
+                        {(['sm', 'md', 'lg'] as SubtitleSize[]).map((sz) => (
+                          <button
+                            key={sz}
+                            className={`pill-opt ${subtitleSize === sz ? 'selected' : ''}`}
+                            onClick={() => onSubtitleSizeChange(sz)}
+                          >
+                            {sz.toUpperCase()}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="subtitle-row">
+                      <span>Sync</span>
+                      <div className="pill-group">
+                        <button
+                          className="pill-opt"
+                          onClick={() => onSubtitleOffsetStep(-0.5)}
+                          title="Earlier 0.5s (G)"
+                        >
+                          -0.5s
+                        </button>
+                        <button
+                          className="pill-opt"
+                          onClick={onSubtitleOffsetReset}
+                          title="Reset sync"
+                        >
+                          {subtitleOffset >= 0 ? `+${subtitleOffset.toFixed(1)}s` : `${subtitleOffset.toFixed(1)}s`}
+                        </button>
+                        <button
+                          className="pill-opt"
+                          onClick={() => onSubtitleOffsetStep(0.5)}
+                          title="Later 0.5s (H)"
+                        >
+                          +0.5s
+                        </button>
+                      </div>
+                    </div>
+                    {embeddedSubtitles.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                          Embedded Tracks
+                        </span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                          {embeddedSubtitles.map((st) => {
+                            const label =
+                              st.title ||
+                              (st.language ? st.language.toUpperCase() : `Track #${st.trackIndex + 1}`);
+                            return (
+                              <button
+                                key={st.streamIndex}
+                                className="pill-opt"
+                                onClick={() => {
+                                  onSelectEmbeddedSubtitle(st.trackIndex, label);
+                                  setSubMenuOpen(false);
+                                }}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    <div className="subtitle-actions">
+                      <button
+                        className="drawer-chip-btn"
+                        style={{ flex: 1, justifyContent: 'center' }}
+                        onClick={() => {
+                          onLoadSubtitle();
+                          setSubMenuOpen(false);
+                        }}
+                      >
+                        <FileText size={13} />
+                        Load Subtitles
+                      </button>
+                      {hasSubtitles && (
+                        <button
+                          className="drawer-chip-btn danger"
+                          onClick={() => {
+                            onClearSubtitles();
+                            setSubMenuOpen(false);
+                          }}
+                          title="Remove subtitles"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <button
-              className={`icon-btn ${shuffle ? 'active' : ''}`}
-              onClick={onToggleShuffle}
-              title="Shuffle"
-              aria-label="Toggle shuffle"
+              type="button"
+              className={`icon-btn ${toolsOpen ? 'active' : ''}`}
+              aria-expanded={toolsOpen}
+              title={tr(language, { ro: 'Mai multe controale', en: 'More controls', it: 'Altri controlli' })}
+              onClick={() => {
+                setToolsOpen(!toolsOpen);
+                setAudioMenuOpen(false);
+                setVideoFxMenuOpen(false);
+                setSleepMenuOpen(false);
+                setEqMenuOpen(false);
+                setSubMenuOpen(false);
+                setSpeedMenuOpen(false);
+              }}
             >
-              <Shuffle size={15} />
+              <Ellipsis size={18} />
+            </button>
+
+            <div className="speed-wrap">
+              <button
+                className={`speed-btn ${playbackRate !== 1 || speedMenuOpen ? 'active' : ''}`}
+                onClick={() => {
+                  setSpeedMenuOpen((v) => !v);
+                  setSubMenuOpen(false);
+                  setEqMenuOpen(false);
+                }}
+                title="Playback speed ([ / ])"
+              >
+                {playbackRate}×
+              </button>
+
+              {speedMenuOpen && (
+                <div className="speed-menu">
+                  {PLAYBACK_RATES.map((rate) => (
+                    <button
+                      key={rate}
+                      className={`speed-option ${playbackRate === rate ? 'selected' : ''}`}
+                      onClick={() => {
+                        onRateChange(rate);
+                        setSpeedMenuOpen(false);
+                      }}
+                    >
+                      {rate}×
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              className={`icon-btn ${queueOpen ? 'active' : ''}`}
+              onClick={onToggleQueue}
+              title="Queue (Q)"
+              aria-label="Toggle queue"
+            >
+              <ListMusic size={16} />
             </button>
 
             <button
-              className={`icon-btn ${repeatMode !== 'off' ? 'active' : ''}`}
-              onClick={onCycleRepeat}
-              title={`Repeat: ${repeatMode}`}
-              aria-label="Cycle repeat mode"
+              className="icon-btn"
+              onClick={onToggleFullscreen}
+              title="Fullscreen (F)"
+              aria-label="Toggle fullscreen"
             >
-              {repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={15} />}
+              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </button>
+          </div>
+        </div>
+
+        {toolsOpen && (
+          <div className="controls-tools">
+            {isVideoMode && (
+              <button
+                className={`speed-btn ${aspectMode !== 'fit' ? 'active' : ''}`}
+                onClick={onCycleAspect}
+                title="Aspect ratio (A)"
+              >
+                {ASPECT_LABELS[aspectMode]}
+              </button>
+            )}
+
+            <button
+              className={`speed-btn ${abLoop.a !== null ? 'active' : ''}`}
+              onClick={onCycleAbLoop}
+              title="A–B Loop segment (B)"
+            >
+              {abLoop.a === null ? 'A–B' : abLoop.b === null ? 'A–…' : 'A–B ✓'}
+            </button>
+
+            {abLoop.b !== null && onSaveAbClip && (
+              <button
+                type="button"
+                className="speed-btn active"
+                onClick={onSaveAbClip}
+                title={tr(language, {
+                  ro: 'Salvează fragmentul A–B',
+                  en: 'Save A–B clip',
+                  it: 'Salva frammento A–B',
+                })}
+              >
+                + {tr(language, { ro: 'Salvează', en: 'Save', it: 'Salva' })}
+              </button>
+            )}
+
+            {safeDuration > 0 && onAddBookmark && (
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onAddBookmark}
+                title={tr(language, {
+                  ro: 'Adaugă semn de timp (K)',
+                  en: 'Add bookmark (K)',
+                  it: 'Aggiungi segnalibro (K)',
+                })}
+                aria-label="Add bookmark"
+              >
+                <Bookmark size={14} />
+              </button>
+            )}
 
             {isVideoMode && (
               <>
-                <div className="popover-wrap">
-                  <button
-                    className={`icon-btn ${(hasSubtitles && subtitlesEnabled) || subMenuOpen ? 'active' : ''}`}
-                    onClick={() => {
-                      setSubMenuOpen((v) => !v);
-                      setSpeedMenuOpen(false);
-                    }}
-                    title="Subtitles (C)"
-                    aria-label="Subtitles"
-                  >
-                    <Captions size={17} />
-                  </button>
-
-                  {subMenuOpen && (
-                    <div className="subtitle-menu">
-                      <div className="subtitle-menu-header">
-                        <span>Subtitles</span>
-                        {hasSubtitles && (
-                          <button
-                            className={`pill-opt ${subtitlesEnabled ? 'selected' : ''}`}
-                            onClick={onToggleSubtitles}
-                          >
-                            {subtitlesEnabled ? 'ON' : 'OFF'}
-                          </button>
-                        )}
-                      </div>
-
-                      {subtitleName ? (
-                        <div className="subtitle-file-label" title={subtitleName}>
-                          {subtitleName}
-                        </div>
-                      ) : (
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          No subtitle loaded. Drop a .srt or .vtt file anytime.
-                        </div>
-                      )}
-
-                      <div className="subtitle-row">
-                        <span>Size</span>
-                        <div className="pill-group">
-                          {(['sm', 'md', 'lg'] as SubtitleSize[]).map((sz) => (
-                            <button
-                              key={sz}
-                              className={`pill-opt ${subtitleSize === sz ? 'selected' : ''}`}
-                              onClick={() => onSubtitleSizeChange(sz)}
-                            >
-                              {sz.toUpperCase()}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="subtitle-row">
-                        <span>Sync</span>
-                        <div className="pill-group">
-                          <button
-                            className="pill-opt"
-                            onClick={() => onSubtitleOffsetStep(-0.5)}
-                            title="Earlier 0.5s (G)"
-                          >
-                            -0.5s
-                          </button>
-                          <button
-                            className="pill-opt"
-                            onClick={onSubtitleOffsetReset}
-                            title="Reset sync"
-                          >
-                            {subtitleOffset >= 0 ? `+${subtitleOffset.toFixed(1)}s` : `${subtitleOffset.toFixed(1)}s`}
-                          </button>
-                          <button
-                            className="pill-opt"
-                            onClick={() => onSubtitleOffsetStep(0.5)}
-                            title="Later 0.5s (H)"
-                          >
-                            +0.5s
-                          </button>
-                        </div>
-                      </div>
-
-                      {embeddedSubtitles.length > 0 && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                            Embedded Tracks
-                          </span>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                            {embeddedSubtitles.map((st) => {
-                              const label =
-                                st.title ||
-                                (st.language ? st.language.toUpperCase() : `Track #${st.trackIndex + 1}`);
-                              return (
-                                <button
-                                  key={st.streamIndex}
-                                  className="pill-opt"
-                                  onClick={() => {
-                                    onSelectEmbeddedSubtitle(st.trackIndex, label);
-                                    setSubMenuOpen(false);
-                                  }}
-                                >
-                                  {label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="subtitle-actions">
-                        <button
-                          className="drawer-chip-btn"
-                          style={{ flex: 1, justifyContent: 'center' }}
-                          onClick={() => {
-                            onLoadSubtitle();
-                            setSubMenuOpen(false);
-                          }}
-                        >
-                          <FileText size={13} />
-                          Load Subtitles
-                        </button>
-                        {hasSubtitles && (
-                          <button
-                            className="drawer-chip-btn danger"
-                            onClick={() => {
-                              onClearSubtitles();
-                              setSubMenuOpen(false);
-                            }}
-                            title="Remove subtitles"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
                 {audioTracks.length > 1 && (
                   <div className="popover-wrap">
                     <button
@@ -1030,57 +1099,8 @@ export const PlayerControls = memo(function PlayerControls({
                 </div>
               )}
             </div>
-
-            <div className="speed-wrap">
-              <button
-                className={`speed-btn ${playbackRate !== 1 || speedMenuOpen ? 'active' : ''}`}
-                onClick={() => {
-                  setSpeedMenuOpen((v) => !v);
-                  setSubMenuOpen(false);
-                  setEqMenuOpen(false);
-                }}
-                title="Playback speed ([ / ])"
-              >
-                {playbackRate}×
-              </button>
-
-              {speedMenuOpen && (
-                <div className="speed-menu">
-                  {PLAYBACK_RATES.map((rate) => (
-                    <button
-                      key={rate}
-                      className={`speed-option ${playbackRate === rate ? 'selected' : ''}`}
-                      onClick={() => {
-                        onRateChange(rate);
-                        setSpeedMenuOpen(false);
-                      }}
-                    >
-                      {rate}×
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <button
-              className={`icon-btn ${queueOpen ? 'active' : ''}`}
-              onClick={onToggleQueue}
-              title="Queue (Q)"
-              aria-label="Toggle queue"
-            >
-              <ListMusic size={16} />
-            </button>
-
-            <button
-              className="icon-btn"
-              onClick={onToggleFullscreen}
-              title="Fullscreen (F)"
-              aria-label="Toggle fullscreen"
-            >
-              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-            </button>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
