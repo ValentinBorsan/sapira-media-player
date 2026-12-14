@@ -1,0 +1,3579 @@
+<!doctype html>
+<html lang="en" data-theme="sapphire">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#04050a" />
+    <meta
+      name="description"
+      content="Play local audio and video and edit photos with Sapira Web."
+    />
+
+    <link rel="icon" href="./sapira.svg" type="image/png" />
+    <link rel="apple-touch-icon" href="./sapira.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./player.css?v=audiolab-pro-1" />
+    <link rel="stylesheet" href="./radio-compact.css?v=1" />
+    <link rel="stylesheet" href="./plugins.css?v=plugins-1" />
+    <title>Sapira Web</title>
+
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./artwork-motion/genre-motion.css?v=70f344f19409" />
+  <link rel="stylesheet" href="./artwork-motion/personal-studio.css?v=c4aca7683f39">
+
+  <style id="jamendo-ambient-style">
+    #audio-art[data-jamendo-ambient="true"][data-deck="prism"] #jamendo-ambient-label:not([hidden]) {
+      display:block;position:absolute;z-index:6;left:50%;bottom:4%;transform:translateX(-50%);
+      padding:.28rem .56rem;border:1px solid rgba(180,195,225,.16);border-radius:999px;
+      background:rgba(13,17,29,.48);color:var(--accent,#abc9ff);font:500 clamp(8px,1vw,10px)/1.2 Outfit,sans-serif;
+      letter-spacing:.055em;white-space:nowrap;pointer-events:none;
+    }
+    #jamendo-ambient-label[hidden],#audio-art:not([data-deck="prism"]) #jamendo-ambient-label {display:none!important;}
+  </style>
+<style id="sapira-mobile-centering">
+/* SAPIRA WEB MOBILE CENTERING 1.0 — only artwork geometry, no playback changes */
+@media (max-width: 700px) {
+  #simple #s-art {
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    place-items: center;
+    min-width: 0;
+    margin-inline: auto;
+  }
+  #simple #s-art #audio-art {
+    min-width: 0;
+    min-height: 0;
+    max-width: 100%;
+    max-height: 100%;
+    justify-self: center;
+    align-self: center;
+    margin: 0;
+  }
+  #simple #s-art #audio-art:is([data-deck="cassette"],[data-deck="reel"]) {
+    width: 88%; height: auto; aspect-ratio: 1.56;
+    display: grid !important; grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr); place-items: center;
+    container-type: inline-size;
+  }
+  #simple #s-art #audio-art :is(.deck-cassette,.deck-reel) {
+    grid-area: 1/1; min-width: 0; min-height: 0; max-width: 100%;
+    margin: 0; transform-origin: center;
+    /* Keep Studio sizing within the visible sleeve on narrow screens. */
+    scale: min(var(--studio-scale,1),1);
+  }
+  #simple #s-art #audio-art :is(.deck-cassette,.deck-reel)[hidden] {display:none!important}
+  #simple #s-art .cassette-label-strip, #simple #s-art .cassette-window,
+  #simple #s-art .reel-platter-row, #simple #s-art .reel-bridge {min-width:0;}
+  #simple #s-art .cassette-window {grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);}
+  #simple #s-art .cassette-scale {min-width:0; overflow:hidden;}
+  #simple #s-art .cassette-kicker {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+  @supports (width: 1cqw) {
+    #simple #s-art .deck-cassette {padding:3cqw 3.5cqw 2.4cqw;gap:2cqw; border-radius:4cqw;}
+    #simple #s-art .cassette-label-strip {gap:2.5cqw;padding:1.6cqw 2.2cqw;margin-inline:1.3cqw;}
+    #simple #s-art .cassette-stamp-wrap {width:9cqw;height:9cqw;}
+    #simple #s-art .cassette-side-badge {width:6cqw;height:6cqw;font-size:3.3cqw;}
+    #simple #s-art .cassette-kicker {font-size:2.5cqw;}
+    #simple #s-art .cassette-track-title {font-size:4.2cqw;}
+    #simple #s-art .cassette-track-sub,#simple #s-art .cassette-scale-ticks {font-size:2.5cqw;}
+    #simple #s-art .cassette-window {margin-inline:2.4cqw;padding:1.5cqw 3.2cqw;gap:1.8cqw;}
+    #simple #s-art .cassette-spool {width:100%;max-width:20cqw;}
+    #simple #s-art .cassette-scale {gap:1cqw;}
+    #simple #s-art .cassette-vu-leds {gap:.7cqw;max-width:100%;}
+    #simple #s-art .cassette-vu-leds i {width:1.6cqw;height:1.3cqw;}
+    #simple #s-art .cassette-head-bridge {height:6cqw;min-height:0;margin-inline:9cqw;}
+    #simple #s-art .cassette-head-assembly {gap:2.5cqw;}
+    #simple #s-art .cassette-screw {width:2cqw;height:2cqw;}
+    #simple #s-art .deck-reel {padding:2.5cqw 3cqw;gap:1cqw;}
+    #simple #s-art .reel-platter-row {gap:3cqw;}
+    #simple #s-art .nab-reel-unit {max-height:28cqw;min-width:0;}
+    #simple #s-art .reel-tape-svg {height:9cqw;margin-top:-1.5cqw;}
+    #simple #s-art .reel-bridge {gap:2cqw;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);}
+    #simple #s-art .vu-meter-box {min-width:0;padding:1cqw 1.5cqw;}
+    #simple #s-art .vu-scale {font-size:2.4cqw;}
+    #simple #s-art .vu-dial {height:5cqw;}
+  }
+}
+</style>
+</head>
+  <body class="simple-view">
+    <section id="simple" lang="ro" aria-label="Player simplificat">
+      <header class="sh">
+        <span class="sb"
+          ><img src="./sapira.svg" alt="" /><span
+            class="sapira-wordmark"
+            translate="no"
+            ><span>SAPIRA</span> <small>WEB</small></span
+          ></span
+        >
+        <nav class="sh-nav" aria-label="Surse și instrumente">
+          <div class="sh-primary">
+            <div class="sh-modes" role="group" aria-label="Mod de ascultare">
+              <button id="s-music" aria-pressed="false">Muzică</button
+              ><button id="s-radio" aria-pressed="false">Radio</button>
+            </div>
+            <button type="button" id="s-podcast" aria-haspopup="dialog">Podcast</button>
+            <button
+              data-open="sapira-library-open"
+              id="s-browse"
+              aria-haspopup="dialog"
+            >
+              Bibliotecă</button
+            ><button id="s-queue" aria-haspopup="dialog">Coadă</button
+            ><button id="s-more" aria-haspopup="dialog">Studio</button>
+          </div>
+          <div class="sh-tools">
+            <button
+              type="button"
+              id="s-commands"
+              aria-haspopup="dialog"
+              aria-keyshortcuts="Control+k Meta+k"
+              aria-label="Paletă de comenzi"
+              title="Paletă de comenzi"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                aria-hidden="true"
+              >
+                <circle cx="10" cy="10" r="6.5" />
+                <path d="m15 15 6 6" />
+              </svg>
+            </button>
+            <div class="s-language">
+              <button
+                type="button"
+                id="s-lang"
+                aria-label="Limbă"
+                aria-controls="s-languages"
+                aria-expanded="false"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="17"
+                  height="17"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <ellipse cx="12" cy="12" rx="4" ry="9" />
+                  <path d="M3 12h18" /></svg
+                ><span id="s-lang-code">RO</span><i aria-hidden="true"></i>
+              </button>
+              <div id="s-languages" hidden role="group" aria-label="Limbă">
+                <button
+                  type="button"
+                  data-locale="ro"
+                  lang="ro"
+                  aria-pressed="false"
+                >
+                  Română</button
+                ><button
+                  type="button"
+                  data-locale="en"
+                  lang="en"
+                  aria-pressed="false"
+                >
+                  English</button
+                ><button
+                  type="button"
+                  data-locale="it"
+                  lang="it"
+                  aria-pressed="false"
+                >
+                  Italiano
+                </button>
+              </div>
+            </div>
+            <a
+              class="player-exit"
+              href="https://sapiraplayer.com/"
+              aria-label="Ieși din player"
+              title="Ieși din player"
+              ><svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M10 4H5v16h5m5-13 5 5-5 5m-6-5h11" /></svg
+              ><span>Ieși din player</span></a
+            >
+          </div>
+        </nav>
+      </header>
+      <div class="s-workspace">
+        <div class="s-playback">
+          <main class="scene">
+            <div class="record-sleeve" id="s-art" aria-hidden="true"></div>
+            <div id="s-screen" hidden></div>
+            <div class="scene-copy">
+              <h1 id="s-title">Ce ascultăm?</h1>
+              <p id="s-status" role="status">
+                Alege un fișier sau un post de radio.
+              </p>
+              <button id="s-other-station" data-open="btn-radio" hidden>
+                Alege alt post
+              </button>
+              <div id="s-start">
+                <button class="bright" data-open="open">Deschide fișier</button>
+              </div>
+              <div id="s-active" hidden>
+                <div id="s-seekrow">
+                  <div class="sap-timeline sap-range">
+                    <input
+                      id="s-seek"
+                      aria-label="Poziție de redare"
+                      type="range"
+                      min="0"
+                      max="1000"
+                      value="0"
+                    />
+                  </div>
+                  <button id="s-time" aria-label="Mergi la un moment"></button
+                  ><output id="s-duration"></output>
+                </div>
+                <button hidden id="s-jump-back"></button
+                ><button id="s-resume" data-open="resume-play" hidden></button
+                ><button id="s-context" hidden>
+                  Reia cu 10 secunde înainte
+                </button>
+                <div class="transport-simple">
+                  <button aria-label="Anterior" data-open="previous">❮</button
+                  ><button id="s-back10" hidden aria-label="Înapoi 10 secunde">
+                    −10 s</button
+                  ><button class="bright" id="s-play">Redă</button
+                  ><button
+                    id="s-forward10"
+                    hidden
+                    aria-label="Înainte 10 secunde"
+                  >
+                    +10 s</button
+                  ><button aria-label="Următor" data-open="next">❯</button>
+                </div>
+              </div>
+            </div>
+          </main>
+          <section id="s-quick" aria-label="Comenzi de redare" hidden>
+            <div class="quick-buttons">
+              <button data-kind="video" data-open="btn-fullscreen">
+                Ecran complet
+              </button>
+              <button id="s-sleep" aria-haspopup="dialog">Somn</button>
+              <button
+                data-kind="video"
+                id="s-pip"
+                data-open="btn-pip"
+                title="Imagine în imagine"
+              >
+                PiP
+              </button>
+              <label class="quick-select" data-kind="video"
+                >Viteză
+                <select id="s-rate" aria-label="Viteză de redare"></select
+              ></label>
+              <button data-kind="video" id="s-subs">Subtitrare</button>
+              <button data-kind="video" data-open="btn-screenshot">
+                Captură
+              </button>
+              <button
+                data-kind="video"
+                id="s-cinema"
+                aria-controls="sapira-cinema"
+              >
+                Cinema Plus
+              </button>
+              <button data-kind="song" id="s-lyrics">Versuri</button>
+              <button data-kind="audio" data-open="sapira-audio-lab-open">
+                EQ
+              </button>
+              <button data-kind="song" data-open="btn-bookmark">Marcaj</button>
+              <button data-kind="timed" data-open="btn-loop" id="s-loop">
+                A–B</button
+              ><button id="s-save-clip" hidden>Salvează fragmentul</button>
+            </div>
+            <div class="s-volume">
+              <button type="button" id="s-mute" aria-label="Oprește sunetul">
+                <svg
+                  aria-hidden="true"
+                  width="21"
+                  height="21"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 9h4l5-4v14l-5-4H3z" />
+                  <path
+                    class="sound-waves"
+                    d="M15.5 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"
+                  />
+                  <path class="sound-off" d="m16 9 5 6m0-6-5 6" />
+                </svg>
+              </button>
+              <div class="sap-meter sap-range">
+                <span class="sap-unity" aria-hidden="true">100%</span
+                ><input
+                  aria-label="Volum"
+                  id="s-volume"
+                  type="range"
+                  min="0"
+                  max="200"
+                  value="100"
+                />
+              </div>
+              <output id="s-vpct" for="s-volume">100%</output>
+            </div>
+          </section>
+          <div id="s-words"></div>
+          <div id="s-cinepanel"></div>
+          <section id="s-photo-panel" hidden>
+            <button type="button" id="s-hide-photo">Închide ajustările</button>
+          </section>
+          <nav id="s-nav" hidden aria-label="Navigare player">
+            <button data-open="open">Adaugă fișiere</button
+            ><button id="s-stations" data-open="btn-radio" hidden>
+              Alege postul
+            </button>
+          </nav>
+        </div>
+        <aside id="s-dock" hidden aria-labelledby="s-dock-title">
+          <header>
+            <h2 id="s-dock-title">Coadă</h2>
+            <button id="s-unpin" type="button">Desprinde coada</button>
+          </header>
+          <div id="s-dock-list"></div>
+        </aside>
+      </div>
+    </section>
+    <main id="sport-screen" hidden aria-label="Sport">
+      <header class="sport-head">
+        <strong>Sport</strong>
+        <div class="sport-exits">
+          <button id="sport-exit">Ieși din Sport</button
+          ><a
+            class="player-exit"
+            href="https://sapiraplayer.com/"
+            aria-label="Ieși din player"
+            title="Ieși din player"
+            ><svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M10 4H5v16h5m5-13 5 5-5 5m-6-5h11" /></svg
+            ><span>Ieși din player</span></a
+          >
+        </div>
+      </header>
+      <section class="sport-now">
+        <small id="sport-source"></small>
+        <h1 id="sport-title"></h1>
+        <p id="sport-status"></p>
+      </section>
+      <div class="sport-bottom">
+        <div class="sport-controls">
+          <button id="sport-prev">❮</button><button id="sport-play"></button
+          ><button id="sport-next">❯</button>
+        </div>
+        <p id="sport-hint" hidden></p>
+        <nav class="sport-sources">
+          <button id="sport-music">Alege muzică</button
+          ><button id="sport-radio">Alege un post</button>
+        </nav>
+      </div>
+    </main>
+    <button id="s-return" hidden>← Player simplu</button>
+    <dialog id="s-dialog" aria-labelledby="s-heading" lang="ro">
+      <div class="s-dialog-head">
+        <h2 id="s-heading"></h2>
+        <button id="s-pin" type="button" hidden>Ține coada deschisă</button
+        ><button id="s-close" aria-label="Închide">×</button>
+      </div>
+      <div id="s-options"></div>
+    </dialog>
+
+    <div class="grain-overlay" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <a class="brand" href="../">
+        <img src="./sapira.svg" alt="" width="34" height="34" />
+        <span class="sapira-wordmark" translate="no"
+          ><span>SAPIRA</span> <small>WEB</small></span
+        >
+      </a>
+      <div class="header-controls">
+        <a
+          class="player-exit"
+          id="full-player-exit"
+          href="https://sapiraplayer.com/"
+          aria-label="Ieși din player"
+          title="Ieși din player"
+          ><svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M10 4H5v16h5m5-13 5 5-5 5m-6-5h11" /></svg
+          ><span>Ieși din player</span></a
+        >
+        <details id="theme" class="theme-picker">
+          <summary id="theme-trigger">
+            <span class="theme-swatch current-swatch" aria-hidden="true"></span>
+            <span id="current-theme">Ice Sapphire</span>
+            <span class="theme-chevron" aria-hidden="true"></span>
+          </summary>
+          <fieldset class="theme-options" aria-label="Color theme">
+            <label data-color="ambient"
+              ><input type="radio" name="theme" value="ambient" /><span
+                class="theme-swatch swatch-ambient"
+                aria-hidden="true"
+              ></span
+              ><span data-text="themeAmbient">Ambient Artwork</span></label
+            >
+            <label data-color="sapphire"
+              ><input type="radio" name="theme" value="sapphire" /><span
+                class="theme-swatch"
+                aria-hidden="true"
+              ></span
+              ><span data-text="themeSapphire">Ice Sapphire</span></label
+            >
+            <label data-color="violet"
+              ><input type="radio" name="theme" value="violet" /><span
+                class="theme-swatch"
+                aria-hidden="true"
+              ></span
+              ><span data-text="themeViolet">Nebula Violet</span></label
+            >
+            <label data-color="emerald"
+              ><input type="radio" name="theme" value="emerald" /><span
+                class="theme-swatch"
+                aria-hidden="true"
+              ></span
+              ><span data-text="themeEmerald">Cyber Emerald</span></label
+            >
+            <label data-color="amber"
+              ><input type="radio" name="theme" value="amber" /><span
+                class="theme-swatch"
+                aria-hidden="true"
+              ></span
+              ><span data-text="themeAmber">Solar Amber</span></label
+            >
+            <label data-color="monochrome"
+              ><input type="radio" name="theme" value="monochrome" /><span
+                class="theme-swatch"
+                aria-hidden="true"
+              ></span
+              ><span data-text="themeMono">Obsidian Mono</span></label
+            >
+          </fieldset>
+        </details>
+        <button
+          type="button"
+          id="btn-cmd-palette"
+          class="pill-btn cmd-pill"
+          aria-label="Command palette (⌘K)"
+          title="Command palette (⌘K / Ctrl+K)"
+        >
+          <span>⌘K</span>
+        </button>
+        <button
+          type="button"
+          id="btn-party"
+          class="pill-btn party-pill"
+          aria-label="Party mode"
+        >
+          <span class="party-dot" aria-hidden="true"></span>
+          <span data-text="partyBtn">Party</span>
+        </button>
+        <button
+          type="button"
+          id="language"
+          class="pill-btn"
+          aria-label="Language: English — switch to Română"
+          title="EN · RO · IT"
+        >
+          EN
+        </button>
+        <button
+          type="button"
+          id="btn-shortcuts-help"
+          class="pill-btn icon-pill"
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+        >
+          ?
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          id="btn-backup"
+          data-text="backupLabel"
+        >
+          Backup
+        </button>
+      </div>
+    </header>
+
+    <main class="player-shell">
+      <div class="page-heading">
+        <h1 data-text="heading">Play your media</h1>
+        <p class="intro" data-text="intro">
+          Open audio, video, and photos from your device. Your files stay on
+          this device.
+        </p>
+      </div>
+      <div class="library-entry">
+        <button type="button" class="pill-btn" id="sapira-library-open" hidden>
+          Library
+        </button>
+      </div>
+      <div class="session-banner" id="session-banner" hidden>
+        <div class="session-info">
+          <span class="session-label" data-text="sessionTitle"
+            >Continue where you left off?</span
+          >
+          <span class="session-name"></span>
+          <span class="session-position"></span>
+        </div>
+        <div class="session-actions">
+          <button
+            type="button"
+            class="secondary"
+            id="session-dismiss"
+            data-text="sessionDismiss"
+          >
+            Dismiss
+          </button>
+          <button
+            type="button"
+            class="primary"
+            id="session-restore"
+            data-text="sessionRestore"
+          >
+            Choose file
+          </button>
+        </div>
+      </div>
+      <div class="workspace">
+        <div class="player-wrap">
+          <canvas
+            id="ambilight-canvas"
+            class="ambilight-video-canvas"
+            width="24"
+            height="14"
+            hidden
+            aria-hidden="true"
+          ></canvas>
+          <section class="player" aria-labelledby="current-title">
+            <div class="stage" id="stage">
+              <div class="photo-zoom-wrap" id="photo-zoom-wrap" hidden>
+                <canvas id="photo-preview" role="img"></canvas>
+                <canvas id="photo-before" hidden aria-hidden="true"></canvas>
+                <span class="photo-zoom-hint" data-text="zoomHint"
+                  >Scroll to zoom · Drag to pan · Hold Space for original</span
+                >
+              </div>
+              <video id="media" playsinline preload="metadata" hidden></video>
+              <div
+                class="shutter-flash"
+                id="shutter-flash"
+                hidden
+                aria-hidden="true"
+              ></div>
+              <div
+                class="stage-ripple-layer"
+                id="stage-ripple-layer"
+                aria-hidden="true"
+              ></div>
+              <div
+                class="stage-scrub-hud"
+                id="stage-scrub-hud"
+                hidden
+                aria-hidden="true"
+              >
+                <span id="stage-scrub-time">0:00</span>
+                <span class="stage-scrub-delta" id="stage-scrub-delta"
+                  >+0:00</span
+                >
+              </div>
+
+              <div class="stage-top-bar" id="stage-top-bar" hidden>
+                <div
+                  class="stage-art-dock"
+                  id="stage-art-dock"
+                  role="toolbar"
+                  aria-label="Stage artwork style"
+                >
+                  <span
+                    class="stage-dock-pill"
+                    id="stage-dock-pill"
+                    aria-hidden="true"
+                  ></span>
+                  <button
+                    type="button"
+                    class="stage-art-tab is-active"
+                    data-art-mode="prism"
+                    aria-pressed="true"
+                    title="Prism (G)"
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polygon points="12 3 21 19 3 19" />
+                      <line x1="12" y1="3" x2="12" y2="19" opacity="0.55" />
+                    </svg>
+                    <span data-text="artPrism">Prism</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="stage-art-tab"
+                    data-art-mode="vinyl"
+                    aria-pressed="false"
+                    title="Vinyl Turntable (G)"
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="9" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <span data-text="artVinyl">Vinyl</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="stage-art-tab"
+                    data-art-mode="cassette"
+                    aria-pressed="false"
+                    title="Studio Cassette (G)"
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+                      <circle cx="8.5" cy="11.5" r="2" />
+                      <circle cx="15.5" cy="11.5" r="2" />
+                      <path d="M7 19l1.8-2.5h6.4L17 19" />
+                    </svg>
+                    <span data-text="artCassette">Cassette</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="stage-art-tab"
+                    data-art-mode="reel"
+                    aria-pressed="false"
+                    title="Master Reel-to-Reel (G)"
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="7" cy="9.5" r="4.5" />
+                      <circle cx="17" cy="9.5" r="4.5" />
+                      <path d="M5 14l4.2 5h5.6L19 14" />
+                    </svg>
+                    <span data-text="artReel">Master Reel</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="stage-art-tab"
+                    data-art-mode="cd"
+                    aria-pressed="false"
+                    title="Optical CD (G)"
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="9" />
+                      <circle cx="12" cy="12" r="2.2" />
+                      <path d="M7.5 7.5l2.5 2.5M14 14l2.5 2.5" opacity="0.7" />
+                    </svg>
+                    <span data-text="artCd">Optical CD</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="stage-art-tab"
+                    data-art-mode="aurora"
+                    aria-pressed="false"
+                    title="Aurora Sculpture (G)"
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 12c3-5 6-5 9 0s6 5 9 0" />
+                      <path d="M3 16c3-4 6 4 9 0s6-4 9 0" opacity="0.6" />
+                    </svg>
+                    <span data-text="artAurora">Aurora</span>
+                  </button>
+                
+                  <button type="button" class="stage-art-tab" data-art-mode="rock" aria-pressed="false" title="Rock" aria-label="Rock"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 2-9 12h6l-1 8 9-12h-6z"/></svg><span data-text="artRock">Rock</span></button>
+                  <button type="button" class="stage-art-tab" data-art-mode="funk" aria-pressed="false" title="Funk" aria-label="Funk"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16c3 0 3-8 6-8s3 8 6 8 3-8 4-8"/><circle cx="5" cy="6" r="1"/></svg><span data-text="artFunk">Funk</span></button>
+                  <button type="button" class="stage-art-tab" data-art-mode="dance" aria-pressed="false" title="Dance" aria-label="Dance"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14v-4m4 7V7m4 7v-4"/></svg><span data-text="artDance">Dance</span></button>
+                <button type="button" class="stage-art-tab" data-art-mode="glass" aria-pressed="false" title="Liquid Glass"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2C7 8 3 12 3 16a9 7 0 0 0 18 0c0-4-4-8-9-14Z"/></svg><span data-text="artGlass">Liquid Glass</span></button>
+</div>
+
+                <div class="stage-sub-actions">
+<button type="button" class="stage-sub-pill" id="btn-personal-studio">Artwork Studio</button>
+                  <button
+                    type="button"
+                    class="stage-sub-pill"
+                    id="btn-vinyl-rpm"
+                    hidden
+                    title="Switch turntable RPM"
+                  >
+                    <span id="vinyl-rpm-label">33⅓ RPM</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="stage-sub-pill"
+                    id="btn-gen-cover"
+                    hidden
+                    title="Artwork gallery"
+                  >
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"
+                      />
+                    </svg>
+                    <span id="gen-cover-label" data-text="coverArtGen"
+                      >Art</span
+                    >
+                  </button>
+                  <button
+                    type="button"
+                    class="stage-sub-pill stage-icon-sub-pill"
+                    id="btn-share-state"
+                    title="Copy shareable link"
+                    aria-label="Copy shareable link"
+                  >
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
+                      />
+                      <path
+                        d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+                      />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="stage-sub-pill"
+                    id="btn-ambient-deck"
+                    title="Ambient Fullscreen Deck (Z)"
+                    aria-pressed="false"
+                  >
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polyline points="15 3 21 3 21 9" />
+                      <polyline points="9 21 3 21 3 15" />
+                      <line x1="21" y1="3" x2="14" y2="10" />
+                      <line x1="3" y1="21" x2="10" y2="14" />
+                    </svg>
+                    <span data-text="ambientModeBtn">Ambient</span>
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="stage-mode-btn"
+                id="btn-vinyl-mode"
+                hidden
+                aria-label="Visualizer style"
+              >
+                <span class="stage-mode-dot" aria-hidden="true"></span>
+                <span id="vinyl-mode-label">Prism</span>
+              </button>
+
+              <div
+                class="audio-art"
+                id="audio-art"
+                data-deck="prism"
+                hidden
+                aria-hidden="true"
+              >
+                <div class="audio-glow"></div>
+                <span id="jamendo-ambient-label" hidden>Ambient motion</span>
+                <div class="sapira-genre-frame" aria-hidden="true"><div class="sapira-genre-visual"></div></div>
+                <canvas
+                  id="aurora-canvas"
+                  class="aurora-canvas"
+                  width="640"
+                  height="420"
+                  hidden
+                ></canvas>
+                <canvas
+                  id="audio-viz"
+                  class="audio-viz"
+                  width="560"
+                  height="560"
+                ></canvas>
+                <div class="audio-disc" id="audio-disc">
+                  <span class="vinyl-grooves-sheen" aria-hidden="true"></span>
+                  <span class="cd-rainbow-sheen" aria-hidden="true"></span>
+                  <img
+                    id="art-image"
+                    src="./sapira.svg"
+                    alt=""
+                    width="128"
+                    height="128"
+                  />
+                  <span class="vinyl-spindle" aria-hidden="true"></span>
+                  <span class="disc-specular-glare" aria-hidden="true"></span>
+                </div>
+                <div
+                  class="cd-laser-sled"
+                  id="cd-laser-sled"
+                  hidden
+                  aria-hidden="true"
+                >
+                  <span class="cd-laser-rail"></span>
+                  <span class="cd-laser-lens" id="cd-laser-lens"></span>
+                </div>
+                <svg
+                  class="vinyl-tonearm"
+                  id="vinyl-tonearm"
+                  viewBox="0 0 120 200"
+                  fill="none"
+                  hidden
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="92"
+                    cy="28"
+                    r="16"
+                    fill="#181c2c"
+                    stroke="rgba(255,255,255,0.22)"
+                    stroke-width="1.5"
+                  />
+                  <circle
+                    cx="92"
+                    cy="28"
+                    r="7"
+                    fill="var(--accent)"
+                    fill-opacity="0.85"
+                  />
+                  <path
+                    d="M92 28 L76 138 Q73 156 56 168 L44 176"
+                    stroke="#d8deee"
+                    stroke-width="3.6"
+                    stroke-linecap="round"
+                  />
+                  <rect
+                    x="35"
+                    y="170"
+                    width="14"
+                    height="9"
+                    rx="2"
+                    transform="rotate(-32 42 174)"
+                    fill="var(--accent)"
+                  />
+                  <circle
+                    class="vinyl-stylus-glow"
+                    cx="38"
+                    cy="178"
+                    r="3"
+                    fill="var(--accent)"
+                  />
+                </svg>
+
+                <div class="deck-cassette" id="deck-cassette" hidden>
+                  <span class="cassette-screw s-tl"></span>
+                  <span class="cassette-screw s-tr"></span>
+                  <span class="cassette-screw s-bl"></span>
+                  <span class="cassette-screw s-br"></span>
+                  <div class="cassette-label-strip">
+                    <div class="cassette-stamp-wrap">
+                      <img
+                        id="cassette-stamp"
+                        src="./sapira.svg"
+                        alt=""
+                        width="36"
+                        height="36"
+                      />
+                    </div>
+                    <div class="cassette-meta-col">
+                      <span class="cassette-kicker"
+                        >STUDIO MASTER · CrO₂ · 70µs</span
+                      >
+                      <strong class="cassette-track-title" id="cassette-title"
+                        >Sapira Audio</strong
+                      >
+                      <span class="cassette-track-sub" id="cassette-sub"
+                        >SIDE A · HIGH BIAS</span
+                      >
+                    </div>
+                    <div class="cassette-side-badge">A</div>
+                  </div>
+                  <div class="cassette-window">
+                    <div class="cassette-spool spool-left">
+                      <span
+                        class="cassette-tape-pack"
+                        id="cassette-pack-l"
+                      ></span>
+                      <div class="cassette-hub" id="cassette-hub-l">
+                        <i></i><i></i><i></i>
+                      </div>
+                    </div>
+                    <div class="cassette-scale">
+                      <div class="cassette-scale-ticks">
+                        <span>100</span><span>50</span><span>0</span>
+                      </div>
+                      <div class="cassette-scale-bar">
+                        <span
+                          class="cassette-scale-fill"
+                          id="cassette-scale-fill"
+                        ></span>
+                      </div>
+                      <div class="cassette-vu-leds" id="cassette-vu">
+                        <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                      </div>
+                    </div>
+                    <div class="cassette-spool spool-right">
+                      <span
+                        class="cassette-tape-pack"
+                        id="cassette-pack-r"
+                      ></span>
+                      <div class="cassette-hub" id="cassette-hub-r">
+                        <i></i><i></i><i></i>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="cassette-head-bridge">
+                    <div class="cassette-magnetic-tape"></div>
+                    <div class="cassette-head-assembly" id="cassette-head">
+                      <span class="cassette-roller"></span>
+                      <span class="cassette-read-head"></span>
+                      <span class="cassette-roller"></span>
+                    </div>
+                  </div>
+                  <span class="deck-specular-glare" aria-hidden="true"></span>
+                </div>
+
+                <div class="deck-reel" id="deck-reel" hidden>
+                  <div class="reel-platter-row">
+                    <div class="nab-reel-unit">
+                      <span class="nab-tape-pack" id="reel-pack-l"></span>
+                      <div class="nab-flange" id="reel-flange-l">
+                        <span class="nab-slot sl-1"></span>
+                        <span class="nab-slot sl-2"></span>
+                        <span class="nab-slot sl-3"></span>
+                        <span class="nab-center-hub"></span>
+                      </div>
+                    </div>
+                    <div class="nab-reel-unit">
+                      <span class="nab-tape-pack" id="reel-pack-r"></span>
+                      <div class="nab-flange" id="reel-flange-r">
+                        <span class="nab-slot sl-1"></span>
+                        <span class="nab-slot sl-2"></span>
+                        <span class="nab-slot sl-3"></span>
+                        <span class="nab-center-hub"></span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <svg
+                    class="reel-tape-svg"
+                    viewBox="0 0 360 92"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      id="reel-tape-path"
+                      d="M 52 8 L 88 66 Q 94 74 106 74 L 254 74 Q 266 74 272 66 L 308 8"
+                      stroke="rgba(226, 232, 248, 0.58)"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                    />
+                    <g id="reel-tension-l">
+                      <circle
+                        cx="90"
+                        cy="64"
+                        r="9"
+                        fill="#141826"
+                        stroke="rgba(255,255,255,0.32)"
+                        stroke-width="1.6"
+                      />
+                      <circle cx="90" cy="64" r="3" fill="var(--accent)" />
+                    </g>
+                    <g id="reel-tension-r">
+                      <circle
+                        cx="270"
+                        cy="64"
+                        r="9"
+                        fill="#141826"
+                        stroke="rgba(255,255,255,0.32)"
+                        stroke-width="1.6"
+                      />
+                      <circle cx="270" cy="64" r="3" fill="var(--accent)" />
+                    </g>
+                    <rect
+                      x="148"
+                      y="54"
+                      width="64"
+                      height="24"
+                      rx="4"
+                      fill="#101422"
+                      stroke="rgba(255,255,255,0.2)"
+                      stroke-width="1.2"
+                    />
+                    <rect
+                      x="158"
+                      y="58"
+                      width="8"
+                      height="16"
+                      rx="1.5"
+                      fill="rgba(255,255,255,0.28)"
+                    />
+                    <rect
+                      x="176"
+                      y="57"
+                      width="8"
+                      height="18"
+                      rx="1.5"
+                      fill="var(--accent)"
+                      fill-opacity="0.82"
+                    />
+                    <rect
+                      x="194"
+                      y="58"
+                      width="8"
+                      height="16"
+                      rx="1.5"
+                      fill="rgba(255,255,255,0.28)"
+                    />
+                  </svg>
+
+                  <div class="reel-bridge">
+                    <div class="vu-meter-box">
+                      <div class="vu-scale">
+                        <span>-20</span><span>-7</span><span>0</span
+                        ><span class="vu-hot">+3</span>
+                      </div>
+                      <div class="vu-dial">
+                        <span class="vu-arc"></span>
+                        <span class="vu-needle" id="vu-needle-l"></span>
+                      </div>
+                      <span class="vu-ch">CH 1 · L</span>
+                    </div>
+
+                    <div class="reel-head-badge">
+                      <span class="reel-peak-wrap">
+                        <i class="reel-peak-led" id="vu-peak-led"></i>
+                        <span>PEAK</span>
+                      </span>
+                      <strong id="reel-speed-badge">15 IPS</strong>
+                      <span class="reel-sub-tag">NAGRA MASTER</span>
+                    </div>
+
+                    <div class="vu-meter-box">
+                      <div class="vu-scale">
+                        <span>-20</span><span>-7</span><span>0</span
+                        ><span class="vu-hot">+3</span>
+                      </div>
+                      <div class="vu-dial">
+                        <span class="vu-arc"></span>
+                        <span class="vu-needle" id="vu-needle-r"></span>
+                      </div>
+                      <span class="vu-ch">CH 2 · R</span>
+                    </div>
+                  </div>
+                  <span class="deck-specular-glare" aria-hidden="true"></span>
+                </div>
+              </div>
+              <div class="karaoke-hud" id="karaoke-hud" hidden>
+                <div class="karaoke-note-box">
+                  <span class="karaoke-kicker" data-text="karaokeMic">MIC</span>
+                  <strong id="karaoke-note">—</strong>
+                </div>
+                <div class="karaoke-meter-wrap">
+                  <div class="karaoke-meter-bar">
+                    <span class="karaoke-target-zone"></span>
+                    <span class="karaoke-needle" id="karaoke-needle"></span>
+                  </div>
+                  <span
+                    class="karaoke-feedback"
+                    id="karaoke-feedback"
+                    data-text="karaokeSing"
+                    >Sing along!</span
+                  >
+                </div>
+                <div class="karaoke-score-box">
+                  <strong id="karaoke-score">0%</strong>
+                  <span id="karaoke-combo">×0</span>
+                </div>
+                <button
+                  type="button"
+                  class="karaoke-stop"
+                  id="karaoke-stop"
+                  aria-label="Stop karaoke"
+                >
+                  ×
+                </button>
+              </div>
+              <div class="empty" id="empty">
+                <svg
+                  class="empty-prism"
+                  width="72"
+                  height="72"
+                  viewBox="0 0 64 64"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <linearGradient
+                      id="empty-grad"
+                      x1="10"
+                      y1="8"
+                      x2="56"
+                      y2="48"
+                      gradientUnits="userSpaceOnUse"
+                    >
+                      <stop offset="0%" stop-color="#F5D0FE" />
+                      <stop offset="45%" stop-color="#BAE6FD" />
+                      <stop offset="100%" stop-color="#67E8F9" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M18.8 9.8C14.8 9.8 12 12.8 12 17V47C12 51.2 14.8 54.2 18.8 54.2C20.9 54.2 23.1 53.5 25.3 52.2L51.8 36.9C55.9 34.5 55.9 29.5 51.8 27.1L25.3 11.8C23.1 10.5 20.9 9.8 18.8 9.8Z"
+                    fill="url(#empty-grad)"
+                    fill-opacity="0.92"
+                    stroke="#fff"
+                    stroke-opacity="0.55"
+                    stroke-width="1.2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                <button
+                  type="button"
+                  id="open-stage"
+                  class="primary"
+                  data-text="open"
+                >
+                  Choose files
+                </button>
+                <span class="drop-hint" data-text="drop"
+                  >Drop audio, video, or photos here</span
+                >
+              </div>
+
+              <div class="lyrics-panel" id="lyrics-panel" hidden>
+                <div class="lyrics-top-bar">
+                  <div class="lyrics-bar-tools">
+                    <div
+                      class="lyrics-offset-group"
+                      id="lyrics-offset-wrap"
+                      hidden
+                    >
+                      <button
+                        type="button"
+                        class="lyrics-mini-btn"
+                        id="lyrics-offset-minus"
+                        aria-label="Lyrics earlier (-0.25s)"
+                        title="-0.25s"
+                      >
+                        −
+                      </button>
+                      <button
+                        type="button"
+                        class="lyrics-offset-val"
+                        id="lyrics-offset-reset"
+                        title="Reset sync offset"
+                      >
+                        0.0s
+                      </button>
+                      <button
+                        type="button"
+                        class="lyrics-mini-btn"
+                        id="lyrics-offset-plus"
+                        aria-label="Lyrics later (+0.25s)"
+                        title="+0.25s"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      class="lyrics-lrc-btn"
+                      id="lyrics-load-btn"
+                      data-text="lyricsLoadLrc"
+                    >
+                      Load .lrc
+                    </button>
+                    <input
+                      type="file"
+                      id="lyrics-file-input"
+                      accept=".lrc,.txt,text/plain"
+                      hidden
+                    />
+                  </div>
+                  <button
+                    class="lyrics-close"
+                    id="lyrics-close"
+                    aria-label="Close lyrics"
+                    type="button"
+                  >
+                    ×
+                  </button>
+                </div>
+                <div class="lyrics-viewport" id="lyrics-viewport">
+                  <div class="lyrics-list" id="lyrics-list"></div>
+                </div>
+                <button
+                  type="button"
+                  class="lyrics-resync-pill"
+                  id="lyrics-resync"
+                  hidden
+                >
+                  <span aria-hidden="true">↻</span>
+                  <span data-text="lyricsResync">Sync</span>
+                </button>
+              </div>
+
+              <div class="ambient-deck-hud" id="ambient-deck-hud" hidden>
+                <span class="ambient-clock" id="ambient-clock">00:00</span>
+                <div class="ambient-meta">
+                  <strong id="ambient-title">Sapira</strong>
+                  <span id="ambient-sub">Studio Audio</span>
+                </div>
+                <div class="ambient-controls">
+                  <button
+                    type="button"
+                    class="ambient-ctrl-btn"
+                    id="ambient-prev"
+                    aria-label="Previous"
+                  >
+                    ⏮
+                  </button>
+                  <button
+                    type="button"
+                    class="ambient-ctrl-btn is-primary"
+                    id="ambient-play"
+                    aria-label="Play / Pause"
+                  >
+                    ▶
+                  </button>
+                  <button
+                    type="button"
+                    class="ambient-ctrl-btn"
+                    id="ambient-next"
+                    aria-label="Next"
+                  >
+                    ⏭
+                  </button>
+                  <button
+                    type="button"
+                    class="ambient-ctrl-btn"
+                    id="ambient-exit"
+                    aria-label="Exit ambient mode"
+                    title="Esc"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="transport">
+              <div class="track-info">
+                <div class="track-title-row">
+                  <span
+                    id="live-radio-badge"
+                    class="format-badge live-radio-badge"
+                    hidden
+                  >
+                    <i class="live-dot" aria-hidden="true"></i>
+                    <span>LIVE</span>
+                  </span>
+                  <span id="format-badge" class="format-badge" hidden></span>
+                  <span
+                    id="bpm-badge"
+                    class="format-badge bpm-badge"
+                    hidden
+                  ></span>
+                  <h2 id="current-title">No file selected</h2>
+                  <a
+                    id="live-station-site"
+                    class="live-station-site"
+                    href="#"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    hidden
+                  >
+                    <span data-text="radioOfficialSite">Official site</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+                <p id="artist" hidden></p>
+                <p id="photo-dimensions" hidden></p>
+                <p id="status" role="status"></p>
+              </div>
+              <div class="audio-timeline" id="audio-timeline" hidden>
+                <span id="elapsed">0:00</span>
+                <div class="seek-wrap" id="seek-wrap">
+                  <canvas
+                    class="waveform-canvas"
+                    id="waveform-canvas"
+                    aria-hidden="true"
+                  ></canvas>
+                  <div
+                    class="bookmark-pins"
+                    id="bookmark-pins"
+                    aria-hidden="true"
+                  ></div>
+                  <div
+                    class="seek-preview"
+                    id="seek-preview"
+                    hidden
+                    aria-hidden="true"
+                  >
+                    <canvas
+                      id="seek-thumb-canvas"
+                      width="160"
+                      height="90"
+                      hidden
+                    ></canvas>
+                    <span id="seek-preview-time">0:00</span>
+                  </div>
+                  <input
+                    type="range"
+                    id="seek"
+                    aria-label="Playback position"
+                    min="0"
+                    max="0"
+                    step="any"
+                    value="0"
+                    disabled
+                  />
+                </div>
+                <span id="duration">0:00</span>
+                <button
+                  type="button"
+                  class="volume-btn viz-toggle-btn"
+                  id="btn-viz-mode"
+                  hidden
+                  aria-pressed="false"
+                  title="Spectrogram / Waveform"
+                  aria-label="Toggle spectrogram view"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <line x1="4" y1="18" x2="4" y2="10" />
+                    <line x1="9" y1="18" x2="9" y2="5" />
+                    <line x1="14" y1="18" x2="14" y2="12" />
+                    <line x1="19" y1="18" x2="19" y2="7" />
+                  </svg>
+                </button>
+                <div class="volume-control">
+                  <button
+                    type="button"
+                    class="volume-btn"
+                    id="mute"
+                    aria-label="Mute"
+                    aria-pressed="false"
+                  >
+                    <span class="volume-icon" aria-hidden="true"></span>
+                  </button>
+                  <input
+                    type="range"
+                    id="volume"
+                    aria-label="Volume"
+                    min="0"
+                    max="200"
+                    step="1"
+                    value="100"
+                  />
+                  <span id="volume-pct" class="volume-pct">100%</span>
+                </div>
+              </div>
+
+              <div class="resume" id="resume" hidden>
+                <button
+                  type="button"
+                  id="resume-play"
+                  class="secondary"
+                ></button>
+                <button
+                  type="button"
+                  id="resume-dismiss"
+                  class="secondary"
+                  data-text="restart"
+                >
+                  Start over
+                </button>
+              </div>
+
+              <div class="playback-tools" id="playback-tools" hidden>
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-lyrics"
+                  aria-pressed="false"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M9 18V5l12-2v13" />
+                    <circle cx="6" cy="18" r="3" />
+                    <circle cx="18" cy="16" r="3" />
+                  </svg>
+                  <span data-text="lyrics">Lyrics</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-eq"
+                  aria-pressed="false"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <line x1="4" y1="21" x2="4" y2="14" />
+                    <line x1="4" y1="10" x2="4" y2="3" />
+                    <line x1="12" y1="21" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12" y2="3" />
+                    <line x1="20" y1="21" x2="20" y2="16" />
+                    <line x1="20" y1="12" x2="20" y2="3" />
+                    <line x1="1" y1="14" x2="7" y2="14" />
+                    <line x1="9" y1="8" x2="15" y2="8" />
+                    <line x1="17" y1="16" x2="23" y2="16" />
+                  </svg>
+                  <span data-text="equalizer">EQ</span>
+                </button>
+
+                <label class="speed-control">
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
+                  <span data-text="speed">Speed</span>
+                  <select id="speed-select">
+                    <option value="0.5">0.5×</option>
+                    <option value="0.75">0.75×</option>
+                    <option value="1" selected>1×</option>
+                    <option value="1.25">1.25×</option>
+                    <option value="1.5">1.5×</option>
+                    <option value="2">2×</option>
+                  </select>
+                </label>
+
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-pip"
+                  hidden
+                  aria-label="Picture-in-Picture"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                    <rect
+                      x="12"
+                      y="12"
+                      width="8"
+                      height="6"
+                      rx="1"
+                      fill="currentColor"
+                      stroke="none"
+                    />
+                  </svg>
+                  <span>PiP</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-fullscreen"
+                  hidden
+                  aria-label="Toggle fullscreen"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+                    <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+                    <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+                    <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+                  </svg>
+                  <span data-text="fullscreenBtn">Full</span>
+                </button>
+
+                <div class="sleep-wrap">
+                  <button
+                    type="button"
+                    class="secondary tool-btn"
+                    id="btn-sleep"
+                    aria-label="Sleep timer"
+                    aria-expanded="false"
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
+                      />
+                    </svg>
+                    <span data-text="sleep">Sleep</span>
+                  </button>
+                  <div class="sleep-menu" id="sleep-menu" hidden role="menu">
+                    <button type="button" data-sleep="15" role="menuitem">
+                      15 min
+                    </button>
+                    <button type="button" data-sleep="30" role="menuitem">
+                      30 min
+                    </button>
+                    <button type="button" data-sleep="60" role="menuitem">
+                      60 min
+                    </button>
+                    <button type="button" data-sleep="90" role="menuitem">
+                      90 min
+                    </button>
+                    <button
+                      type="button"
+                      data-sleep="0"
+                      class="cancel"
+                      role="menuitem"
+                      data-text="sleepCancel"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-loop"
+                  aria-pressed="false"
+                  aria-label="A-B loop"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="17 1 21 5 17 9" />
+                    <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                    <polyline points="7 23 3 19 7 15" />
+                    <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                  </svg>
+                  <span>A-B</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-export-ab"
+                  hidden
+                  aria-label="Export A-B clip as WAV"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="6" cy="6" r="3" />
+                    <circle cx="6" cy="18" r="3" />
+                    <line x1="20" y1="4" x2="8.12" y2="15.88" />
+                    <line x1="14.47" y1="14.48" x2="20" y2="20" />
+                    <line x1="8.12" y1="8.12" x2="12" y2="12" />
+                  </svg>
+                  <span data-text="exportAbBtn">Save clip</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-bookmark"
+                  aria-label="Add bookmark"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"
+                    />
+                  </svg>
+                  <span data-text="bookmarkBtn">Bookmark</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-screenshot"
+                  hidden
+                  aria-label="Capture video screenshot"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+                    />
+                    <circle cx="12" cy="13" r="4" />
+                  </svg>
+                  <span data-text="screenshotBtn">Snap</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-ambilight"
+                  hidden
+                  aria-pressed="true"
+                  aria-label="Toggle GPU Ambilight"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="4" />
+                    <path
+                      d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+                    />
+                  </svg>
+                  <span data-text="ambilightBtn">Ambilight</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-video-pro"
+                  hidden
+                  aria-pressed="false"
+                  aria-label="Video frame & picture controls"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="2" y="3" width="20" height="14" rx="2" />
+                    <line x1="8" y1="21" x2="16" y2="21" />
+                    <line x1="12" y1="17" x2="12" y2="21" />
+                  </svg>
+                  <span data-text="videoToolsBtn">Frame</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-doc-pip"
+                  hidden
+                  aria-pressed="false"
+                  aria-label="Floating Mini-Player"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <rect
+                      x="11"
+                      y="11"
+                      width="8"
+                      height="8"
+                      rx="1.5"
+                      fill="currentColor"
+                      stroke="none"
+                    />
+                  </svg>
+                  <span data-text="miniPlayerBtn">Mini</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="secondary tool-btn"
+                  id="btn-karaoke"
+                  hidden
+                  aria-pressed="false"
+                  aria-label="Karaoke pitch scoring"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"
+                    />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" y1="19" x2="12" y2="23" />
+                  </svg>
+                  <span data-text="karaokeBtn">Karaoke</span>
+                </button>
+              </div>
+              <div class="eq-panel" id="eq-panel" hidden>
+                <div class="eq-presets" id="eq-presets">
+                  <button type="button" data-preset="flat" class="active">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <line x1="3" y1="12" x2="21" y2="12" />
+                    </svg>
+                    <span data-text="eqFlat">Flat</span>
+                  </button>
+
+                  <button type="button" data-preset="rock">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polygon
+                        points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"
+                      />
+                    </svg>
+                    <span data-text="eqRock">Rock</span>
+                  </button>
+
+                  <button type="button" data-preset="pop">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M12 3v3M12 18v3M3 12h3M18 12h3M5.64 5.64l2.12 2.12M16.24 16.24l2.12 2.12M5.64 18.36l2.12-2.12M16.24 7.76l2.12-2.12"
+                      />
+                      <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+                    </svg>
+                    <span data-text="eqPop">Pop</span>
+                  </button>
+
+                  <button type="button" data-preset="jazz">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0" />
+                      <path
+                        d="M3 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0"
+                        opacity=".55"
+                      />
+                    </svg>
+                    <span data-text="eqJazz">Jazz</span>
+                  </button>
+
+                  <button type="button" data-preset="classical">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M9 18V5l12-2v13" />
+                      <circle cx="6" cy="18" r="3" />
+                      <circle cx="18" cy="16" r="3" />
+                    </svg>
+                    <span data-text="eqClassical">Classical</span>
+                  </button>
+
+                  <button type="button" data-preset="bass">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 12c3-7 6-7 9 0s6 7 9 0" />
+                    </svg>
+                    <span data-text="eqBass">Bass</span>
+                  </button>
+
+                  <button type="button" data-preset="vocal">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="9" y="2" width="6" height="12" rx="3" />
+                      <path d="M5 10v2a7 7 0 0 0 14 0v-2" />
+                      <line x1="12" y1="19" x2="12" y2="22" />
+                    </svg>
+                    <span data-text="eqVocal">Vocal</span>
+                  </button>
+                </div>
+                <div class="eq-bands">
+                  <label>
+                    <input
+                      type="range"
+                      min="-12"
+                      max="12"
+                      value="0"
+                      step="1"
+                      data-freq="32"
+                      orient="vertical"
+                    />
+                    <svg
+                      class="eq-band-icon"
+                      width="20"
+                      height="8"
+                      viewBox="0 0 20 8"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M1 4 Q5 0 9 4 T17 4" />
+                    </svg>
+                    <span>32 Hz</span>
+                    <output>0 dB</output>
+                  </label>
+
+                  <label>
+                    <input
+                      type="range"
+                      min="-12"
+                      max="12"
+                      value="0"
+                      step="1"
+                      data-freq="250"
+                      orient="vertical"
+                    />
+                    <svg
+                      class="eq-band-icon"
+                      width="20"
+                      height="8"
+                      viewBox="0 0 20 8"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M1 4 Q3 1 5 4 T9 4 T13 4 T17 4" />
+                    </svg>
+                    <span>250 Hz</span>
+                    <output>0 dB</output>
+                  </label>
+
+                  <label>
+                    <input
+                      type="range"
+                      min="-12"
+                      max="12"
+                      value="0"
+                      step="1"
+                      data-freq="1000"
+                      orient="vertical"
+                    />
+                    <svg
+                      class="eq-band-icon"
+                      width="20"
+                      height="8"
+                      viewBox="0 0 20 8"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M1 4 L3 2 L5 6 L7 2 L9 6 L11 2 L13 6 L15 2 L17 6 L19 4"
+                      />
+                    </svg>
+                    <span>1 kHz</span>
+                    <output>0 dB</output>
+                  </label>
+
+                  <label>
+                    <input
+                      type="range"
+                      min="-12"
+                      max="12"
+                      value="0"
+                      step="1"
+                      data-freq="4000"
+                      orient="vertical"
+                    />
+                    <svg
+                      class="eq-band-icon"
+                      width="20"
+                      height="8"
+                      viewBox="0 0 20 8"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M1 4 L2 1 L4 7 L6 1 L8 7 L10 1 L12 7 L14 1 L16 7 L18 1 L19 4"
+                      />
+                    </svg>
+                    <span>4 kHz</span>
+                    <output>0 dB</output>
+                  </label>
+
+                  <label>
+                    <input
+                      type="range"
+                      min="-12"
+                      max="12"
+                      value="0"
+                      step="1"
+                      data-freq="12000"
+                      orient="vertical"
+                    />
+                    <svg
+                      class="eq-band-icon"
+                      width="20"
+                      height="8"
+                      viewBox="0 0 20 8"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.2"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M1 4 L1.5 0.5 L2.5 7.5 L3.5 0.5 L4.5 7.5 L5.5 0.5 L6.5 7.5 L7.5 0.5 L8.5 7.5 L9.5 0.5 L10.5 7.5 L11.5 0.5 L12.5 7.5 L13.5 0.5 L14.5 7.5 L15.5 0.5 L16.5 7.5 L17.5 0.5 L18.5 7.5 L19 4"
+                      />
+                    </svg>
+                    <span>12 kHz</span>
+                    <output>0 dB</output>
+                  </label>
+                </div>
+
+                <div class="studio-dsp-bar">
+                  <div class="dsp-group">
+                    <span class="dsp-label" data-text="dspDynamics"
+                      >Dynamics</span
+                    >
+                    <button
+                      type="button"
+                      class="secondary dsp-chip"
+                      id="btn-night-mode"
+                      aria-pressed="false"
+                      data-text="nightModeBtn"
+                    >
+                      Night Mode
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary dsp-chip"
+                      id="btn-autogain"
+                      aria-pressed="false"
+                      data-text="autoGainBtn"
+                    >
+                      Auto-Gain (RMS)
+                    </button>
+                  </div>
+                  <div class="dsp-group">
+                    <span class="dsp-label" data-text="dspCreative"
+                      >Studio FX</span
+                    >
+                    <button
+                      type="button"
+                      class="secondary dsp-chip active"
+                      data-fx="normal"
+                      data-text="fxNormal"
+                    >
+                      Normal
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary dsp-chip"
+                      data-fx="slowed"
+                      data-text="fxSlowed"
+                    >
+                      Slowed + Reverb
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary dsp-chip"
+                      data-fx="nightcore"
+                      data-text="fxNightcore"
+                    >
+                      Nightcore
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary dsp-chip"
+                      data-fx="432hz"
+                    >
+                      432 Hz
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="video-pro-panel" id="video-pro-panel" hidden>
+                <div class="video-pro-actions">
+                  <button
+                    type="button"
+                    class="secondary dsp-chip"
+                    id="btn-frame-prev"
+                    title="Previous frame (,)"
+                  >
+                    <span>‹ 1f</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary dsp-chip"
+                    id="btn-frame-next"
+                    title="Next frame (.)"
+                  >
+                    <span>1f ›</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary dsp-chip"
+                    id="btn-vid-rotate"
+                    title="Rotate 90°"
+                  >
+                    <span>↻ 90°</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary dsp-chip"
+                    id="btn-vid-aspect"
+                  >
+                    <span id="vid-aspect-label">Aspect: Fit</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary dsp-chip"
+                    id="btn-vid-reset"
+                    data-text="vidReset"
+                  >
+                    Reset
+                  </button>
+                </div>
+                <div class="video-pro-sliders">
+                  <label>
+                    <span data-text="brightness">Brightness</span>
+                    <input
+                      type="range"
+                      id="vid-brightness"
+                      min="50"
+                      max="150"
+                      value="100"
+                    />
+                  </label>
+                  <label>
+                    <span data-text="contrast">Contrast</span>
+                    <input
+                      type="range"
+                      id="vid-contrast"
+                      min="50"
+                      max="150"
+                      value="100"
+                    />
+                  </label>
+                  <label>
+                    <span data-text="saturation">Saturation</span>
+                    <input
+                      type="range"
+                      id="vid-saturation"
+                      min="0"
+                      max="200"
+                      value="100"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div class="skip">
+                <button
+                  id="previous"
+                  class="secondary skip-btn"
+                  type="button"
+                  data-text="previous"
+                  disabled
+                >
+                  Previous
+                </button>
+                <button
+                  id="play"
+                  class="primary playback-button"
+                  type="button"
+                  data-text="play"
+                  disabled
+                >
+                  Play
+                </button>
+                <button
+                  id="next"
+                  class="secondary skip-btn"
+                  type="button"
+                  data-text="next"
+                  disabled
+                >
+                  Next
+                </button>
+              </div>
+
+              <section
+                id="slideshow-controls"
+                class="slideshow-bar"
+                aria-labelledby="slideshow-title"
+                hidden
+              >
+                <div class="slideshow-info">
+                  <span id="slideshow-title" data-text="slideshow"
+                    >Slideshow</span
+                  >
+                  <span
+                    id="slideshow-status"
+                    role="status"
+                    aria-live="polite"
+                  ></span>
+                </div>
+                <label class="slideshow-delay" for="slideshow-interval">
+                  <span data-text="slideshowInterval">Interval</span>
+                  <select id="slideshow-interval">
+                    <option value="3">3 s</option>
+                    <option value="5" selected>5 s</option>
+                    <option value="10">10 s</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  class="pill-btn"
+                  id="slideshow-toggle"
+                  aria-pressed="false"
+                >
+                  <span>Start slideshow</span>
+                </button>
+              </section>
+
+              <div
+                id="photo-tools"
+                class="photo-tools"
+                data-photo-tab="adjust"
+                hidden
+              >
+                <div class="photo-lab-head">
+                  <div>
+                    <span class="photo-lab-kicker">SAPIRA / IMAGE</span>
+                    <h2>Photo Lab</h2>
+                    <p data-text="photoLabDesc">
+                      Local, non-destructive editing
+                    </p>
+                  </div>
+                  <div class="photo-actions photo-history">
+                    <button
+                      type="button"
+                      id="photo-undo"
+                      disabled
+                      data-text="photoUndo"
+                    >
+                      Undo</button
+                    ><button
+                      type="button"
+                      id="photo-redo"
+                      disabled
+                      data-text="photoRedo"
+                    >
+                      Redo
+                    </button>
+                  </div>
+                </div>
+                <div class="photo-lab-tabs" role="group" aria-label="Photo Lab">
+                  <button
+                    type="button"
+                    class="pill-btn"
+                    data-photo-tab-btn="adjust"
+                    aria-pressed="true"
+                    data-text="adjustPhoto"
+                  >
+                    Adjust</button
+                  ><button
+                    type="button"
+                    class="pill-btn"
+                    data-photo-tab-btn="transform"
+                    aria-pressed="false"
+                    data-text="transformPhoto"
+                  >
+                    Transform</button
+                  ><button
+                    type="button"
+                    class="pill-btn"
+                    data-photo-tab-btn="export"
+                    aria-pressed="false"
+                    data-text="exportPhoto"
+                  >
+                    Export
+                  </button>
+                </div>
+                <div class="photo-lab-hist">
+                  <div class="photo-hist-head">
+                    <span data-text="photoHistogram">RGB histogram</span
+                    ><span id="photo-output-size"></span>
+                  </div>
+                  <div class="photo-analysis-grid">
+                    <div class="photo-mini-wrap">
+                      <canvas
+                        id="photo-mini"
+                        width="160"
+                        height="100"
+                        aria-hidden="true"
+                      ></canvas>
+                    </div>
+                    <canvas
+                      id="photo-histogram"
+                      width="256"
+                      height="84"
+                      role="img"
+                      aria-label="RGB histogram"
+                    ></canvas>
+                  </div>
+                  <label class="photo-slider"
+                    ><span data-text="photoSplit">Before / after (color)</span
+                    ><output id="photo-split-value">Off</output
+                    ><input
+                      id="photo-split"
+                      type="range"
+                      min="0"
+                      max="100"
+                      value="0"
+                  /></label>
+                </div>
+                <fieldset class="photo-group" data-photo-panel="transform">
+                  <legend data-text="transformPhoto">Transform</legend>
+                  <div class="photo-actions">
+                    <button type="button" class="secondary" id="photo-left">
+                      <span aria-hidden="true">↶</span
+                      ><span data-text="rotateLeft">Rotate left</span>
+                    </button>
+                    <button type="button" class="secondary" id="photo-right">
+                      <span aria-hidden="true">↷</span
+                      ><span data-text="rotateRight">Rotate right</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary"
+                      id="photo-flip"
+                      aria-pressed="false"
+                    >
+                      <span aria-hidden="true">↔</span
+                      ><span data-text="flip">Mirror</span>
+                    </button>
+                  </div>
+                  <label>
+                    <span data-text="crop">Crop</span>
+                    <select id="photo-crop">
+                      <option value="free" data-text="photoFreeCrop">
+                        Free crop
+                      </option>
+                      <option value="0" selected data-text="originalRatio">
+                        Original
+                      </option>
+                      <option value="1">1:1</option>
+                      <option value="1.3333333333">4:3</option>
+                      <option value="1.7777777778">16:9</option>
+                      <option value="0.5625">9:16</option>
+                    </select> </label
+                  ><label class="photo-slider"
+                    ><span data-text="photoStraighten">Straighten</span
+                    ><output id="photo-straighten-value">0</output
+                    ><input
+                      type="range"
+                      id="photo-straighten"
+                      min="-15"
+                      max="15"
+                      step="0.5"
+                      value="0"
+                  /></label>
+                  <div id="photo-free-controls" hidden>
+                    <label class="photo-slider"
+                      ><span data-text="photoCropW">Width</span
+                      ><output id="photo-crop-w-value">100</output
+                      ><input
+                        type="range"
+                        id="photo-crop-w"
+                        min="10"
+                        max="100"
+                        step="1"
+                        value="100" /></label
+                    ><label class="photo-slider"
+                      ><span data-text="photoCropH">Height</span
+                      ><output id="photo-crop-h-value">100</output
+                      ><input
+                        type="range"
+                        id="photo-crop-h"
+                        min="10"
+                        max="100"
+                        step="1"
+                        value="100" /></label
+                    ><label class="photo-slider"
+                      ><span data-text="photoCropX">Horizontal position</span
+                      ><output id="photo-crop-x-value">0</output
+                      ><input
+                        type="range"
+                        id="photo-crop-x"
+                        min="-100"
+                        max="100"
+                        step="1"
+                        value="0" /></label
+                    ><label class="photo-slider"
+                      ><span data-text="photoCropY">Vertical position</span
+                      ><output id="photo-crop-y-value">0</output
+                      ><input
+                        type="range"
+                        id="photo-crop-y"
+                        min="-100"
+                        max="100"
+                        step="1"
+                        value="0"
+                    /></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="photo-group" data-photo-panel="adjust">
+                  <legend data-text="adjustPhoto">Adjust</legend>
+                  <label class="photo-slider">
+                    <span data-text="brightness">Brightness</span>
+                    <output id="photo-brightness-value" for="photo-brightness"
+                      >100%</output
+                    >
+                    <input
+                      type="range"
+                      id="photo-brightness"
+                      min="50"
+                      max="150"
+                      value="100"
+                    />
+                  </label>
+                  <div class="photo-actions">
+                    <button
+                      type="button"
+                      class="secondary"
+                      id="photo-compare"
+                      data-text="compareOriginal"
+                    >
+                      Hold for original
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary"
+                      id="photo-reset"
+                      data-text="resetPhoto"
+                    >
+                      Reset all
+                    </button>
+                  </div>
+                </fieldset>
+
+                <fieldset class="photo-group" data-photo-panel="adjust">
+                  <legend data-text="photoTone">Tone &amp; color</legend>
+                  <label class="photo-slider"
+                    ><span data-text="photoTemperature">Temperature</span
+                    ><output id="photo-temperature-value">0</output
+                    ><input
+                      type="range"
+                      id="photo-temperature"
+                      min="-100"
+                      max="100"
+                      step="1"
+                      value="0" /></label
+                  ><label class="photo-slider"
+                    ><span data-text="photoTint">Tint</span
+                    ><output id="photo-tint-value">0</output
+                    ><input
+                      type="range"
+                      id="photo-tint"
+                      min="-100"
+                      max="100"
+                      step="1"
+                      value="0" /></label
+                  ><label class="photo-slider"
+                    ><span data-text="photoHighlights">Highlights</span
+                    ><output id="photo-highlights-value">0</output
+                    ><input
+                      type="range"
+                      id="photo-highlights"
+                      min="-100"
+                      max="100"
+                      step="1"
+                      value="0" /></label
+                  ><label class="photo-slider"
+                    ><span data-text="photoShadows">Shadows</span
+                    ><output id="photo-shadows-value">0</output
+                    ><input
+                      type="range"
+                      id="photo-shadows"
+                      min="-100"
+                      max="100"
+                      step="1"
+                      value="0"
+                  /></label>
+                </fieldset>
+                <fieldset
+                  class="photo-group photo-filters"
+                  data-photo-panel="adjust"
+                >
+                  <legend data-text="filters">Filters</legend>
+                  <label class="photo-slider">
+                    <span data-text="contrast">Contrast</span>
+                    <output id="photo-contrast-value" for="photo-contrast"
+                      >100%</output
+                    >
+                    <input
+                      type="range"
+                      id="photo-contrast"
+                      min="50"
+                      max="150"
+                      value="100"
+                    />
+                  </label>
+                  <label class="photo-slider">
+                    <span data-text="saturation">Saturation</span>
+                    <output id="photo-saturation-value" for="photo-saturation"
+                      >100%</output
+                    >
+                    <input
+                      type="range"
+                      id="photo-saturation"
+                      min="0"
+                      max="200"
+                      value="100"
+                    />
+                  </label>
+                  <label class="photo-slider">
+                    <span data-text="hue">Hue</span>
+                    <output id="photo-hue-value" for="photo-hue">0°</output>
+                    <input
+                      type="range"
+                      id="photo-hue"
+                      min="-180"
+                      max="180"
+                      value="0"
+                    />
+                  </label>
+                  <label class="photo-slider">
+                    <span data-text="sepia">Sepia</span>
+                    <output id="photo-sepia-value" for="photo-sepia">0%</output>
+                    <input
+                      type="range"
+                      id="photo-sepia"
+                      min="0"
+                      max="100"
+                      value="0"
+                    />
+                  </label>
+                  <label class="photo-slider">
+                    <span data-text="vignette">Vignette</span>
+                    <output id="photo-vignette-value" for="photo-vignette"
+                      >0%</output
+                    >
+                    <input
+                      type="range"
+                      id="photo-vignette"
+                      min="0"
+                      max="100"
+                      value="0"
+                    />
+                  </label>
+                </fieldset>
+
+                <fieldset class="photo-group" data-photo-panel="export">
+                  <legend data-text="exportPhoto">Export</legend>
+                  <label>
+                    <span data-text="exportFormat">Format</span>
+                    <select id="photo-format">
+                      <option>PNG</option>
+                      <option>JPEG</option>
+                      <option>WEBP</option>
+                    </select>
+                  </label>
+                  <label
+                    ><span data-text="photoResolution">Maximum side</span
+                    ><select id="photo-export-size">
+                      <option value="1440">1440 px</option>
+                      <option value="2048">2048 px</option>
+                      <option value="4096" selected>4096 px</option>
+                      <option value="8192">8192 px</option>
+                    </select></label
+                  ><label class="photo-slider"
+                    ><span data-text="photoQuality">Quality (JPEG / WebP)</span
+                    ><output id="photo-quality-value">92</output
+                    ><input
+                      type="range"
+                      id="photo-quality"
+                      min="10"
+                      max="100"
+                      step="1"
+                      value="92"
+                  /></label>
+                  <details class="photo-inspector">
+                    <summary data-text="photoInspector">
+                      Image information
+                    </summary>
+                    <dl id="photo-inspector-data"></dl>
+                  </details>
+                  <p class="photo-lab-note" data-text="photoExportNote">
+                    Export is limited to 16 megapixels. Metadata is not
+                    retained.
+                  </p>
+                  <button
+                    type="button"
+                    class="primary"
+                    id="photo-save"
+                    data-text="savePhoto"
+                  >
+                    Save a copy
+                  </button>
+                </fieldset>
+              </div>
+
+              <div class="subtitle-tools" id="subtitle-tools" hidden>
+                <button type="button" class="secondary" id="sapira-cinema-open">
+                  Cinema Plus
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  id="subtitle-open"
+                  data-text="subtitles"
+                >
+                  Load subtitles
+                </button>
+                <input
+                  type="file"
+                  id="subtitle-file"
+                  accept=".srt,.vtt"
+                  hidden
+                />
+                <button
+                  type="button"
+                  class="secondary"
+                  id="subtitle-earlier"
+                  data-text="earlier"
+                  hidden
+                >
+                  Earlier
+                </button>
+                <output id="subtitle-offset" hidden>0.00 s</output>
+                <button
+                  type="button"
+                  class="secondary"
+                  id="subtitle-later"
+                  data-text="later"
+                  hidden
+                >
+                  Later
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  id="subtitle-remove"
+                  data-text="removeSubtitles"
+                  hidden
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="queue" aria-labelledby="queue-title">
+          <div class="queue-header">
+            <div class="queue-title">
+              <h2 id="queue-title" data-text="queue">Play queue</h2>
+              <span id="queue-count" class="queue-count" hidden></span>
+            </div>
+            <div class="queue-actions">
+              <button
+                type="button"
+                id="playlist-import"
+                class="secondary icon-btn"
+                title="Import M3U"
+                aria-label="Import M3U"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="playlist-export"
+                class="secondary icon-btn"
+                title="Export M3U"
+                aria-label="Export M3U"
+                disabled
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="clear"
+                class="secondary clear-btn"
+                data-text="clear"
+                disabled
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+          <input
+            type="file"
+            id="playlist-file"
+            accept=".m3u,.m3u8,audio/x-mpegurl"
+            hidden
+          />
+          <div class="open-files-row">
+            <button
+              type="button"
+              id="open"
+              class="secondary add-files"
+              data-text="add"
+            >
+              Add files
+            </button>
+            <button
+              type="button"
+              id="open-folder"
+              class="secondary add-files add-folder"
+              data-text="openFolder"
+            >
+              Open folder
+            </button>
+          </div>
+          <input
+            id="files"
+            type="file"
+            accept="image/*,audio/*,video/*,.m4v,.m4a,.mkv,.webm,.flac,.ogg,.opus,.aac,.aiff,.srt,.vtt,.lrc,.cue,.m3u,.m3u8"
+            multiple
+            hidden
+          />
+          <input
+            id="folder-input"
+            type="file"
+            webkitdirectory
+            directory
+            multiple
+            hidden
+          />
+
+          <div class="url-input-row">
+            <input
+              type="url"
+              id="url-input"
+              placeholder="Paste URL"
+              data-text-placeholder="urlPlaceholder"
+              aria-label="Media URL"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" id="url-load" data-text="urlLoad">
+              Load
+            </button>
+          </div>
+          <audio id="radio-bridge" playsinline preload="none" hidden></audio>
+          <button type="button" id="btn-radio" class="radio-btn">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="2" />
+              <path
+                d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"
+              />
+            </svg>
+            <span data-text="browseRadio">Browse public radio</span>
+          </button>
+          <div
+            class="radio-quick-strip"
+            id="radio-quick-strip"
+            role="group"
+            aria-label="Quick country radio"
+          >
+            <button
+              type="button"
+              class="secondary radio-country-quick"
+              data-open-radio="RO"
+            >
+              <span class="flag-badge" aria-hidden="true">RO</span>
+              <span data-text="radioTabRo">România</span>
+            </button>
+            <button
+              type="button"
+              class="secondary radio-country-quick"
+              data-open-radio="IT"
+            >
+              <span class="flag-badge" aria-hidden="true">IT</span>
+              <span data-text="radioTabIt">Italia</span>
+            </button>
+            <button
+              type="button"
+              class="secondary radio-country-quick radio-fav-quick"
+              data-open-radio="FAV"
+              title="Saved stations"
+            >
+              <span aria-hidden="true">★</span>
+              <span id="radio-fav-quick-count">0</span>
+            </button>
+          </div>
+
+          <div class="queue-modes">
+            <button
+              type="button"
+              class="secondary"
+              id="shuffle"
+              aria-pressed="false"
+              data-text="shuffle"
+            >
+              Shuffle
+            </button>
+            <button type="button" class="secondary" id="repeat">
+              Repeat off
+            </button>
+          </div>
+          <div
+            id="smart-queue-tools"
+            class="queue-modes smart-queue-tools"
+          ></div>
+          <div class="queue-modes dj-modes">
+            <button
+              type="button"
+              class="secondary"
+              id="btn-crossfade"
+              aria-pressed="false"
+            >
+              Crossfade: Off
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              id="btn-autodj"
+              aria-pressed="false"
+              data-text="autoDjBtn"
+            >
+              Auto-DJ
+            </button>
+          </div>
+          <div class="queue-filter-wrap" id="queue-filter-wrap" hidden>
+            <input
+              type="search"
+              id="queue-filter"
+              placeholder="Filter queue…"
+              aria-label="Filter queue"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <p id="queue-empty" data-text="queueEmpty">
+            Selected files appear here in playback order.
+          </p>
+          <ol id="tracks"></ol>
+
+          <details class="recent-section" id="bookmarks-section">
+            <summary>
+              <span data-text="bookmarksTitle">Bookmarks</span>
+              <span id="bookmarks-count" class="queue-count" hidden>0</span>
+            </summary>
+            <div class="recent-list" id="bookmarks-list"></div>
+          </details>
+
+          <details class="recent-section" id="recent-section">
+            <summary>
+              <span data-text="recent">Recently played</span>
+            </summary>
+            <div class="recent-list" id="recent-list"></div>
+          </details>
+        </section>
+      </div>
+    </main>
+    <div
+      class="toast-container"
+      id="toast-container"
+      aria-live="polite"
+      aria-atomic="false"
+    ></div>
+
+    <div
+      class="radio-modal"
+      id="radio-modal"
+      hidden
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="radio-title"
+    >
+      <div class="radio-content">
+        <div class="radio-header">
+          <div class="radio-title-group">
+            <h2 id="radio-title" data-text="radioTitle">Public radio</h2>
+            <span class="radio-subtitle" data-text="radioSubRoIt">
+              Official public &amp; licensed free-to-air broadcasts
+            </span>
+          </div>
+          <button
+            class="lyrics-close"
+            id="radio-close"
+            aria-label="Close"
+            type="button"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="radio-country-tabs" id="radio-country-tabs" role="tablist">
+          <button
+            type="button"
+            class="radio-country-tab is-active"
+            data-country="RO"
+            role="tab"
+            aria-selected="true"
+          >
+            <span class="flag-badge flag-ro" aria-hidden="true">RO</span>
+            <span data-text="radioTabRo">România</span>
+          </button>
+          <button
+            type="button"
+            class="radio-country-tab"
+            data-country="IT"
+            role="tab"
+            aria-selected="false"
+          >
+            <span class="flag-badge flag-it" aria-hidden="true">IT</span>
+            <span data-text="radioTabIt">Italia</span>
+          </button>
+          <button
+            type="button"
+            class="radio-country-tab"
+            data-country="FAV"
+            role="tab"
+            aria-selected="false"
+          >
+            <span aria-hidden="true">★</span>
+            <span data-text="radioTabFav">Saved</span>
+            <span class="radio-tab-count" id="radio-fav-count" hidden>0</span>
+          </button>
+          <button
+            type="button"
+            class="radio-country-tab"
+            data-country="ALL"
+            role="tab"
+            aria-selected="false"
+          >
+            <span aria-hidden="true">🌍</span>
+            <span data-text="radioTabGlobal">Global</span>
+          </button>
+        </div>
+
+        <div class="radio-filter-bar">
+          <div class="radio-search-row">
+            <input
+              type="search"
+              id="radio-search"
+              placeholder="Search stations, cities, or genres…"
+              aria-label="Search radio stations"
+              autocomplete="off"
+            />
+          </div>
+          <div
+            class="radio-genre-chips"
+            id="radio-genre-chips"
+            role="group"
+            aria-label="Genre filter"
+          >
+            <button
+              type="button"
+              class="radio-genre-chip is-active"
+              data-genre=""
+              data-text="radioGenreAll"
+            >
+              All
+            </button>
+            <button
+              type="button"
+              class="radio-genre-chip"
+              data-genre="public"
+              data-text="radioGenrePublic"
+            >
+              Public &amp; News
+            </button>
+            <button
+              type="button"
+              class="radio-genre-chip"
+              data-genre="pop"
+              data-text="radioGenrePop"
+            >
+              Pop &amp; Hits
+            </button>
+            <button
+              type="button"
+              class="radio-genre-chip"
+              data-genre="rock"
+              data-text="radioGenreRock"
+            >
+              Rock &amp; Indie
+            </button>
+            <button
+              type="button"
+              class="radio-genre-chip"
+              data-genre="classical"
+              data-text="radioGenreClassical"
+            >
+              Classical &amp; Jazz
+            </button>
+            <button
+              type="button"
+              class="radio-genre-chip"
+              data-genre="dance"
+              data-text="radioGenreDance"
+            >
+              Dance &amp; Lounge
+            </button>
+          </div>
+        </div>
+
+        <div
+          class="radio-source-switch"
+          id="radio-source-switch"
+          role="group"
+          aria-label="Radio sources"
+          hidden
+        >
+          <button
+            type="button"
+            class="radio-genre-chip"
+            data-radio-source="all"
+            aria-pressed="true"
+            data-text="radioSourceAll"
+          >
+            All stations
+          </button>
+          <button
+            type="button"
+            class="radio-genre-chip"
+            data-radio-source="official"
+            aria-pressed="false"
+            data-text="radioSourceOfficial"
+          >
+            Featured
+          </button>
+          <button
+            type="button"
+            class="radio-genre-chip"
+            data-radio-source="directory"
+            aria-pressed="false"
+            data-text="radioSourceDirectory"
+          >
+            Directory
+          </button>
+        </div>
+        <div class="radio-scroll-body">
+          <div class="radio-curated-wrap" id="radio-curated-wrap">
+            <div class="radio-section-head">
+              <span id="radio-curated-heading" data-text="radioCuratedHeading">
+                Featured official broadcasters
+              </span>
+            </div>
+            <div class="radio-curated-grid" id="radio-curated-grid"></div>
+          </div>
+
+          <div class="radio-directory-wrap" id="radio-directory-wrap">
+            <div class="radio-section-head">
+              <span
+                id="radio-directory-heading"
+                data-text="radioDirectoryHeading"
+              >
+                Verified public directory (HTTPS)
+              </span>
+            </div>
+            <div class="radio-list" id="radio-list">
+              <p class="radio-loading" data-text="radioLoading">
+                Loading stations
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <p
+          class="radio-legal-note"
+          id="radio-legal-note"
+          data-text="radioLegalNote"
+        >
+          Direct listener connection to official public free-to-air streams
+          (SRR, RAI &amp; licensed broadcasters). No re-broadcasting or
+          recording; all rights belong to their respective broadcasters.
+        </p>
+      </div>
+    </div>
+
+    <div
+      class="shortcuts-modal"
+      id="shortcuts-modal"
+      hidden
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="shortcuts-title"
+    >
+      <div class="shortcuts-content">
+        <div class="shortcuts-header">
+          <h2 id="shortcuts-title" data-text="shortcuts">Keyboard shortcuts</h2>
+          <button
+            class="lyrics-close"
+            id="shortcuts-close"
+            aria-label="Close"
+            type="button"
+          >
+            ×
+          </button>
+        </div>
+        <div class="shortcuts-grid" id="shortcuts-grid"></div>
+      </div>
+    </div>
+
+    <div
+      class="shortcuts-modal party-modal"
+      id="party-modal"
+      hidden
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="party-title"
+    >
+      <div class="shortcuts-content party-content">
+        <div class="shortcuts-header">
+          <h2 id="party-title" data-text="partyTitle">Party Mode</h2>
+          <button
+            class="lyrics-close"
+            id="party-close"
+            aria-label="Close"
+            type="button"
+          >
+            ×
+          </button>
+        </div>
+        <p class="party-desc" data-text="partyDesc">
+          Synchronize play, pause, seek, and queue order across browser tabs or
+          directly peer-to-peer between devices.
+        </p>
+
+        <div class="party-card">
+          <div class="party-card-head">
+            <strong data-text="partyTabSyncTitle"
+              >Multi-tab sync (instant)</strong
+            >
+            <button
+              type="button"
+              class="secondary pill-btn"
+              id="party-tab-toggle"
+              aria-pressed="false"
+              data-text="partyEnable"
+            >
+              Enable
+            </button>
+          </div>
+          <div class="party-room-row">
+            <input
+              type="text"
+              id="party-room-input"
+              value="sapira-room"
+              aria-label="Room name"
+              spellcheck="false"
+            />
+            <span
+              class="party-status-badge"
+              id="party-tab-status"
+              data-text="partyOff"
+              >Off</span
+            >
+          </div>
+        </div>
+
+        <div class="party-card">
+          <div class="party-card-head">
+            <strong data-text="partyP2pTitle">Cross-device WebRTC P2P</strong>
+            <span
+              class="party-status-badge"
+              id="party-p2p-status"
+              data-text="partyDisconnected"
+              >Disconnected</span
+            >
+          </div>
+          <div class="party-p2p-actions">
+            <button
+              type="button"
+              class="secondary"
+              id="party-host-btn"
+              data-text="partyCreateHost"
+            >
+              1. Create invite (Host)
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              id="party-join-btn"
+              data-text="partyJoinPeer"
+            >
+              2. Accept invite (Guest)
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              id="party-finalize-btn"
+              hidden
+              data-text="partyConnectAnswer"
+            >
+              3. Connect answer
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              id="party-disconnect-btn"
+              hidden
+              data-text="partyLeave"
+            >
+              Disconnect
+            </button>
+          </div>
+          <textarea
+            id="party-signal-box"
+            class="party-signal-box"
+            rows="3"
+            placeholder="Invite or answer code appears here — copy or paste…"
+            spellcheck="false"
+          ></textarea>
+          <div class="party-copy-row">
+            <button
+              type="button"
+              class="secondary"
+              id="party-copy-signal"
+              data-text="partyCopyCode"
+            >
+              Copy code
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <dialog
+      class="shortcuts-modal cmd-modal"
+      id="cmd-modal"
+      hidden
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command palette"
+    >
+      <div class="shortcuts-content cmd-content">
+        <div class="cmd-input-wrap">
+          <span class="cmd-search-icon" aria-hidden="true">⌘</span>
+          <input
+            type="search"
+            id="cmd-input"
+            role="combobox"
+            aria-controls="cmd-results"
+            aria-expanded="true"
+            aria-autocomplete="list"
+            placeholder="Search tracks, themes, EQ, commands…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="button" id="cmd-dismiss" class="shortcut-kbd">
+            Esc
+          </button>
+        </div>
+        <div class="cmd-results" id="cmd-results" role="listbox"></div>
+      </div>
+    </dialog>
+
+    <dialog
+      class="backup-dialog"
+      id="backup-dialog"
+      aria-labelledby="backup-title"
+    >
+      <div class="backup-head">
+        <div>
+          <span class="backup-eyebrow" data-text="backupEyebrow">PORTABLE BACKUP</span>
+          <h2 id="backup-title" data-text="backupTitle">Settings backup</h2>
+        </div>
+        <button
+          class="backup-close"
+          id="backup-close"
+          type="button"
+          aria-label="Close"
+          data-aria="backupClose"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="backup-desc" data-text="backupDesc">
+        Export your preferences, radio favorites, bookmarks, and playback
+        positions. Import the file on another device to transfer them.
+      </p>
+      <div class="backup-stats" aria-live="polite">
+        <div class="backup-stat">
+          <strong id="backup-count-settings">0</strong>
+          <span data-text="backupStatSettings">Preferences</span>
+        </div>
+        <div class="backup-stat">
+          <strong id="backup-count-radio">0</strong>
+          <span data-text="backupStatRadio">Radio</span>
+        </div>
+        <div class="backup-stat">
+          <strong id="backup-count-bookmarks">0</strong>
+          <span data-text="backupStatBookmarks">Bookmarks</span>
+        </div>
+        <div class="backup-stat">
+          <strong id="backup-count-positions">0</strong>
+          <span data-text="backupStatPositions">Positions</span>
+        </div>
+      </div>
+      <div class="backup-actions">
+        <button
+          type="button"
+          class="backup-btn backup-btn-primary"
+          id="btn-backup-export"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <span data-text="backupExport">Export JSON</span>
+        </button>
+        <button
+          type="button"
+          class="backup-btn backup-btn-secondary"
+          id="btn-backup-import"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <span data-text="backupImport">Import JSON</span>
+        </button>
+        <input
+          type="file"
+          id="backup-file-input"
+          accept=".json,application/json"
+          hidden
+        />
+      </div>
+      <p class="backup-drop-hint" id="backup-drop-hint" data-text="backupDropHint">
+        Or drop a .json backup file anywhere in this window.
+      </p>
+      <div class="backup-feedback" id="backup-feedback" hidden role="status">
+        <span id="backup-feedback-text"></span>
+        <button type="button" class="backup-reload" id="backup-reload" hidden data-text="backupReload">
+          Reload
+        </button>
+      </div>
+      <div class="backup-foot">
+        <span class="backup-privacy" data-text="backupPrivacy">Stored locally · never uploaded</span>
+        <span class="backup-size" id="backup-size">0 KB</span>
+      </div>
+    </dialog>
+    <script defer src="./storage.js?v=b5535ac44a"></script>
+    <script defer src="./media-details.js?v=d7c52f611c"></script>
+    <script defer src="./photo.js?v=85dd260ac5"></script>
+    <script defer src="./media-lists.js?v=394e4991a5"></script>
+    <script defer src="./smart-queue.js?v=b37e97bd69"></script>
+    <script defer src="./sapira-radio-engine.js?v=hybrid21"></script>
+    <script defer src="./player.js?v=podcast-stage-1"></script>
+    <script defer src="./pro-features.js?v=6541079a7c"></script>
+    <script defer src="./fun-features.js?v=1212c139d7"></script>
+    <script defer src="./studio-features.js?v=02e969c06a"></script>
+    <script defer src="./desktop-ergonomics.js?v=63097f7918"></script>
+    <script defer src="./artworks-motion.js?v=jamendo-motion-1"></script>
+    <script defer src="./artwork-motion/personal-studio.js?v=f8487accd4ec"></script>
+    <script defer src="./artwork-motion/reactive-art.js?v=787660960bc3"></script>
+    <script defer src="./radio-hub.js?v=100rc1"></script>
+    <script defer src="./radio-compact.js?v=1"></script>
+    <script defer src="./jamendo.js?v=3e8584ec2088"></script>
+    <script defer src="./backup.js?v=backup-ui-2"></script>
+    <script defer src="./pdf-reader.js?v=14ee8d5b45"></script>
+    <script defer src="./library.js?v=docs-edit-recovery-1"></script>
+    <script defer src="./audio-lab.js?v=audiolab-pro-1"></script>
+    <script defer src="./cinema-plus.js?v=295355d2ed"></script>
+    <script defer src="./podcast.js?v=podcast-stage-3"></script>
+    <script defer src="./adaptive-interface.js?v=a82cc016ff"></script>
+    <script defer src="./final-refinement.js?v=ffcd74dc2c"></script>
+    <script defer src="./simple-player.js?v=plugins-1"></script>
+    <script defer src="./plugins.js?v=plugins-1"></script>
+    <script defer src="./local-editors.js?v=52ec1e1414"></script>
+    <script defer src="./cinema.js?v=f7cb76a5a5d5"></script>
+  </body>
+</html>

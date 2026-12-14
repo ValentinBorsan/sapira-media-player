@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   Check,
   ChevronDown,
   FilePlus2,
@@ -13,6 +14,7 @@ import {
   Minimize2,
   Minus,
   Pin,
+  Puzzle,
   Search,
   Scissors,
   Settings,
@@ -58,6 +60,8 @@ interface TitleBarProps {
   onOpenMediaInfo: () => void;
   onOpenLocalEditor?: () => void;
   onOpenPdfReader?: () => void;
+  onOpenPlugins?: () => void;
+  onOpenAudiobooks?: () => void;
   onOpenAudioLab?: () => void;
   onOpenCinemaPlus?: () => void;
   onOpenClips?: () => void;
@@ -105,6 +109,8 @@ export const TitleBar = memo(function TitleBar({
   onOpenMediaInfo,
   onOpenLocalEditor,
   onOpenPdfReader,
+  onOpenPlugins,
+  onOpenAudiobooks,
   onOpenAudioLab,
   onOpenCinemaPlus,
   onOpenClips,
@@ -430,6 +436,34 @@ export const TitleBar = memo(function TitleBar({
                       >
                         <span>{tr(language, { ro: 'Cititor PDF', en: 'PDF Reader', it: 'Lettore PDF' })}</span>
                         <FileText size={14} />
+                      </button>
+                    )}
+
+                    {onOpenAudiobooks && (
+                      <button
+                        type="button"
+                        className="header-dropdown-item"
+                        onClick={() => {
+                          setStudioOpen(false);
+                          onOpenAudiobooks();
+                        }}
+                      >
+                        <span>LibriVox Audiobooks</span>
+                        <BookOpen size={14} />
+                      </button>
+                    )}
+
+                    {onOpenPlugins && (
+                      <button
+                        type="button"
+                        className="header-dropdown-item"
+                        onClick={() => {
+                          setStudioOpen(false);
+                          onOpenPlugins();
+                        }}
+                      >
+                        <span>{tr(language, { ro: 'Pluginuri', en: 'Plugins', it: 'Plugin' })}</span>
+                        <Puzzle size={14} />
                       </button>
                     )}
 

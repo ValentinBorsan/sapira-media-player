@@ -147,10 +147,18 @@ export function AudioLabModal({
     if (!ctx2d) return;
 
     let rafId = 0;
+    let lastDraw = 0;
     const computed = getComputedStyle(document.querySelector('.sapira-shell') || document.documentElement);
     const accent = computed.getPropertyValue('--accent').trim() || '#abc9ff';
 
-    const drawFrame = () => {
+    const drawFrame = (now = 0) => {
+      if (lastDraw > 0 && now - lastDraw < 42) {
+        if (controller && !isRemoteStream) {
+          rafId = window.requestAnimationFrame(drawFrame);
+        }
+        return;
+      }
+      lastDraw = now;
       let freq: Float32Array<ArrayBuffer>;
       let sum: Float32Array<ArrayBuffer>;
       if (controller) {

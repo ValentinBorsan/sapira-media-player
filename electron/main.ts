@@ -1,4 +1,9 @@
 import { showConnect } from './connect';
+import {
+  listInstalledUserPlugins,
+  SAMPLE_USER_PLUGIN_TEMPLATE,
+  validateUserPluginRaw,
+} from './pluginGuard';
 import { checkAppUpdate, openAppUpdate } from './appUpdates';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 import fs from 'node:fs';
@@ -171,6 +176,10 @@ function mediaApprovalFile() {
 
 function libraryStoreFile() {
   return path.join(app.getPath('userData'), 'sapira-library.json');
+}
+
+function userPluginsDir() {
+  return path.join(app.getPath('userData'), 'plugins');
 }
 
 let libraryWriteChain: Promise<void> = Promise.resolve();
@@ -1146,6 +1155,78 @@ function registerIpcHandlers() {
       };
     } catch {
       return null;
+    }
+  });
+
+  handleTrustedIpc('plugins:list', async () => {
+    return listInstalledUserPlugins(userPluginsDir());
+  });
+
+  handleTrustedIpc('plugins:install', async () => {
+    const picked = await dialog.showOpenDialog({
+      title: 'Install Sapira Plugin (.json)',
+      properties: ['openFile'],
+      filters: [{ name: 'Sapira Plugin Manifest', extensions: ['json'] }],
+    });
+    if (picked.canceled || picked.filePaths.length === 0) {
+      return { ok: false, canceled: true };
+    }
+    const filePath = picked.filePaths[0];
+    try {
+      const stat = await fs.promises.stat(filePath);
+      if (!stat.isFile() || stat.size > 512 * 1024) {
+        return {
+          ok: false,
+          code: 'security_blocked',
+          reason: 'Plugin file exceeds maximum allowed size (512 KB).',
+        };
+      }
+      const raw = await fs.promises.readFile(filePath, 'utf8');
+      const validation = validateUserPluginRaw(raw);
+      if (!validation.ok || !validation.plugin) {
+        return validation;
+      }
+      const dir = userPluginsDir();
+      await fs.promises.mkdir(dir, { recursive: true });
+      const target = path.join(dir, `${validation.plugin.id}.json`);
+      const tmp = `${target}.tmp`;
+      await fs.promises.writeFile(tmp, JSON.stringify(validation.plugin, null, 2), { mode: 0o600 });
+      await fs.promises.rename(tmp, target);
+      return { ok: true, plugin: validation.plugin };
+    } catch {
+      return { ok: false, code: 'invalid_json', reason: 'Could not read plugin file.' };
+    }
+  });
+
+  handleTrustedIpc('plugins:uninstall', async (_event, pluginId: string) => {
+    if (typeof pluginId !== 'string' || !/^[a-z0-9][a-z0-9.-]{2,63}$/.test(pluginId)) {
+      return false;
+    }
+    const target = path.join(userPluginsDir(), `${pluginId}.json`);
+    try {
+      await fs.promises.unlink(target);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  handleTrustedIpc('plugins:exportTemplate', async () => {
+    const res = await dialog.showSaveDialog({
+      title: 'Save Sapira Plugin Template',
+      defaultPath: 'my-sapira-plugin.json',
+      filters: [{ name: 'Sapira Plugin Manifest', extensions: ['json'] }],
+    });
+    if (res.canceled || !res.filePath) return false;
+    try {
+      await fs.promises.writeFile(
+        res.filePath,
+        JSON.stringify(SAMPLE_USER_PLUGIN_TEMPLATE, null, 2) + '\n',
+        'utf8'
+      );
+      return true;
+    } catch {
+      return false;
     }
   });
 

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://sapiraplayer.com/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sapiraplayer.com/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://sapiraplayer.com/it/"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://sapiraplayer.com/ro/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sapiraplayer.com/"/>
+  </url>
+  <url>
+    <loc>https://sapiraplayer.com/ro/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sapiraplayer.com/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://sapiraplayer.com/it/"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://sapiraplayer.com/ro/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sapiraplayer.com/"/>
+  </url>
+  <url>
+    <loc>https://sapiraplayer.com/it/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sapiraplayer.com/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://sapiraplayer.com/it/"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://sapiraplayer.com/ro/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sapiraplayer.com/"/>
+  </url>
+  <url>
+    <loc>https://sapiraplayer.com/downloads/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sapiraplayer.com/downloads/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://sapiraplayer.com/it/downloads/"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://sapiraplayer.com/ro/downloads/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sapiraplayer.com/downloads/"/>
+  </url>
+  <url>
+    <loc>https://sapiraplayer.com/ro/downloads/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sapiraplayer.com/downloads/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://sapiraplayer.com/it/downloads/"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://sapiraplayer.com/ro/downloads/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sapiraplayer.com/downloads/"/>
+  </url>
+  <url>
+    <loc>https://sapiraplayer.com/it/downloads/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sapiraplayer.com/downloads/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://sapiraplayer.com/it/downloads/"/>
+    <xhtml:link rel="alternate" hreflang="ro" href="https://sapiraplayer.com/ro/downloads/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sapiraplayer.com/downloads/"/>
+  </url>
+  <url><loc>https://sapiraplayer.com/player/</loc></url>
+  <url><loc>https://sapiraplayer.com/drive/</loc></url>
+  <url><loc>https://sapiraplayer.com/docs/</loc></url>
+  <url><loc>https://sapiraplayer.com/podcast/</loc></url>
+  <url><loc>https://sapiraplayer.com/privacy/</loc></url>
+  <url><loc>https://sapiraplayer.com/ro/privacy/</loc></url>
+  <url><loc>https://sapiraplayer.com/it/privacy/</loc></url>
+  <url><loc>https://sapiraplayer.com/contact/</loc></url>
+  <url><loc>https://sapiraplayer.com/ro/contact/</loc></url>
+  <url><loc>https://sapiraplayer.com/it/contact/</loc></url>
+</urlset>

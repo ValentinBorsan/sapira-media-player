@@ -13,13 +13,46 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import org.sapira.mediaplayer.data.RadioRepository
 import org.sapira.mediaplayer.MainActivity
 
-class SapiraPlaybackService : MediaSessionService() {
+@OptIn(UnstableApi::class)
+class SapiraPlaybackService : MediaLibraryService() {
 
-    private var mediaSession: MediaSession? = null
+    private val libraryScope = MainScope()
+    private val library by lazy { CarAudioLibrary(preferences, libraryScope) }
+    private var mediaSession: MediaLibrarySession? = null
     private val positionHandler = Handler(Looper.getMainLooper())
+    private val network by lazy { getSystemService(android.net.ConnectivityManager::class.java) }
+    private val preferences by lazy { getSharedPreferences("sapira_prefs", MODE_PRIVATE) }
+    private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            "save_data" -> updateDataSaver()
+            "lang", "playlists", RadioRepository.FAV_PREF_KEY, RadioRepository.LAST_RADIO_KEY,
+            CarAudioLibrary.SHARE_PLAYLISTS -> mediaSession?.let(library::refresh)
+        }
+    }
+    private val networkListener = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+            updateDataSaver()
+        }
+    }
+
+    private fun updateDataSaver() {
+        val player = mediaSession?.player ?: return
+        val enabled = preferences.getBoolean("save_data", false) && network.isActiveNetworkMetered &&
+            player.currentMediaItem?.localConfiguration?.uri?.scheme in listOf("https", "http")
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(if (enabled) 854 else Int.MAX_VALUE, if (enabled) 480 else Int.MAX_VALUE)
+            .setMaxVideoBitrate(if (enabled) 900_000 else Int.MAX_VALUE)
+            .setMaxAudioBitrate(if (enabled) 128_000 else Int.MAX_VALUE)
+            .build()
+    }
+
     private val savePosition = object : Runnable {
         override fun run() {
             val player = mediaSession?.player ?: return
@@ -77,8 +110,53 @@ class SapiraPlaybackService : MediaSessionService() {
             .build()
 
         AudioFxEngine.bindAudioSession(player.audioSessionId)
+        PlaybackWidget.player = player
         player.addListener(object : Player.Listener {
+            private var attempts = 0
+            private val resetAttempts = Runnable { attempts = 0 }
+            private val reconnect = Runnable {
+                if (player.playWhenReady && player.playerError != null &&
+                    player.currentMediaItem?.mediaId?.startsWith("radio-") == true) {
+                    player.seekToDefaultPosition()
+                    player.prepare()
+                }
+            }
+
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) CarAudioLibrary.syncTracks(player)
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val entry = mediaItem?.localConfiguration?.tag as? CarAudioLibrary.Entry
+                entry?.station?.let { RadioRepository.saveLastRadio(preferences, it) }
+            }
+
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) updateDataSaver()
+                if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_MEDIA_METADATA_CHANGED,
+                        Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
+                    PlaybackWidget.refresh(this@SapiraPlaybackService)
+                }
+                if (!player.playWhenReady || events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                    positionHandler.removeCallbacks(reconnect)
+                    attempts = 0
+                }
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (error.errorCode !in setOf(
+                        androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                        androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+                        androidx.media3.common.PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+                    ) || player.currentMediaItem?.mediaId?.startsWith("radio-") != true ||
+                    !player.playWhenReady || attempts >= 5) return
+                positionHandler.removeCallbacks(reconnect)
+                positionHandler.postDelayed(reconnect, 2000L shl attempts++)
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                positionHandler.removeCallbacks(resetAttempts)
+                if (isPlaying) positionHandler.postDelayed(resetAttempts, 30_000L)
                 positionHandler.removeCallbacks(savePosition)
                 if (isPlaying) positionHandler.postDelayed(savePosition, 5_000L)
                 else rememberPosition(player)
@@ -121,12 +199,14 @@ class SapiraPlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        mediaSession = MediaSession.Builder(this, player)
+        mediaSession = MediaLibrarySession.Builder(this, player, library)
             .setSessionActivity(sessionActivityIntent)
             .build()
+        preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
+        runCatching { network.registerDefaultNetworkCallback(networkListener, positionHandler) }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
         return mediaSession
     }
 
@@ -138,7 +218,13 @@ class SapiraPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        positionHandler.removeCallbacks(savePosition)
+        libraryScope.cancel()
+        CarAudioLibrary.syncTracks(null)
+        preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
+        runCatching { network.unregisterNetworkCallback(networkListener) }
+        positionHandler.removeCallbacksAndMessages(null)
+        PlaybackWidget.player = null
+        PlaybackWidget.refresh(this)
         mediaSession?.player?.let(::rememberPosition)
         AudioFxEngine.release()
         mediaSession?.run {

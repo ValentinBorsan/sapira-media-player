@@ -13,6 +13,7 @@ import {
   Pause,
   Pin,
   Play,
+  Puzzle,
   Settings,
 } from 'lucide-react';
 
@@ -35,6 +36,7 @@ interface ContextMenuProps {
   onToggleMiniMode: () => void;
   onToggleAlwaysOnTop: () => void;
   onToggleQueue: () => void;
+  onOpenPlugins?: () => void;
   onOpenSettings: () => void;
   onOpenShortcuts: () => void;
 }
@@ -58,6 +60,7 @@ export function ContextMenu({
   onToggleMiniMode,
   onToggleAlwaysOnTop,
   onToggleQueue,
+  onOpenPlugins,
   onOpenSettings,
   onOpenShortcuts,
 }: ContextMenuProps) {
@@ -84,7 +87,7 @@ export function ContextMenu({
   if (!position) return null;
 
   const menuWidth = 236;
-  const approxHeight = hasTrack ? (isVideoMode ? 410 : 320) : 220;
+  const approxHeight = hasTrack ? (isVideoMode ? 448 : 358) : 258;
   const left = Math.min(position.x, Math.max(8, window.innerWidth - menuWidth - 8));
   const top = Math.min(position.y, Math.max(8, window.innerHeight - approxHeight - 8));
 
@@ -177,6 +180,13 @@ export function ContextMenu({
       )}
 
       <div className="context-divider" />
+
+      {onOpenPlugins && (
+        <button className="context-item" onClick={() => run(onOpenPlugins)}>
+          <Puzzle size={14} />
+          <span className="context-label">Plugins…</span>
+        </button>
+      )}
 
       <button className="context-item accent" onClick={() => run(onOpenSettings)}>
         <Settings size={14} />

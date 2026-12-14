@@ -1,0 +1,79 @@
+/* Sapira Personal Studio 1.0 — scoped, no global theme or audio changes. */
+#audio-art .sapira-liquid-glass {display:none}
+#audio-art[data-deck="glass"] {width:min(100%,clamp(10rem,35vw,22rem));height:auto;aspect-ratio:1}
+#audio-art[data-deck="glass"] .sapira-liquid-glass {display:block;width:96%;position:relative;z-index:2;pointer-events:none;color:var(--personal-accent,var(--accent,#a7c7ff));}
+.sapira-liquid-glass svg {width:100%;height:auto;display:block;overflow:visible}
+#audio-art[data-deck="glass"] .sapira-genre-frame {display:none!important}
+#s-art #audio-art[data-deck="glass"] {width:100%;height:auto;aspect-ratio:1}
+#audio-art .sapira-reactive-overlay {color:var(--personal-accent,var(--genre-accent))}
+#sapira-personal-studio {color:#eef2fa;background:#121925;border:1px solid #53627a;border-radius:20px;box-shadow:0 24px 80px #0009;padding:18px;width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;box-sizing:border-box;font:inherit;--ps-accent:var(--personal-accent,var(--accent,#a7c7ff))}
+#sapira-personal-studio::backdrop {background:#080b13b8;backdrop-filter:blur(4px)}
+#sapira-personal-studio header,#sapira-personal-studio footer {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0;background:none;position:static}
+#sapira-personal-studio h2 {font-size:1.15rem;margin:0;color:inherit}
+#sapira-personal-studio button,#sapira-personal-studio select {min-height:44px;background:#1f2939;border:1px solid #53627a;border-radius:10px;color:inherit;font:inherit;padding:8px 12px}
+#sapira-personal-studio button:focus-visible,#sapira-personal-studio select:focus-visible,#sapira-personal-studio input:focus-visible {outline:2px solid var(--ps-accent);outline-offset:3px}
+#sapira-personal-studio [data-done] {background:var(--ps-accent);color:#101522;border-color:transparent;font-weight:600}
+#sapira-personal-studio .ps-preview {width:min(184px,50vw);margin:2px auto;color:var(--ps-accent)}
+#sapira-personal-studio label {display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin:12px 0;font-size:.9rem}
+#sapira-personal-studio select {max-width:170px}
+#sapira-personal-studio input[type=range] {grid-column:1/-1;width:100%;accent-color:var(--ps-accent)}
+#sapira-personal-studio input[type=checkbox] {width:23px;height:23px;accent-color:var(--ps-accent)}
+#sapira-personal-studio .ps-status,#sapira-personal-studio .ps-note {font-size:.77rem;line-height:1.5;color:#b5c3d6;margin:6px 0 12px}
+#sapira-personal-studio .ps-status {text-align:center}
+
+/* Artwork Studio 2.0 — only the visual stage, not Appearance. */
+#audio-art[data-artwork-studio="2"] {filter:var(--studio-filter,none);}
+#audio-art[data-artwork-studio="2"] :is(.audio-disc,.deck-cassette,.deck-reel) {scale:var(--studio-scale,1);}
+#audio-art[data-artwork-studio="2"] .as-fx {position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden;border-radius:inherit;color:var(--personal-accent,var(--accent,#a7c7ff));}
+#audio-art[data-artwork-studio="2"] .as-fx::before {content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 38%,currentColor 78%,transparent 100%);opacity:var(--studio-light,0);mix-blend-mode:screen;}
+#audio-art[data-artwork-studio="2"] .as-fx::after {content:"";position:absolute;inset:70% 8% 0;background:radial-gradient(ellipse at 50% 55%,currentColor,transparent 70%);opacity:var(--studio-reflection,0);mix-blend-mode:screen;}
+#audio-art[data-artwork-studio="2"][hidden]{display:none!important}
+#sapira-personal-studio {width:min(510px,calc(100vw - 24px));padding:20px;}
+#sapira-personal-studio header small {display:block;letter-spacing:.13em;font-size:.62rem;color:#aab8cc;margin-bottom:4px;}
+#sapira-personal-studio .as-hero {display:grid;grid-template-columns:104px 1fr;align-items:center;gap:14px;margin:16px 0;padding:12px;background:#0b111c;border:1px solid #293549;border-radius:14px;}
+#sapira-personal-studio .ps-preview {width:100%;aspect-ratio:1;margin:0;display:grid;place-items:center;overflow:hidden;border-radius:10px;filter:var(--studio-filter,none);}
+#sapira-personal-studio .as-deck-name {display:block;font-size:1.04rem;line-height:1.3;margin:3px 0;color:inherit;}
+#sapira-personal-studio .as-hero small {font-size:.72rem;color:#abb8ca;}
+#sapira-personal-studio .ps-status {text-align:left;color:var(--ps-accent);margin:5px 0;font-size:.75rem;}
+#sapira-personal-studio .as-sample {width:100%;height:100%;display:grid;place-items:center;font-size:2.4rem;line-height:1;letter-spacing:-.08em;color:var(--ps-accent);background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--ps-accent) 25%,#101521),#080c14 80%);background-size:cover;background-position:center;}
+#sapira-personal-studio:not([data-preview-deck="glass"]) .sapira-liquid-glass {display:none;}
+#sapira-personal-studio[data-preview-deck="glass"] .as-sample {display:none;}
+#sapira-personal-studio[data-preview-deck="rock"] .as-sample {background-image:url('./rock-neon.webp');}
+#sapira-personal-studio[data-preview-deck="funk"] .as-sample {background-image:url('./funk-neon.webp');}
+#sapira-personal-studio[data-preview-deck="dance"] .as-sample {background-image:url('./dance-neon.webp');}
+#sapira-personal-studio .as-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 14px;}
+#sapira-personal-studio .as-fields label {margin:0;display:grid;grid-template-columns:1fr;gap:5px;align-content:start;min-width:0;font-size:.8rem;}
+#sapira-personal-studio .as-fields select {width:100%;max-width:none;min-width:0;}
+#sapira-personal-studio .as-fields .as-range {grid-template-columns:minmax(0,1fr) auto;}
+#sapira-personal-studio .as-range output {font-variant-numeric:tabular-nums;color:var(--ps-accent);}
+#sapira-personal-studio .as-fields input[type=range] {margin:3px 0;min-height:26px;min-width:0;}
+#sapira-personal-studio .as-fields .as-toggle {grid-template-columns:minmax(0,1fr) auto;align-items:center;border:1px solid #344157;padding:9px;border-radius:10px;}
+#sapira-personal-studio .ps-note {margin:14px 0;}
+#sapira-personal-studio footer {flex-wrap:wrap;gap:8px;}
+#sapira-personal-studio footer button {font-size:.78rem;flex:1 1 auto;padding:8px;}
+@media(max-width:370px){#sapira-personal-studio{padding:12px}#sapira-personal-studio .as-fields{gap:9px}#sapira-personal-studio .as-hero{grid-template-columns:82px 1fr;gap:9px;padding:8px}#sapira-personal-studio .as-fields .as-toggle{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){#audio-art[data-artwork-studio="2"] :is(.audio-disc,.deck-cassette,.deck-reel){scale:1}#audio-art .as-fx{display:none}}
+
+/* Reactive Layers 2.1: same square coordinate system as the 768px artwork. */
+#audio-art[data-reactive-layers="21"] .sapira-reactive-overlay {display:none!important;}
+#audio-art[data-reactive-layers="21"] .sapira-genre-visual {transform:none!important;filter:var(--studio-filter,none);will-change:auto;}
+#audio-art[data-reactive-layers="21"]:is([data-deck="rock"],[data-deck="funk"],[data-deck="dance"]) {filter:none;}
+.as-reactive-layers {display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:hidden;}
+.as-reactive-layers .as-inner-bars,.as-reactive-layers .as-inner-line {filter:drop-shadow(0 0 var(--as-wave-shadow,4px) currentColor);}
+.as-reactive-layers .as-string-group {filter:drop-shadow(0 0 2px currentColor);}
+#sapira-personal-studio .ps-preview {position:relative;}
+#sapira-personal-studio .as-layer-fields {border:1px solid #344157;padding:12px;margin:16px 0 0;border-radius:12px;min-width:0;}
+#sapira-personal-studio .as-layer-fields legend {font-size:.82rem;padding:0 6px;color:var(--ps-accent);}
+#sapira-personal-studio .as-layer-fields input[type=color] {width:100%;height:40px;padding:3px;border:1px solid #53627a;border-radius:8px;background:#1f2939;cursor:pointer;}
+#sapira-personal-studio .as-color-reset {min-height:32px;font-size:.72rem;padding:4px 6px;}
+#sapira-personal-studio [data-genre-fields][hidden],#sapira-personal-studio [data-rock-field][hidden] {display:none!important;}
+#sapira-personal-studio:is([data-preview-deck="rock"],[data-preview-deck="funk"],[data-preview-deck="dance"]) .ps-preview {filter:none;}
+#sapira-personal-studio:is([data-preview-deck="rock"],[data-preview-deck="funk"],[data-preview-deck="dance"]) .as-sample {filter:var(--studio-filter,none);}
+.as-reactive-layers .as-wave-cover {filter:var(--studio-filter,none);}
+
+/* Neon Collection 3.0: the original four clean image cards. */
+#audio-art[data-deck="glass"] .neon-glass-card {display:block;width:92%;aspect-ratio:1;overflow:hidden;border-radius:clamp(12px,2.5cqw,22px);position:relative;isolation:isolate;}
+.neon-glass-card .neon-glass-image {position:absolute;inset:0;background:url('./glass-neon.webp') center / contain no-repeat;transform:scale(var(--neon-glass-scale,1)) skewX(var(--neon-glass-shear,0deg));filter:brightness(var(--neon-glass-light,1));transform-origin:center;}
+#s-art #audio-art[data-deck="glass"] .neon-glass-card {width:100%;}
+#sapira-personal-studio[data-preview-deck="glass"] .neon-glass-card {display:block;position:relative;width:100%;aspect-ratio:1;overflow:hidden;}
+@media(prefers-reduced-motion:reduce){.neon-glass-card .neon-glass-image{transform:none;filter:none;}}

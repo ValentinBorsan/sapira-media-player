@@ -1,0 +1,25 @@
+{
+  "id": "com.sapira-examples.nasa-science",
+  "name": "NASA & Space Public Feeds",
+  "version": "1.0.0",
+  "author": "Sapira Examples",
+  "license": "Public Domain (US Gov)",
+  "kind": "source",
+  "rightsDeclaration": "legal-and-authorized",
+  "description": "Official NASA public-domain audio podcasts about space exploration and science.",
+  "permissions": ["playback:play", "queue:write"],
+  "feeds": [
+    {
+      "title": "NASA Curious Universe",
+      "author": "NASA",
+      "url": "https://feeds.megaphone.fm/NSP3099280366",
+      "kind": "rss"
+    },
+    {
+      "title": "Houston We Have a Podcast",
+      "author": "NASA Johnson Space Center",
+      "url": "https://feeds.megaphone.fm/NSP5150610150",
+      "kind": "rss"
+    }
+  ]
+}

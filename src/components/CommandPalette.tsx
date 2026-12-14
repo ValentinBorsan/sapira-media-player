@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   Clock,
   Command,
   FileText,
@@ -12,6 +13,7 @@ import {
   Music,
   Palette,
   Podcast,
+  Puzzle,
   Scissors,
   Search,
   Settings,
@@ -47,6 +49,8 @@ interface CommandPaletteProps {
   onOpenFolder: () => void;
   onOpenLibrary?: () => void;
   onOpenPodcast?: () => void;
+  onOpenPlugins?: () => void;
+  onOpenAudiobooks?: () => void;
   onOpenStream: () => void;
   onOpenLocalEditor?: () => void;
   onOpenPdfReader?: () => void;
@@ -71,6 +75,8 @@ export function CommandPalette({
   onOpenFolder,
   onOpenLibrary,
   onOpenPodcast,
+  onOpenPlugins,
+  onOpenAudiobooks,
   onOpenStream,
   onOpenLocalEditor,
   onOpenPdfReader,
@@ -205,6 +211,40 @@ export function CommandPalette({
               }),
               icon: <Podcast size={14} />,
               run: onOpenPodcast,
+            },
+          ]
+        : []),
+      ...(onOpenAudiobooks
+        ? [
+            {
+              id: 'cmd-audiobooks',
+              title: 'LibriVox Audiobooks',
+              subtitle: tr(language, {
+                ro: 'Cărți audio din domeniul public (Plugin)',
+                en: 'Public-domain audiobooks (Plugin)',
+                it: 'Audiolibri di pubblico dominio (Plugin)',
+              }),
+              icon: <BookOpen size={14} />,
+              run: onOpenAudiobooks,
+            },
+          ]
+        : []),
+      ...(onOpenPlugins
+        ? [
+            {
+              id: 'cmd-plugins',
+              title: tr(language, {
+                ro: 'Pluginuri Sapira',
+                en: 'Sapira Plugins',
+                it: 'Plugin Sapira',
+              }),
+              subtitle: tr(language, {
+                ro: 'Activează/dezactivează vizualizatoare și surse oficiale',
+                en: 'Manage official visualizers and media source plugins',
+                it: 'Gestisci visualizzatori e sorgenti ufficiali',
+              }),
+              icon: <Puzzle size={14} />,
+              run: onOpenPlugins,
             },
           ]
         : []),

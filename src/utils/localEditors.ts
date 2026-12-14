@@ -1,5 +1,5 @@
-import '../../landing/player/local-editors.js';
-import '../../landing/player/local-editors.css';
+import '../../sapira-website/public/player/local-editors.js';
+import '../../sapira-website/public/player/local-editors.css';
 import type { AbLoopState, MediaTrack } from '../types/media';
 import type { SapiraLanguage } from './i18n';
 

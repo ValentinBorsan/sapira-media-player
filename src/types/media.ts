@@ -205,6 +205,12 @@ export interface SapiraBridge {
   openPdf: () => Promise<{ path: string; name: string; data: Uint8Array } | null>;
   readApprovedPdf: (pdfPath: string) => Promise<{ path: string; name: string; data: Uint8Array } | null>;
   fetchPodcastFeed: (feedUrl: string) => Promise<{ ok: boolean; xml?: string; error?: string }>;
+  listUserPlugins: () => Promise<import('../../electron/pluginGuard').UserPluginManifest[]>;
+  installUserPlugin: () => Promise<
+    import('../../electron/pluginGuard').PluginValidationResult & { canceled?: boolean }
+  >;
+  uninstallUserPlugin: (pluginId: string) => Promise<boolean>;
+  exportPluginTemplate: () => Promise<boolean>;
   findLyricsForAudio: (audioPath: string) => Promise<SubtitleFilePayload | null>;
   saveEditedImage: (payload: { data: Uint8Array; name: string; format: 'png' | 'jpg' | 'webp' }) => Promise<boolean>;
   saveScreenshot: (payload: {

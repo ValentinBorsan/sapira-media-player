@@ -1,0 +1,18 @@
+{
+  "id": "com.test.piracy-sample",
+  "name": "Free Torrent Ripper",
+  "version": "1.0.0",
+  "author": "Test",
+  "license": "Unknown",
+  "kind": "source",
+  "rightsDeclaration": "legal-and-authorized",
+  "description": "Test fixture that must be rejected by Sapira copyright guard.",
+  "permissions": ["playback:play"],
+  "feeds": [
+    {
+      "title": "Blocked Stream",
+      "url": "https://open.spotify.com/playlist/123456",
+      "kind": "stream"
+    }
+  ]
+}

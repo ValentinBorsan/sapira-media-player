@@ -16,9 +16,9 @@ import { tr, type SapiraLanguage } from '../utils/i18n';
 
 // Bundle PDF.js 5.6 engine + worker as lazy assets so packaged file:// Electron works 100% offline
 // @ts-expect-error untyped vendor ESM bundle
-import * as pdfjsLib from '../../landing/player/vendor/pdfjs-5.6.205/pdf.min.mjs';
+import * as pdfjsLib from '../../sapira-website/public/player/vendor/pdfjs-5.6.205/pdf.min.mjs';
 // @ts-expect-error Vite raw string import for offline Blob worker
-import pdfWorkerSource from '../../landing/player/vendor/pdfjs-5.6.205/pdf.worker.min.mjs?raw';
+import pdfWorkerSource from '../../sapira-website/public/player/vendor/pdfjs-5.6.205/pdf.worker.min.mjs?raw';
 
 let workerUrlInitialized = false;
 function ensurePdfWorker() {

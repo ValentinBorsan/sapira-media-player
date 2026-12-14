@@ -1,0 +1,5 @@
+---
+import {hero} from '../lib/render.mjs';
+const {lang = 'en', page = 'home'} = Astro.props;
+---
+<Fragment set:html={hero(lang,page)} />

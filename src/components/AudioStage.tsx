@@ -11,12 +11,14 @@ import { SAPIRA_THEMES, STRINGS, type SapiraLanguage, type SapiraTheme } from '.
 import { PrismLogo } from './PrismLogo';
 
 import { paintStageArtwork, type StageArtwork } from '../utils/stageArtwork';
+import { paintAnalogVuStage } from '../plugins/analogVuPlugin';
+import { paintSpectrumRackStage } from '../plugins/spectrumRackPlugin';
 
 export type StageDeckMode = 'prism' | 'vinyl' | 'cassette' | 'reel' | 'cd' | 'aurora'
-  | StageArtwork | 'cover';
+  | StageArtwork | 'analog-vu' | 'spectrum-rack' | 'cover';
 
 const DECK_MODES: StageDeckMode[] = [
-  'prism', 'vinyl', 'cassette', 'reel', 'cd', 'aurora', 'rock', 'funk', 'dance', 'glass', 'cover',
+  'prism', 'vinyl', 'cassette', 'reel', 'cd', 'aurora', 'rock', 'funk', 'dance', 'glass', 'analog-vu', 'spectrum-rack', 'cover',
 ];
 const DECK_STORAGE_KEY = 'sapira.desktop.stageDeck';
 const RPM_STORAGE_KEY = 'sapira.desktop.vinylRpm';
@@ -32,6 +34,8 @@ interface AudioStageProps {
   language: SapiraLanguage;
   showTelemetry: boolean;
   showVisualizer: boolean;
+  analogVuEnabled?: boolean;
+  spectrumRackEnabled?: boolean;
   mediaRef?: React.RefObject<HTMLMediaElement | null>;
   transcodeOffset?: number;
   duration?: number;
@@ -78,6 +82,8 @@ export const AudioStage = memo(function AudioStage({
   language,
   showTelemetry,
   showVisualizer,
+  analogVuEnabled = true,
+  spectrumRackEnabled = false,
   mediaRef,
   transcodeOffset = 0,
   duration = 0,
@@ -301,7 +307,15 @@ export const AudioStage = memo(function AudioStage({
   const hasCover = Boolean(effectiveCoverUrl);
   const animatedArtwork = activeDeck === 'rock' || activeDeck === 'funk' ||
     activeDeck === 'dance' || activeDeck === 'glass' ? activeDeck : null;
-  const isArtworkDeck = Boolean(animatedArtwork) || activeDeck === 'cover';
+  const isAnalogVu = activeDeck === 'analog-vu' && analogVuEnabled;
+  const isSpectrumRack = activeDeck === 'spectrum-rack' && spectrumRackEnabled;
+  const isArtworkDeck = Boolean(animatedArtwork) || isAnalogVu || isSpectrumRack || activeDeck === 'cover';
+
+  useEffect(() => {
+    if ((!analogVuEnabled && activeDeck === 'analog-vu') || (!spectrumRackEnabled && activeDeck === 'spectrum-rack')) {
+      setActiveDeck('prism');
+    }
+  }, [analogVuEnabled, spectrumRackEnabled, activeDeck]);
   const handleCoverError = () => setUnavailableCover(originalCover);
 
   const cycleGenCover = useCallback((e: React.MouseEvent) => {
@@ -679,7 +693,7 @@ export const AudioStage = memo(function AudioStage({
       bass += (rawBass - bass) * 0.18;
       const bands = { sub, bass: rawBass, lowMid, highMid, treble };
       const artworkCanvas = artworkCanvasRef.current;
-      if (animatedArtwork && artworkCanvas && (!paintedArtwork || (isPlaying && !reducedArtworkMotion.matches))) {
+      if ((animatedArtwork || isAnalogVu || isSpectrumRack) && artworkCanvas && (!paintedArtwork || (isPlaying && !reducedArtworkMotion.matches))) {
         const moving = isPlaying && !reducedArtworkMotion.matches;
         const measured = moving && Boolean(analyser) && !lp.muted;
         const simulated = moving && !measured && hasSpectrum && !lp.muted && lp.volume > 0;
@@ -692,13 +706,33 @@ export const AudioStage = memo(function AudioStage({
           typeof mediaTime === 'number' && Number.isFinite(mediaTime) && mediaTime > 0 && !lp.isRemote
             ? mediaTime
             : nowSec;
-        paintStageArtwork(artworkCanvas, animatedArtwork, {
-          time: animTime,
-          moving,
-          kick: measured || simulated ? artworkBass : 0,
-          mid: midVal,
-          treble: trebleVal,
-        });
+        if (isAnalogVu) {
+          paintAnalogVuStage(artworkCanvas, {
+            time: animTime,
+            moving,
+            kick: measured || simulated ? artworkBass : 0,
+            mid: midVal,
+            treble: trebleVal,
+            accent: themeSpec.swatch,
+          });
+        } else if (isSpectrumRack) {
+          paintSpectrumRackStage(artworkCanvas, {
+            time: animTime,
+            moving,
+            kick: measured || simulated ? artworkBass : 0,
+            mid: midVal,
+            treble: trebleVal,
+            accent: themeSpec.swatch,
+          });
+        } else if (animatedArtwork) {
+          paintStageArtwork(artworkCanvas, animatedArtwork, {
+            time: animTime,
+            moving,
+            kick: measured || simulated ? artworkBass : 0,
+            mid: midVal,
+            treble: trebleVal,
+          });
+        }
         paintedArtwork = true;
       }
 
@@ -1195,6 +1229,8 @@ export const AudioStage = memo(function AudioStage({
             ['funk', 'Funk'],
             ['dance', 'Dance'],
             ['glass', 'Liquid Glass'],
+            ...(analogVuEnabled ? ([['analog-vu', 'Analog VU']] as const) : []),
+            ...(spectrumRackEnabled ? ([['spectrum-rack', 'Spectrum Rack']] as const) : []),
             ['cover', language === 'ro' ? 'Copertă' : language === 'it' ? 'Copertina' : 'Cover'],
           ] as const).map(([deck, label]) => (
             <button
@@ -1292,7 +1328,7 @@ export const AudioStage = memo(function AudioStage({
                 className="desktop-artwork-frame"
                 data-artwork={activeDeck}
               >
-                {animatedArtwork ? (
+                {(animatedArtwork || isAnalogVu || isSpectrumRack) ? (
                   <canvas ref={artworkCanvasRef} className="desktop-artwork-image"
                     width={640} height={640} aria-hidden="true" />
                 ) : effectiveCoverUrl ? (

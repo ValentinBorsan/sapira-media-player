@@ -109,6 +109,11 @@ const sapiraApi = {
     ipcRenderer.invoke('pdf:readApproved', pdfPath),
   fetchPodcastFeed: (feedUrl: string): Promise<{ ok: boolean; xml?: string; error?: string }> =>
     ipcRenderer.invoke('podcast:fetchFeed', feedUrl),
+  listUserPlugins: () => ipcRenderer.invoke('plugins:list'),
+  installUserPlugin: () => ipcRenderer.invoke('plugins:install'),
+  uninstallUserPlugin: (pluginId: string): Promise<boolean> =>
+    ipcRenderer.invoke('plugins:uninstall', pluginId),
+  exportPluginTemplate: (): Promise<boolean> => ipcRenderer.invoke('plugins:exportTemplate'),
   findLyricsForAudio: (audioPath: string): Promise<SubtitleFilePayload | null> =>
     ipcRenderer.invoke('lyrics:findForAudio', audioPath),
   saveEditedImage: (payload: { data: Uint8Array; name: string; format: 'png' | 'jpg' | 'webp' }): Promise<boolean> => ipcRenderer.invoke('media:saveEditedImage', payload),

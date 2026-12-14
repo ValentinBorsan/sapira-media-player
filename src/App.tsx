@@ -31,9 +31,22 @@ const MomentsModal = lazy(() => import('./components/MomentsModal').then((m) => 
 const PdfReaderModal = lazy(() => import('./components/PdfReaderModal').then((m) => ({ default: m.PdfReaderModal })));
 const LibraryModal = lazy(() => import('./components/LibraryModal').then((m) => ({ default: m.LibraryModal })));
 const PodcastModal = lazy(() => import('./components/PodcastModal').then((m) => ({ default: m.PodcastModal })));
+const PluginManagerModal = lazy(() => import('./components/PluginManagerModal').then((m) => ({ default: m.PluginManagerModal })));
+const AudiobooksModal = lazy(() => import('./components/AudiobooksModal').then((m) => ({ default: m.AudiobooksModal })));
 import type { PdfDocumentSource } from './components/PdfReaderModal';
 import { markLibraryPlayed, type LibraryRecord } from './utils/library';
 import type { PodcastEpisode, PodcastShow } from './utils/podcasts';
+import type { LibriVoxBook } from './plugins/librivoxPlugin';
+import {
+  loadEnabledPluginMap,
+  PLUGIN_ID_ANALOG_VU,
+  PLUGIN_ID_CONSOLE_DOCK,
+  PLUGIN_ID_LIBRIVOX,
+  PLUGIN_ID_SOLARIS_THEME,
+  PLUGIN_ID_SPECTRUM_RACK,
+  saveEnabledPluginMap,
+  SOLARIS_AURORA_THEME_VARS,
+} from './utils/plugins';
 import {
   applyAmbientCssVars,
   extractPaletteFromDrawable,
@@ -206,6 +219,12 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [podcastOpen, setPodcastOpen] = useState(false);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [audiobooksOpen, setAudiobooksOpen] = useState(false);
+  const [enabledPlugins, setEnabledPlugins] = useState<Record<string, boolean>>(() =>
+    loadEnabledPluginMap()
+  );
+  const [activeUserThemeVars, setActiveUserThemeVars] = useState<Record<string, string> | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [openedFolder, setOpenedFolder] = useState<ScannedFolder | null>(null);
   const [streamModalOpen, setStreamModalOpen] = useState<boolean | 'radio' | 'jamendo'>(false);
@@ -373,6 +392,14 @@ export function App() {
         setPlaybackRate(value as number);
       } else if (key === 'defaultAspectMode') {
         setAspectMode(value as AspectMode);
+      } else if (key === 'theme') {
+        setActiveUserThemeVars(null);
+        setEnabledPlugins((prev) => {
+          if (prev[PLUGIN_ID_SOLARIS_THEME] !== true) return prev;
+          const next = { ...prev, [PLUGIN_ID_SOLARIS_THEME]: false };
+          saveEnabledPluginMap(next);
+          return next;
+        });
       } else if (key === 'defaultSubtitleSize') {
         setSubtitleSize(value as SubtitleSize);
       }
@@ -2282,6 +2309,74 @@ export function App() {
     [appendTracks, buildStreamTrack, showOsd]
   );
 
+  const handleTogglePlugin = useCallback((pluginId: string) => {
+    setEnabledPlugins((prev) => {
+      const next = { ...prev, [pluginId]: prev[pluginId] === false };
+      saveEnabledPluginMap(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const shell = document.querySelector<HTMLElement>('.sapira-shell');
+    if (!shell) return;
+    const managedVars = [
+      '--bg',
+      '--surface-1',
+      '--surface-2',
+      '--surface-3',
+      '--accent',
+      '--accent-rgb',
+      '--accent-2',
+      '--accent-2-rgb',
+      '--art',
+      '--wash',
+    ];
+    const solarisOn = enabledPlugins[PLUGIN_ID_SOLARIS_THEME] === true;
+    const activeVars = solarisOn ? SOLARIS_AURORA_THEME_VARS : activeUserThemeVars;
+    for (const cssVar of managedVars) {
+      const val = activeVars?.[cssVar];
+      if (val) shell.style.setProperty(cssVar, val);
+      else shell.style.removeProperty(cssVar);
+    }
+    if (enabledPlugins[PLUGIN_ID_CONSOLE_DOCK] === true) {
+      shell.dataset.pluginConsoleDock = 'true';
+    } else {
+      delete shell.dataset.pluginConsoleDock;
+    }
+  }, [enabledPlugins, activeUserThemeVars]);
+
+  const handlePlayLibriVoxChapter = useCallback(
+    (book: LibriVoxBook, chapter: PodcastEpisode) => {
+      handleOpenStreamSubmit({
+        url: chapter.audioUrl,
+        title: `${book.title} — ${chapter.title}`,
+        kind: 'audio',
+        artist: book.author,
+        duration: chapter.durationSec > 0 ? chapter.durationSec : undefined,
+        source: 'podcast',
+      });
+    },
+    [handleOpenStreamSubmit]
+  );
+
+  const handleQueueLibriVoxChapter = useCallback(
+    (book: LibriVoxBook, chapter: PodcastEpisode) => {
+      const track = buildStreamTrack({
+        url: chapter.audioUrl,
+        title: `${book.title} — ${chapter.title}`,
+        kind: 'audio',
+        artist: book.author,
+        duration: chapter.durationSec > 0 ? chapter.durationSec : undefined,
+        source: 'podcast',
+      });
+      if (!track) return;
+      appendTracks([track]);
+      showOsd(`Queued "${chapter.title}"`);
+    },
+    [appendTracks, buildStreamTrack, showOsd]
+  );
+
   useEffect(() => {
     if (isPlaying && currentTrack && !currentTrack.isRemote && currentTrack.path) {
       void markLibraryPlayed(currentTrack.path);
@@ -2905,6 +3000,10 @@ export function App() {
             }
           }}
           onOpenAudioLab={() => setAudioLabOpen(true)}
+          onOpenPlugins={() => setPluginsOpen(true)}
+          onOpenAudiobooks={
+            enabledPlugins[PLUGIN_ID_LIBRIVOX] !== false ? () => setAudiobooksOpen(true) : undefined
+          }
           onOpenPdfReader={async () => {
             if (window.sapira) {
               const picked = await window.sapira.openPdf();
@@ -3284,6 +3383,8 @@ export function App() {
               language={settings.language}
               showTelemetry={settings.showHudTelemetry}
               showVisualizer={settings.audioVisualizer}
+              analogVuEnabled={enabledPlugins[PLUGIN_ID_ANALOG_VU] !== false}
+              spectrumRackEnabled={enabledPlugins[PLUGIN_ID_SPECTRUM_RACK] === true}
               mediaRef={mediaRef}
               transcodeOffset={isTranscoding ? transcodeOffset : 0}
               duration={duration}
@@ -3500,6 +3601,10 @@ export function App() {
         onToggleMiniMode={handleToggleMiniMode}
         onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
         onToggleQueue={() => setQueueOpen((v) => !v)}
+        onOpenPlugins={() => {
+          if (miniMode) handleToggleMiniMode();
+          setPluginsOpen(true);
+        }}
         onOpenSettings={() => {
           if (miniMode) handleToggleMiniMode();
           setSettingsOpen(true);
@@ -3511,6 +3616,67 @@ export function App() {
       />
 
       <Suspense fallback={null}>
+        {pluginsOpen && (
+          <PluginManagerModal
+            open={pluginsOpen}
+            language={settings.language}
+            enabledMap={enabledPlugins}
+            onTogglePlugin={handleTogglePlugin}
+            onOpenLibriVox={() => setAudiobooksOpen(true)}
+            onPlayUserPluginAudio={(payload) => {
+              handleOpenStreamSubmit({
+                url: payload.url,
+                title: payload.title,
+                kind: 'audio',
+                artist: payload.artist,
+                duration: payload.duration,
+                source: 'podcast',
+              });
+            }}
+            onApplyUserPluginTheme={(plugin) => {
+              if (!plugin.theme) return;
+              const hexToRgb = (hex: string) => {
+                const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+                return m
+                  ? `${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}`
+                  : undefined;
+              };
+              const vars: Record<string, string> = { '--accent': plugin.theme.accent };
+              const accentRgb = hexToRgb(plugin.theme.accent);
+              if (accentRgb) vars['--accent-rgb'] = accentRgb;
+              if (plugin.theme.accent2) {
+                vars['--accent-2'] = plugin.theme.accent2;
+                const a2Rgb = hexToRgb(plugin.theme.accent2);
+                if (a2Rgb) vars['--accent-2-rgb'] = a2Rgb;
+              }
+              if (plugin.theme.bg) vars['--bg'] = plugin.theme.bg;
+              if (plugin.theme.surface1) vars['--surface-1'] = plugin.theme.surface1;
+              if (plugin.theme.surface2) vars['--surface-2'] = plugin.theme.surface2;
+              setEnabledPlugins((prev) => {
+                if (prev[PLUGIN_ID_SOLARIS_THEME] !== true) return prev;
+                const next = { ...prev, [PLUGIN_ID_SOLARIS_THEME]: false };
+                saveEnabledPluginMap(next);
+                return next;
+              });
+              setActiveUserThemeVars(vars);
+              showOsd(`Theme: ${plugin.name}`);
+            }}
+            onClose={() => setPluginsOpen(false)}
+          />
+        )}
+
+        {audiobooksOpen && enabledPlugins[PLUGIN_ID_LIBRIVOX] !== false && (
+          <AudiobooksModal
+            open={audiobooksOpen}
+            language={settings.language}
+            activeStreamUrl={currentTrack?.remoteSource === 'podcast' ? currentTrack.url : null}
+            isPlaying={isPlaying}
+            onClose={() => setAudiobooksOpen(false)}
+            onPlayChapter={handlePlayLibriVoxChapter}
+            onQueueChapter={handleQueueLibriVoxChapter}
+          />
+        )}
+
         {podcastOpen && (
           <PodcastModal
             open={podcastOpen}
@@ -3561,6 +3727,10 @@ export function App() {
             onOpenFolder={handleOpenFolder}
             onOpenLibrary={() => setLibraryOpen(true)}
             onOpenPodcast={() => setPodcastOpen(true)}
+            onOpenPlugins={() => setPluginsOpen(true)}
+            onOpenAudiobooks={
+              enabledPlugins[PLUGIN_ID_LIBRIVOX] !== false ? () => setAudiobooksOpen(true) : undefined
+            }
             onOpenStream={() => setStreamModalOpen(true)}
             onOpenLocalEditor={() => {
               if (currentTrack && canEditLocalTrack(currentTrack) && mediaRef.current) {

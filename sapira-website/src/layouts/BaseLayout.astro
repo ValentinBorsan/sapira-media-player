@@ -1,0 +1,15 @@
+---
+import {head} from '../lib/render.mjs';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+const {lang = 'en', page = 'home'} = Astro.props;
+---
+<!doctype html>
+<html lang={lang}>
+  <head><Fragment set:html={head(lang,page)} /></head>
+  <body>
+    <Header lang={lang} page={page} />
+    <main id="main"><slot /></main>
+    <Footer lang={lang} />
+  </body>
+</html>

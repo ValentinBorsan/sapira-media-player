@@ -1,0 +1,5 @@
+---
+import {privacy} from '../lib/render.mjs';
+const {lang = 'en'} = Astro.props;
+---
+<Fragment set:html={privacy(lang)} />

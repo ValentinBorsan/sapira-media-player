@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import '../../landing/player/jamendo.js';
+import '../../sapira-website/public/player/jamendo.js';
 import type { MediaTrack, RepeatMode } from '../types/media';
 import type { SapiraLanguage } from '../utils/i18n';
 import { DEFAULT_JAMENDO_CLIENT_ID, isJamendoClientId, loadJamendoPrefs, parseJamendoLicense } from '../utils/jamendo';

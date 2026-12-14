@@ -1,0 +1,50 @@
+/* Sapira Radio Compact UI 1.0 — presentation only. */
+#radio-modal .sapira-radio-tools { display: none; }
+#radio-modal .sapira-radio-controls { display: contents; }
+@media (max-width: 680px) {
+  #radio-modal[data-compact-ui] .sapira-radio-tools {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px; flex: 0 0 auto; margin: 0 0 8px;
+  }
+  #radio-modal .sapira-radio-tool {
+    display: flex; align-items: center; gap: 7px; min-width: 0;
+    min-height: 44px; padding: 5px 9px; text-align: left;
+    border: 1px solid var(--border-2); border-radius: 10px;
+    color: var(--text); background: var(--surface-1); font: inherit;
+  }
+  #radio-modal .sapira-radio-tool[aria-expanded="true"] {
+    border-color: var(--accent); background: rgba(var(--accent-rgb), .10);
+  }
+  #radio-modal .sapira-radio-tool svg { width: 18px; height: 18px; flex: 0 0 18px; color: var(--accent); }
+  #radio-modal .sapira-radio-tool .sapira-radio-chevron { width: 12px; height: 12px; flex: 0 0 12px; margin-left: auto; color: var(--text-dim); }
+  #radio-modal .sapira-radio-tool[aria-expanded="true"] .sapira-radio-chevron { transform: rotate(180deg); }
+  #radio-modal .sapira-radio-tool-text { display: grid; min-width: 0; gap: 1px; flex: 1; }
+  #radio-modal .sapira-radio-tool-title { font-size: .77rem; font-weight: 600; line-height: 1.15; }
+  #radio-modal .sapira-radio-tool-detail { font-size: .66rem; line-height: 1.2; color: var(--text-dim); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #radio-modal .sapira-radio-tool-detail:empty { display: none; }
+  #radio-modal .sapira-radio-tool[data-filtered="true"] .sapira-radio-tool-detail { color: var(--accent); }
+  #radio-modal .sapira-radio-tool:focus-visible, #radio-modal .sapira-radio-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #radio-modal[data-compact-ui] .sapira-radio-controls {
+    display: block; flex: 0 0 auto; min-width: 0; max-height: min(42dvh, 310px);
+    overflow-y: auto; overscroll-behavior: contain; margin: 0 0 8px;
+    padding: 8px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface-1); scrollbar-width: thin;
+  }
+  #radio-modal[data-compact-ui][data-compact-mode="closed"] .sapira-radio-controls { display: none; }
+  #radio-modal[data-compact-mode="search"] .sapira-radio-controls > :is(.station-scope, .station-memories, .radio-country-tabs, .radio-source-switch),
+  #radio-modal[data-compact-mode="search"] .sapira-radio-controls .radio-genre-chips,
+  #radio-modal[data-compact-mode="settings"] .sapira-radio-controls .radio-search-row { display: none !important; }
+  #radio-modal[data-compact-mode="search"] .sapira-radio-controls .radio-filter-bar { margin: 0; }
+  #radio-modal .sapira-radio-controls .station-scope select { min-width: 0; flex: 1; max-width: 76%; }
+  #radio-modal .sapira-radio-controls .station-scope label { flex: 0 1 auto; }
+  #radio-modal .sapira-radio-controls .radio-search-row { align-items: center; }
+  #radio-modal .sapira-radio-clear {
+    flex: 0 0 44px; min-width: 44px; min-height: 44px; padding: 0;
+    font-size: 1.3rem; background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border-2); border-radius: 8px;
+  }
+  #radio-modal[data-compact-ui] .radio-scroll-body { flex: 1 1 0; min-height: 0; }
+}
+@media (min-width: 681px) {
+  #radio-modal .sapira-radio-clear { display: none; }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "sapira-website-prismatic",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "demo": "node scripts/preview.mjs",
+    "test": "node --test scripts/test.mjs"
+  },
+  "dependencies": {
+    "astro": "^5.0.0"
+  }
+}

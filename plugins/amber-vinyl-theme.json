@@ -1,0 +1,18 @@
+{
+  "id": "com.sapira-examples.amber-studio",
+  "name": "Amber Studio Vintage",
+  "version": "1.0.0",
+  "author": "Sapira Examples",
+  "license": "MIT",
+  "kind": "theme",
+  "rightsDeclaration": "legal-and-authorized",
+  "description": "Warm amber vacuum-tube palette designed to pair with Analog VU & Scope.",
+  "permissions": ["ui:panel"],
+  "theme": {
+    "accent": "#fbbf24",
+    "accent2": "#f59e0b",
+    "bg": "#0a0704",
+    "surface1": "#150f08",
+    "surface2": "#21170d"
+  }
+}

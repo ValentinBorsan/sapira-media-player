@@ -1,0 +1,18 @@
+{
+  "id": "com.sapira-examples.emerald-aurora",
+  "name": "Emerald Aurora Glass",
+  "version": "1.0.0",
+  "author": "Sapira Examples",
+  "license": "MIT",
+  "kind": "theme",
+  "rightsDeclaration": "legal-and-authorized",
+  "description": "Custom emerald & teal Aurora Glass palette for Sapira Desktop.",
+  "permissions": ["ui:panel"],
+  "theme": {
+    "accent": "#34d399",
+    "accent2": "#2dd4bf",
+    "bg": "#030a08",
+    "surface1": "#071411",
+    "surface2": "#0d211c"
+  }
+}

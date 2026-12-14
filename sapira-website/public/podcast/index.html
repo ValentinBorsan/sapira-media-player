@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#080a13" />
+  <meta name="description" content="Sapira Podcast — open RSS podcasts in English, Romanian, and Italian. Powered by Podcast Index and Apple Podcasts." />
+  <title>Sapira Podcast</title>
+  <link rel="icon" href="/assets/prism.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="stylesheet" href="./podcast.css" />
+  <script type="module" src="./podcast.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="nav shell">
+      <a class="brand" href="../">
+        <img src="/assets/prism.svg" width="34" height="34" alt="" />
+        <span>SAPIRA <small>PODCAST</small></span>
+      </a>
+      <nav class="mode-tabs" aria-label="Views">
+        <button type="button" class="tab-btn" data-view="discover" aria-pressed="true" data-i18n="discover">Discover</button>
+        <button type="button" class="tab-btn" data-view="library" aria-pressed="false"><span data-i18n="library">Subscriptions</span> <em id="sub-count" class="pill-count">0</em></button>
+      </nav>
+      <div class="nav-end">
+        <div class="lang-switch" aria-label="Language">
+          <button type="button" data-lang="en">EN</button>
+          <button type="button" data-lang="it">IT</button>
+          <button type="button" data-lang="ro">RO</button>
+        </div>
+        <a class="btn ghost small" href="/player/" data-i18n="webPlayer">Web Player</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell main">
+    <section class="hero-bar">
+      <div>
+        <span class="eyebrow">SAPIRA / OPEN RSS PODCASTS</span>
+        <h1 data-i18n="heading">Listen without walls.</h1>
+        <p class="lead" data-i18n="subtitle">Open RSS podcasts in Romanian, Italian, and English. Direct from creators — no account, no tracking.</p>
+      </div>
+      <div class="tools-row">
+        <form id="search-form" class="search-form" role="search">
+          <input id="search-input" type="search" autocomplete="off" data-i18n-ph="searchPh" placeholder="Search podcasts (Podcast Index + iTunes)…" />
+          <button type="submit" class="btn primary" data-i18n="searchBtn">Search</button>
+        </form>
+        <div class="rss-tools">
+          <button type="button" class="btn ghost small" id="btn-add-rss" data-i18n="addRss">+ Add RSS</button>
+          <button type="button" class="btn ghost small" id="btn-import-opml" data-i18n="importOpml">Import OPML</button>
+          <button type="button" class="btn ghost small" id="btn-export-opml" data-i18n="exportOpml">Export OPML</button>
+          <input type="file" id="opml-file" accept=".opml,.xml,text/xml,application/xml" hidden />
+        </div>
+      </div>
+      <div class="filter-bar">
+        <span class="filter-label" data-i18n="contentLang">Catalog language:</span>
+        <div class="content-langs" role="group" aria-label="Catalog language">
+          <button type="button" data-catalog-lang="ro">Română</button>
+          <button type="button" data-catalog-lang="it">Italiano</button>
+          <button type="button" data-catalog-lang="en">English</button>
+        </div>
+        <span id="provider-status" class="provider-status"></span>
+      </div>
+    </section>
+
+    <section id="view-discover">
+      <div class="section-row">
+        <h2 id="results-heading" data-i18n="trending">Trending podcasts</h2>
+        <button type="button" id="btn-clear-search" class="btn ghost small" hidden data-i18n="clearSearch">Back to trending</button>
+      </div>
+      <div id="shows-grid" class="shows-grid" aria-live="polite"></div>
+    </section>
+
+    <section id="view-library" hidden>
+      <div class="section-row">
+        <h2 data-i18n="yourSubs">Your subscriptions</h2>
+      </div>
+      <div id="library-grid" class="shows-grid"></div>
+      <p id="library-empty" class="empty-note" hidden data-i18n="emptySubs">No subscriptions yet. Open any podcast and click Subscribe, or import an OPML file.</p>
+    </section>
+  </main>
+
+  <!-- Show / Episodes Dialog -->
+  <dialog id="show-dialog" class="show-dialog" aria-labelledby="dlg-title">
+    <div class="dlg-head">
+      <img id="dlg-art" class="dlg-art" src="/assets/prism.svg" alt="" width="88" height="88" />
+      <div class="dlg-meta">
+        <h2 id="dlg-title"></h2>
+        <p id="dlg-author" class="dlg-author"></p>
+        <div class="dlg-actions">
+          <button type="button" id="dlg-sub" class="btn primary small"></button>
+          <a id="dlg-website" class="btn ghost small" target="_blank" rel="noopener noreferrer" hidden data-i18n="officialSite">Official site ↗</a>
+          <a id="dlg-rss" class="btn ghost small" target="_blank" rel="noopener noreferrer" data-i18n="rssFeed">RSS ↗</a>
+        </div>
+      </div>
+      <button type="button" id="dlg-close" class="icon-close" aria-label="Close">×</button>
+    </div>
+    <p id="dlg-desc" class="dlg-desc"></p>
+    <div id="dlg-status" class="dlg-status" hidden></div>
+    <ol id="dlg-episodes" class="episodes"></ol>
+  </dialog>
+
+  <!-- Add RSS Dialog -->
+  <dialog id="rss-dialog" class="rss-dialog" aria-labelledby="rss-dlg-title">
+    <div class="rss-head">
+      <h2 id="rss-dlg-title" data-i18n="addRssTitle">Add RSS feed</h2>
+      <button type="button" id="rss-close" class="icon-close" aria-label="Close">×</button>
+    </div>
+    <p class="rss-note" data-i18n="addRssDesc">Paste any public HTTPS podcast RSS feed URL to open and subscribe directly.</p>
+    <form id="rss-form" class="rss-form">
+      <input id="rss-url" type="url" required placeholder="https://example.com/feed.xml" />
+      <button type="submit" class="btn primary" data-i18n="openFeed">Open feed</button>
+    </form>
+  </dialog>
+
+  <!-- Sticky Audio Player Bar -->
+  <aside id="player-bar" class="player-bar" hidden aria-label="Podcast player">
+    <audio id="pod-audio" preload="metadata"></audio>
+    <div class="player-inner shell">
+      <div class="now-info">
+        <img id="now-art" src="/assets/prism.svg" alt="" width="48" height="48" />
+        <div class="now-text">
+          <strong id="now-title"></strong>
+          <small id="now-show"></small>
+        </div>
+      </div>
+      <div class="player-controls">
+        <div class="transport">
+          <button type="button" id="btn-back" class="ctrl-btn" title="-15s">-15s</button>
+          <button type="button" id="btn-play" class="ctrl-play" aria-label="Play / Pause">▶</button>
+          <button type="button" id="btn-fwd" class="ctrl-btn" title="+30s">+30s</button>
+        </div>
+        <div class="timeline">
+          <span id="time-cur">0:00</span>
+          <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek" />
+          <span id="time-dur">0:00</span>
+        </div>
+      </div>
+      <div class="player-extras">
+        <button type="button" id="btn-speed" class="ctrl-btn" title="Speed">1×</button>
+        <button type="button" id="btn-sleep" class="ctrl-btn" title="Sleep timer">☾</button>
+      </div>
+    </div>
+  </aside>
+</body>
+</html>

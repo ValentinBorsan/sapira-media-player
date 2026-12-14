@@ -1,0 +1,5 @@
+---
+import {showcase} from '../lib/render.mjs';
+const {lang = 'en', page = 'home'} = Astro.props;
+---
+<Fragment set:html={showcase(lang,page)} />

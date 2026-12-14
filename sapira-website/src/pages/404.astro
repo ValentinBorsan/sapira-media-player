@@ -1,0 +1,5 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {body} from '../lib/render.mjs';
+---
+<BaseLayout page="404"><Fragment set:html={body('en','404')} /></BaseLayout>

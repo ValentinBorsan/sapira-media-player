@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html data-theme="sapphire" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+<meta content="#04050a" name="theme-color"/>
+<meta name="sapira-drive-shell" content="59" />
+<meta content="Sapira Drive — radio and local audio for parked use." name="description"/>
+<title>Sapira Drive · Aurora</title>
+<link href="./sapira.svg" rel="icon"/>
+<link href="./icon-192.png" rel="apple-touch-icon"/>
+<link href="./manifest.webmanifest" rel="manifest"/>
+<link href="./drive.css?v=58" rel="stylesheet"/>
+<link href="./drive-mobile.css?v=ambientfit48" rel="stylesheet"/>
+</head>
+<body>
+<header>
+<a class="brand" href="./">
+<img alt="" src="./sapira.svg"/>
+<span>SAPIRA <b>DRIVE</b>
+<small>AURORA · AUTOMOTIVE</small>
+</span>
+</a>
+<div class="head-actions">
+<span id="network">Online</span>
+<time id="drive-clock">
+</time>
+<a class="drive-home-link" href="../">
+<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9"/></svg>
+<span class="home-en">Home</span><span class="home-ro">Acasă</span><span class="home-it">Home</span>
+</a>
+<button aria-controls="cockpit-settings" aria-expanded="false" id="settings-menu" type="button">Settings</button>
+</div>
+<div hidden="" id="cockpit-settings">
+<button data-i="theme" id="theme" type="button">Theme</button>
+<button data-i="full" id="fullscreen" type="button">Fullscreen</button>
+<select aria-label="Language" id="lang">
+<option value="en">English</option>
+<option value="ro">Română</option>
+<option value="it">Italiano</option>
+</select>
+<button data-d="design" id="design-toggle" type="button">Design</button>
+<button data-c="system" id="system-toggle" type="button">System</button>
+<button data-a="0" id="audio-toggle" type="button">Audio Studio</button>
+<button data-i="install" id="install" type="button">Install</button>
+<button data-i="update" hidden="" id="update" type="button">Update</button>
+<a class="button" data-i="web" href="../">Full player</a>
+</div>
+<section class="design-panel panel" hidden="" id="design-panel">
+<div class="sectionhead">
+<h2 data-d="title">Cockpit appearance</h2>
+<button data-d="close" id="design-close" type="button">Close</button>
+</div>
+<div class="design-fields">
+<label>
+<span data-d="theme">Theme</span>
+<select id="design-theme">
+<option value="sapphire">Sapphire</option>
+<option value="violet">Violet</option>
+<option value="emerald">Emerald</option>
+<option value="amber">Amber</option>
+<option value="monochrome">Monochrome</option>
+<option value="ambient">Ambient</option>
+<option value="day-coast">Day Coast</option>
+<option value="day-sand">Day Sand</option>
+<option value="night-navy">Night Navy</option>
+<option value="night-copper">Night Copper</option>
+</select>
+</label>
+<label>
+<span data-d="artwork">Artwork</span>
+<select id="design-art">
+<option value="prism">Prism</option>
+<option value="vinyl">Vinyl</option>
+<option value="cassette">Cassette</option>
+<option value="reel">Reel</option>
+<option value="cd">Cd</option>
+<option value="aurora">Aurora</option>
+</select>
+</label>
+<label>
+<span data-d="clockStyle">Clock style</span>
+<select id="design-clock-style">
+<option value="dial" data-d="dial">Dial</option>
+<option value="analog" data-d="analog">Analog</option>
+<option value="split" data-d="split">Split</option>
+<option value="editorial" data-d="editorial">Editorial</option>
+<option value="minimal" data-d="minimal">Minimal</option><option value="horizon" data-d="horizon">Horizon</option><option value="chronograph" data-d="chronograph">Chronograph</option><option value="lcd" data-d="lcd">Retro LCD</option><option value="orbital" data-d="orbital">Orbital</option><option value="vertical" data-d="vertical">Vertical</option></select>
+</label>
+</div>
+<label class="design-check">
+<input id="design-clock" type="checkbox"/>
+<span data-d="clock">Clock</span>
+</label>
+<label class="design-check">
+<input id="design-start-ambient" type="checkbox"/>
+<span data-d="startAmbient">Start in Ambient</span>
+</label>
+<label class="design-check">
+<input id="design-auto" type="checkbox"/>
+<span data-d="autoTheme">Automatic day/night</span>
+</label>
+<div hidden="" id="cycle-themes">
+<label>
+<span data-d="day">Day</span>
+<select id="theme-day">
+<option value="day-coast">Day Coast</option>
+<option value="day-sand">Day Sand</option>
+</select>
+</label>
+<label>
+<span data-d="night">Night</span>
+<select id="theme-night">
+<option value="night-navy">Night Navy</option>
+<option value="night-copper">Night Copper</option>
+</select>
+</label>
+</div>
+<p data-d="autoNote">Day starts at 07:00</p>
+<button data-d="reset" id="design-reset" type="button">Reset</button>
+</section>
+<section class="design-panel panel" hidden="" id="audio-panel">
+<div class="sectionhead">
+<h2 data-a="1">Sound settings</h2>
+<button data-a="2" id="audio-close" type="button">Close</button>
+</div>
+<label class="design-check">
+<input id="audio-enable" type="checkbox"/>
+<span data-a="3">Enable local audio processing</span>
+</label>
+<label>
+<span data-a="4">Preset</span>
+<select id="audio-preset">
+<option data-a="5" value="natural">Natural</option>
+<option data-a="6" value="bass">Bass</option>
+<option data-a="7" value="voice">Voice</option>
+<option data-a="8" value="cinema">Cinema</option>
+<option data-a="9" value="night">Night</option>
+<option data-a="10" value="custom">Custom</option>
+</select>
+</label>
+<div class="sound-grid">
+<label class="sound-slider">
+<span data-a="11">Bass</span>
+<output id="audio-bass-value">
+</output>
+<input id="audio-bass" max="10" min="-10" step="1" type="range" value="0"/>
+</label>
+<label class="sound-slider">
+<span data-a="12">Mid</span>
+<output id="audio-mid-value">
+</output>
+<input id="audio-mid" max="10" min="-10" step="1" type="range" value="0"/>
+</label>
+<label class="sound-slider">
+<span data-a="13">Treble</span>
+<output id="audio-treble-value">
+</output>
+<input id="audio-treble" max="10" min="-10" step="1" type="range" value="0"/>
+</label>
+<label class="sound-slider">
+<span data-a="14">Balance</span>
+<output id="audio-balance-value">
+</output>
+<input id="audio-balance" max="100" min="-100" step="1" type="range" value="0"/>
+</label>
+<label class="sound-slider">
+<span data-a="15">Preamp</span>
+<output id="audio-preamp-value">
+</output>
+<input id="audio-preamp" max="0" min="-18" step="1" type="range" value="0"/>
+</label>
+</div>
+<label class="design-check">
+<input id="audio-mono" type="checkbox"/>
+<span data-a="16">Mono</span>
+</label>
+<button data-a="17" id="audio-reset" type="button">Reset</button>
+<p data-a="18">Local music only.</p>
+<p aria-live="polite" id="audio-state" role="status">
+</p>
+</section>
+<section class="design-panel system-panel panel" hidden="" id="system-panel">
+<div class="sectionhead">
+<h2 data-c="heading">Connectivity &amp; offline</h2>
+<button data-c="close" id="system-close" type="button">Close</button>
+</div>
+<div class="system-metrics">
+<div>
+<span data-c="connection">Connection</span>
+<strong id="system-network">—</strong>
+</div>
+<div>
+<span data-c="cache">Cache</span>
+<strong id="system-cache">—</strong>
+</div>
+<div>
+<span data-c="storage">Storage</span>
+<strong id="system-storage">—</strong>
+</div>
+<div>
+<span data-c="persist">Persist</span>
+<strong id="system-persistent">—</strong>
+</div>
+</div>
+<div class="sectionhead">
+<button data-c="check" id="system-check" type="button">Check for updates</button>
+<button data-c="apply" id="system-apply" type="button">Apply update</button>
+<button data-c="request" id="system-request" type="button">Request persistent storage</button>
+</div>
+<label>
+<span data-c="profile">Display profile</span>
+<select id="compat-profile">
+<option data-c="profileAuto" value="auto">Auto</option>
+<option data-c="profileLegacy" value="legacy">Legacy</option>
+<option data-c="profileBalanced" value="balanced">Balanced</option>
+<option data-c="profilePremium" value="premium">Premium</option>
+</select>
+</label>
+<p aria-live="polite" id="compat-summary" role="status">
+</p>
+<button data-c="report" id="compat-report" type="button">Export diagnostics</button>
+<h3 data-c="capabilities">Browser capabilities</h3>
+<div class="system-capabilities" id="system-capabilities">
+</div>
+<h3 data-c="last">Last radio</h3>
+<p aria-live="polite" id="system-last" role="status">
+</p>
+<button data-c="forget" id="system-forget" type="button">Forget last radio</button>
+<p aria-live="polite" id="system-message" role="status">
+</p>
+<p data-c="note">Radio requires internet.</p>
+</section>
+</header>
+<p hidden="" id="storage-warning">
+</p>
+<nav aria-label="Sources" class="cockpit-nav">
+<button aria-pressed="true" data-i="radio" id="radio-tab" type="button">Radio</button>
+<button aria-pressed="false" data-i="music" id="music-tab" type="button">Music</button>
+<button aria-pressed="false" id="parking-toggle" type="button">Parking</button>
+</nav>
+<div hidden id="drive-notice" role="status">
+<p data-i="safety">Use Sapira Drive only when parked.</p>
+</div>
+<main>
+<section class="panel now">
+<div class="now-head">
+<span class="eyebrow" data-i="now">NOW PLAYING</span>
+<div class="now-actions">
+<button data-d="ambient" id="ambient-toggle" type="button">Ambient</button>
+<button aria-expanded="false" id="voice-toggle" type="button">Voice</button>
+</div>
+</div>
+<div class="voice-panel" hidden="" id="voice-panel">
+<div class="voice-main">
+<button id="voice-start" type="button">
+<span id="voice-start-label">Listen</span>
+</button>
+<p aria-live="polite" id="voice-status" role="status">
+</p>
+</div>
+<p id="voice-help">
+</p>
+<strong id="voice-guide">
+</strong>
+<ul id="voice-examples">
+</ul>
+</div>
+<div class="art">
+<img alt="" src="./sapira.svg"/>
+<div hidden="" id="drive-artwork">
+</div>
+</div>
+<h1 id="title">Choose your audio</h1>
+<p id="subtitle">
+</p>
+<p aria-live="polite" id="status" role="status">
+</p>
+<p id="radio-signal-notice" role="status" aria-live="polite" hidden></p>
+<p hidden="" id="data-estimate">
+</p>
+<div class="transport">
+<button aria-label="Previous" id="prev" type="button">◀</button>
+<button aria-label="Play" class="primary" id="play" type="button">▶</button>
+<button aria-label="Next" id="next" type="button">▶</button>
+</div>
+<div class="timeline" hidden="" id="timeline">
+<input id="seek" max="1000" min="0" type="range" value="0"/>
+<span id="time">
+</span>
+</div>
+<div class="volume">
+<button aria-label="Volume down" id="vol-down" type="button">−</button>
+<span id="volume">100%</span>
+<button aria-label="Volume up" id="vol-up" type="button">+</button>
+</div>
+<div class="radio-actions" hidden="" id="radio-actions">
+<button id="favorite-current" type="button">Favorite</button>
+<button data-i="autoReconnect" id="reconnect" type="button">Auto reconnect</button>
+</div>
+<button data-i="retry" hidden="" id="retry" type="button">Retry</button>
+<button hidden="" id="resume-music" type="button">Resume music</button>
+</section>
+<section class="panel browse">
+<div id="radio-panel">
+<div class="sectionhead">
+<h2 data-i="presets">Radio presets</h2>
+<button data-i="editPresets" id="edit-presets" type="button">Edit</button>
+</div>
+<div class="presets" id="presets">
+</div>
+<div class="sectionhead">
+<button data-i="save" id="save-preset" type="button">Save current</button>
+<label>
+<span data-pro="banks">Radio bank</span>
+<select id="radio-bank">
+<option value="0">Bank 1</option>
+<option value="1">Bank 2</option>
+<option value="2">Bank 3</option>
+</select>
+</label>
+<label>
+<span data-pro="quality">Stream preference</span>
+<select id="radio-quality">
+<option data-pro="auto" value="auto">Auto</option>
+<option data-pro="data" value="data">Data</option>
+<option data-pro="high" value="high">High</option>
+</select>
+</label>
+</div>
+<div class="filters">
+<button data-country="RO" type="button">România</button>
+<button data-country="IT" type="button">Italia</button>
+<button data-country="ALL" data-i="global" type="button">Global</button>
+<button data-country="FAV" data-i="favorites" type="button">Favorites</button>
+<button data-country="HISTORY" data-i="history" type="button">Recent</button>
+</div>
+<form id="search-form">
+<input id="search" placeholder="Search radio" type="search"/>
+<button data-i="search" type="submit">Search</button>
+</form>
+<div class="radio-filters">
+<label>
+<span data-i="country">Country</span>
+<select id="country-select">
+<option data-i="allCountries" value="ALL">All countries</option>
+<option value="RO">Romania</option>
+<option value="IT">Italy</option>
+<option value="GB">UK</option>
+<option value="US">USA</option>
+<option value="DE">Germany</option>
+<option value="FR">France</option>
+<option value="ES">Spain</option>
+</select>
+</label>
+<label>
+<span data-i="genre">Genre</span>
+<select id="genre">
+<option data-i="allGenres" value="">All genres</option>
+<option value="pop">Pop</option>
+<option value="rock">Rock</option>
+<option data-i="classical" value="classical">Classical</option>
+<option data-i="news" value="news">News</option>
+<option data-i="publicRadio" value="public">Public</option>
+<option value="jazz">Jazz</option>
+<option value="dance">Dance</option>
+</select>
+</label>
+</div>
+<div class="sectionhead">
+<button data-pro="world" id="world-countries" type="button">Load all countries</button>
+<button data-i="clearHistory" hidden="" id="clear-history" type="button">Clear history</button>
+<button data-i="retry" hidden="" id="directory-retry" type="button">Retry</button>
+</div>
+<p aria-live="polite" id="list-status" role="status">
+</p>
+<div class="station-list" id="stations">
+</div>
+<button data-pro="more" hidden="" id="radio-more" type="button">More stations</button>
+<p aria-live="polite" id="pro-message" role="status">
+</p>
+</div>
+<section hidden="" id="music-panel">
+<div class="filters">
+<button data-m="queue" id="music-queue" type="button">Queue</button>
+<button data-m="library" id="music-library" type="button">Library</button>
+<button data-m="playlists" id="music-playlists" type="button">Playlists</button>
+<button id="music-usb" type="button">USB</button>
+</div>
+<div class="pro-music-tools">
+<div class="sectionhead">
+<button data-pro="shuffle" id="music-shuffle" type="button">Shuffle</button>
+<button id="music-repeat" type="button">Repeat</button>
+<button data-pro="restore" hidden="" id="restore-music" type="button">Restore queue</button>
+</div>
+</div>
+<button data-i="add" id="add" type="button">Add music</button>
+<input accept="audio/*" hidden="" id="files" multiple="" type="file"/>
+<p data-i="localNote">Files stay on your device.</p>
+<div class="station-list" id="tracks">
+</div>
+<section hidden="" id="library-pane">
+<div class="sectionhead">
+<button data-m="import" id="library-import" type="button">Save offline music</button>
+<button data-pro="folder" id="library-folder" type="button">Import folder</button>
+<button data-m="playAll" id="library-play-all" type="button">Play selection</button>
+</div>
+<input accept="audio/*" hidden="" id="library-files" multiple="" type="file"/>
+<input accept="audio/*" hidden="" id="library-folder-files" multiple="" type="file" webkitdirectory=""/>
+<p data-m="storageNote">Offline copies are stored locally.</p>
+<label>
+<span data-pro="storageLimit">Offline limit</span>
+<select id="library-limit">
+<option value="128">128 MiB</option>
+<option value="256">256 MiB</option>
+<option value="512">512 MiB</option>
+<option value="1024">1024 MiB</option>
+</select>
+</label>
+<p aria-live="polite" id="library-usage" role="status">
+</p>
+<input id="library-search" type="search"/>
+<select id="library-album">
+<option value="">All albums</option>
+</select>
+<select id="library-artist">
+<option value="">All artists</option>
+</select>
+<div class="station-list" id="library-items">
+</div>
+<button id="library-more" type="button">Show more</button>
+</section>
+<section hidden="" id="playlist-pane">
+<p data-m="playlistNote">Only saved tracks are included.</p>
+<input id="playlist-name" maxlength="80"/>
+<button data-m="saveList" id="playlist-save" type="button">Save queue</button>
+<div class="station-list" id="playlist-items">
+</div>
+</section>
+<section hidden="" id="usb-pane">
+<details class="usb-source-options" id="usb-source-options">
+<summary data-usb="sourceOptions">Source options</summary>
+<div class="sectionhead">
+<button data-usb="open" id="usb-open" type="button">Open folder</button>
+<button data-usb="files" id="usb-files-button" type="button">Choose files</button>
+<button data-usb="fallback" id="usb-folder-button" type="button">Folder picker</button>
+<button data-usb="reopen" id="usb-reopen" type="button">Reconnect</button>
+<button data-usb="remember" id="usb-remember" type="button">Remember</button>
+<button data-usb="forget" id="usb-forget" type="button">Forget</button>
+<button data-usb="detach" id="usb-detach" type="button">Disconnect</button>
+<button data-usb="cancel" id="usb-cancel" type="button">Cancel</button>
+</div>
+</details>
+<input accept="audio/*" hidden="" id="usb-files" multiple="" type="file"/>
+<input accept="audio/*" hidden="" id="usb-folder-files" multiple="" type="file" webkitdirectory=""/>
+<p aria-live="polite" id="usb-source" role="status">
+</p>
+<p data-usb="hint">Choose files or a folder.</p>
+<p aria-live="polite" id="usb-status" role="status">
+</p>
+<p aria-live="polite" id="usb-count" role="status">
+</p>
+<p aria-live="polite" id="usb-limit" role="status">
+</p>
+<input aria-label="Search USB" id="usb-search" type="search"/>
+<select aria-label="folder-filter" id="usb-folder-filter">
+<option value="">All</option>
+</select>
+<select aria-label="artist" id="usb-artist">
+<option value="">All</option>
+</select>
+<select aria-label="album" id="usb-album">
+<option value="">All</option>
+</select>
+<select aria-label="genre" id="usb-genre">
+<option value="">All</option>
+</select>
+<div class="sectionhead">
+<button data-usb="index" id="usb-index" type="button">Read more tags</button>
+<button data-usb="play" id="usb-play-all" type="button">Play selection</button>
+<button data-usb="resume" id="usb-resume" type="button">Resume USB</button>
+</div>
+<p data-usb="queueLimit">Queue limit.</p>
+<p data-usb="empty" id="usb-empty">No audio files found.</p>
+<div id="usb-items">
+</div>
+<button data-usb="more" id="usb-more" type="button">Show more</button>
+</section>
+<p aria-live="polite" id="music-message" role="status">
+</p>
+</section>
+</section>
+<section class="panel parking" hidden="" id="parking-panel">
+<div class="parking-head">
+<h2 data-p="heading">Your private cinema</h2>
+<button data-p="exit" id="parking-exit" type="button">Back to audio</button>
+</div>
+<p data-p="notice">Only use when safely parked.</p>
+<div class="parking-grid">
+<div class="parking-screen">
+<div class="parking-stage" id="parking-stage">
+<p data-p="empty" id="parking-empty">Add a film or photos.</p>
+<video controls="" hidden="" id="parking-video" playsinline="" preload="metadata">
+</video>
+<img alt="" hidden="" id="parking-photo"/>
+</div>
+<div class="parking-info">
+<h2 id="parking-title">
+</h2>
+<span id="parking-count">
+</span>
+</div>
+<div class="sectionhead">
+<button data-p="prev" id="parking-prev" type="button">Previous</button>
+<button data-p="next" id="parking-next" type="button">Next</button>
+<button data-p="full" id="parking-full" type="button">Fullscreen</button>
+<button data-p="theater" id="parking-theater" type="button">Theater</button>
+</div>
+<p aria-live="polite" id="parking-status" role="status">
+</p>
+<div hidden="" id="parking-slide-controls">
+<label>
+<span data-p="interval">Interval</span>
+<select id="parking-interval">
+<option value="3">3s</option>
+<option value="5">5s</option>
+<option value="10">10s</option>
+<option value="15">15s</option>
+</select>
+</label>
+<button id="parking-slide" type="button">Slideshow</button>
+</div>
+<div hidden="" id="parking-sub-controls">
+<button data-p="sub" id="parking-sub" type="button">Add subtitles</button>
+<button data-p="clearSub" id="parking-sub-clear" type="button">Clear subtitles</button>
+<input accept=".srt,.vtt" hidden="" id="parking-sub-file" multiple="" type="file"/>
+</div>
+<details hidden="" id="parking-tools">
+<summary data-p="tools">Cinema &amp; photo tools</summary>
+<div id="parking-video-tools">
+<label>
+<span data-p="picture">Picture</span>
+<select id="parking-picture">
+<option value="natural">Natural</option>
+<option value="cinema">Cinema</option>
+<option value="vivid">Vivid</option>
+<option value="night">Night</option>
+</select>
+</label>
+<label>
+<span data-p="subSize">Subtitle size</span>
+<select id="parking-sub-size">
+<option value="small">Small</option>
+<option value="normal">Normal</option>
+<option value="large">Large</option>
+</select>
+</label>
+<label>
+<span data-p="subColor">Subtitle color</span>
+<select id="parking-sub-color">
+<option value="white">White</option>
+<option value="yellow">Yellow</option>
+</select>
+</label>
+<label>
+<span data-p="subDelay">Subtitle delay</span>
+<input id="parking-sub-delay" max="120" min="-120" step="0.1" type="number" value="0"/>
+</label>
+<button id="parking-resume" type="button">Resume movie</button>
+<button data-p="forget" id="parking-forget" type="button">Forget position</button>
+</div>
+<div id="parking-photo-tools">
+<label>
+<span data-p="zoom">Zoom</span>
+<select id="parking-zoom">
+<option value="1">1×</option>
+<option value="1.5">1.5×</option>
+<option value="2">2×</option>
+<option value="3">3×</option>
+</select>
+</label>
+<button data-p="zoomReset" id="parking-zoom-reset" type="button">Reset zoom</button>
+</div>
+</details>
+<div class="parking-break">
+<label>
+<span data-p="timer">Break timer</span>
+<select id="parking-break-min">
+<option value="5">5 min</option>
+<option value="10">10 min</option>
+<option value="15">15 min</option>
+<option value="30">30 min</option>
+</select>
+</label>
+<button id="parking-break-toggle" type="button">Start timer</button>
+<output id="parking-break-clock">—</output>
+<p aria-live="polite" id="parking-break-status" role="status">
+</p>
+</div>
+</div>
+<aside class="parking-side">
+<div class="sectionhead">
+<h3 data-p="collection">Media queue</h3>
+<button data-p="add" id="parking-add" type="button">Add media</button>
+<button data-p="clear" id="parking-clear" type="button">Clear queue</button>
+</div>
+<input accept="video/*,image/*" hidden="" id="parking-files" multiple="" type="file"/>
+<div class="station-list" id="parking-list">
+</div>
+</aside>
+</div>
+</section>
+</main>
+<footer>
+<a data-i="privacy" href="./privacy.html">Privacy</a>
+</footer>
+<audio id="audio" playsinline="" preload="none">
+</audio>
+<dialog hidden="" id="ambient-view">
+<div class="ambient-top">
+<span class="eyebrow">SAPIRA DRIVE / AMBIENT</span>
+<button data-d="close" id="ambient-close" type="button">Close</button>
+</div>
+<div class="ambient-body">
+<div class="ambient-dial" id="ambient-dial">
+<div class="clock-hands">
+<i>
+</i>
+<b>
+</b>
+</div>
+<div class="ambient-face">
+<time id="ambient-time">
+</time>
+<div class="clock-cards">
+<b id="clock-hours">
+</b>
+<b id="clock-minutes">
+</b>
+</div>
+<span id="ambient-date">
+</span>
+</div>
+</div>
+<div class="ambient-media">
+<div id="ambient-art">
+</div>
+<h2 id="ambient-title">
+</h2>
+<p id="ambient-subtitle">
+</p>
+<p id="ambient-status">
+</p>
+<div class="ambient-transport">
+<button id="ambient-prev" type="button">◀</button>
+<button class="primary" id="ambient-play" type="button">▶</button>
+<button id="ambient-next" type="button">▶</button>
+</div>
+</div>
+</div>
+<div class="ambient-bottom">
+<button data-d="dim" id="ambient-dim" type="button">Night dim</button>
+<button data-d="wake" id="ambient-wake" type="button">Keep screen on</button>
+<button data-d="full" id="ambient-full" type="button">Fullscreen</button>
+<p aria-live="polite" id="ambient-wake-status" role="status">
+</p>
+</div>
+</dialog>
+<template id="web-deck">
+<link href="./deck.css?v=ambientfit48" rel="stylesheet"/>
+<div aria-hidden="true" class="record-sleeve" id="s-art">
+<div aria-hidden="true" class="audio-art" data-deck="prism" id="audio-art">
+<div class="audio-glow">
+</div>
+<canvas class="aurora-canvas" height="420" hidden="" id="aurora-canvas" width="640">
+</canvas>
+<canvas class="audio-viz" height="560" id="audio-viz" width="560">
+</canvas>
+<div class="audio-disc" id="audio-disc">
+<span aria-hidden="true" class="vinyl-grooves-sheen">
+</span>
+<span aria-hidden="true" class="cd-rainbow-sheen">
+</span>
+<img alt="" height="128" id="art-image" src="./sapira.svg" width="128">
+<span aria-hidden="true" class="vinyl-spindle">
+</span>
+<span aria-hidden="true" class="disc-specular-glare">
+</span>
+</img>
+</div>
+<div aria-hidden="true" class="cd-laser-sled" hidden="" id="cd-laser-sled">
+<span class="cd-laser-rail">
+</span>
+<span class="cd-laser-lens" id="cd-laser-lens">
+</span>
+</div>
+<svg aria-hidden="true" class="vinyl-tonearm" fill="none" hidden="" id="vinyl-tonearm" viewbox="0 0 120 200">
+<circle cx="92" cy="28" fill="#181c2c" r="16" stroke="rgba(255,255,255,0.22)" stroke-width="1.5">
+</circle>
+<circle cx="92" cy="28" fill="var(--accent)" fill-opacity="0.85" r="7">
+</circle>
+<path d="M92 28 L76 138 Q73 156 56 168 L44 176" stroke="#d8deee" stroke-linecap="round" stroke-width="3.6">
+</path>
+<rect fill="var(--accent)" height="9" rx="2" transform="rotate(-32 42 174)" width="14" x="35" y="170">
+</rect>
+<circle class="vinyl-stylus-glow" cx="38" cy="178" fill="var(--accent)" r="3">
+</circle>
+</svg>
+<div class="deck-cassette" hidden="" id="deck-cassette">
+<span class="cassette-screw s-tl">
+</span>
+<span class="cassette-screw s-tr">
+</span>
+<span class="cassette-screw s-bl">
+</span>
+<span class="cassette-screw s-br">
+</span>
+<div class="cassette-label-strip">
+<div class="cassette-stamp-wrap">
+<img alt="" height="36" id="cassette-stamp" src="./sapira.svg" width="36">
+</img>
+</div>
+<div class="cassette-meta-col">
+<span class="cassette-kicker">STUDIO MASTER · CrO₂ · 70µs</span>
+<strong class="cassette-track-title" id="cassette-title">Sapira Audio</strong>
+<span class="cassette-track-sub" id="cassette-sub">SIDE A · HIGH BIAS</span>
+</div>
+<div class="cassette-side-badge">A</div>
+</div>
+<div class="cassette-window">
+<div class="cassette-spool spool-left">
+<span class="cassette-tape-pack" id="cassette-pack-l">
+</span>
+<div class="cassette-hub" id="cassette-hub-l">
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+</div>
+</div>
+<div class="cassette-scale">
+<div class="cassette-scale-ticks">
+<span>100</span>
+<span>50</span>
+<span>0</span>
+</div>
+<div class="cassette-scale-bar">
+<span class="cassette-scale-fill" id="cassette-scale-fill">
+</span>
+</div>
+<div class="cassette-vu-leds" id="cassette-vu">
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+</div>
+</div>
+<div class="cassette-spool spool-right">
+<span class="cassette-tape-pack" id="cassette-pack-r">
+</span>
+<div class="cassette-hub" id="cassette-hub-r">
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+</div>
+</div>
+</div>
+<div class="cassette-head-bridge">
+<div class="cassette-magnetic-tape">
+</div>
+<div class="cassette-head-assembly" id="cassette-head">
+<span class="cassette-roller">
+</span>
+<span class="cassette-read-head">
+</span>
+<span class="cassette-roller">
+</span>
+</div>
+</div>
+<span aria-hidden="true" class="deck-specular-glare">
+</span>
+</div>
+<div class="deck-reel" hidden="" id="deck-reel">
+<div class="reel-platter-row">
+<div class="nab-reel-unit">
+<span class="nab-tape-pack" id="reel-pack-l">
+</span>
+<div class="nab-flange" id="reel-flange-l">
+<span class="nab-slot sl-1">
+</span>
+<span class="nab-slot sl-2">
+</span>
+<span class="nab-slot sl-3">
+</span>
+<span class="nab-center-hub">
+</span>
+</div>
+</div>
+<div class="nab-reel-unit">
+<span class="nab-tape-pack" id="reel-pack-r">
+</span>
+<div class="nab-flange" id="reel-flange-r">
+<span class="nab-slot sl-1">
+</span>
+<span class="nab-slot sl-2">
+</span>
+<span class="nab-slot sl-3">
+</span>
+<span class="nab-center-hub">
+</span>
+</div>
+</div>
+</div>
+<svg aria-hidden="true" class="reel-tape-svg" fill="none" viewbox="0 0 360 92">
+<path d="M 52 8 L 88 66 Q 94 74 106 74 L 254 74 Q 266 74 272 66 L 308 8" id="reel-tape-path" stroke="rgba(226, 232, 248, 0.58)" stroke-linecap="round" stroke-width="2.2">
+</path>
+<g id="reel-tension-l">
+<circle cx="90" cy="64" fill="#141826" r="9" stroke="rgba(255,255,255,0.32)" stroke-width="1.6">
+</circle>
+<circle cx="90" cy="64" fill="var(--accent)" r="3">
+</circle>
+</g>
+<g id="reel-tension-r">
+<circle cx="270" cy="64" fill="#141826" r="9" stroke="rgba(255,255,255,0.32)" stroke-width="1.6">
+</circle>
+<circle cx="270" cy="64" fill="var(--accent)" r="3">
+</circle>
+</g>
+<rect fill="#101422" height="24" rx="4" stroke="rgba(255,255,255,0.2)" stroke-width="1.2" width="64" x="148" y="54">
+</rect>
+<rect fill="rgba(255,255,255,0.28)" height="16" rx="1.5" width="8" x="158" y="58">
+</rect>
+<rect fill="var(--accent)" fill-opacity="0.82" height="18" rx="1.5" width="8" x="176" y="57">
+</rect>
+<rect fill="rgba(255,255,255,0.28)" height="16" rx="1.5" width="8" x="194" y="58">
+</rect>
+</svg>
+<div class="reel-bridge">
+<div class="vu-meter-box">
+<div class="vu-scale">
+<span>-20</span>
+<span>-7</span>
+<span>0</span>
+<span class="vu-hot">+3</span>
+</div>
+<div class="vu-dial">
+<span class="vu-arc">
+</span>
+<span class="vu-needle" id="vu-needle-l">
+</span>
+</div>
+<span class="vu-ch">CH 1 · L</span>
+</div>
+<div class="reel-head-badge">
+<span class="reel-peak-wrap">
+<i class="reel-peak-led" id="vu-peak-led">
+</i>
+<span>PEAK</span>
+</span>
+<strong id="reel-speed-badge">15 IPS</strong>
+<span class="reel-sub-tag">NAGRA MASTER</span>
+</div>
+<div class="vu-meter-box">
+<div class="vu-scale">
+<span>-20</span>
+<span>-7</span>
+<span>0</span>
+<span class="vu-hot">+3</span>
+</div>
+<div class="vu-dial">
+<span class="vu-arc">
+</span>
+<span class="vu-needle" id="vu-needle-r">
+</span>
+</div>
+<span class="vu-ch">CH 2 · R</span>
+</div>
+</div>
+<span aria-hidden="true" class="deck-specular-glare">
+</span>
+</div>
+</div>
+</div>
+</template>
+<script defer="" src="./stations.js?v=34">
+</script>
+<script defer="" src="./radio-pro.js?v=34">
+</script>
+<script defer="" src="./deck.js?v=ambientfit48">
+</script>
+<script defer="" src="./music-metadata.js?v=34">
+</script>
+<script defer="" src="./music-library.js?v=34">
+</script>
+<script defer="" src="./usb-media.js?v=34">
+</script>
+<script defer="" src="./voice.js?v=voice22">
+</script>
+<script defer="" src="./parking.js?v=34">
+</script>
+<script defer="" src="./automotive-design.js?v=57">
+</script>
+<script defer="" src="./connectivity.js?v=58">
+</script>
+<script defer="" src="./audio-studio.js?v=34">
+</script>
+<script defer="" src="./sapira-radio-engine.js?v=hybrid21"></script>
+<script defer="" src="./drive.js?v=59">
+</script>
+</body>
+</html>

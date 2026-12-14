@@ -1,0 +1,416 @@
+/* Sapira Web — Official Plugins, Solaris Theme, Studio Console Dock & LibriVox UI */
+
+/* ── Solaris Aurora Theme Plugin (OFF by default) ── */
+html[data-plugin-theme="solaris"] {
+  --accent: #f4a261 !important;
+  --accent-rgb: 244, 162, 97 !important;
+  --accent-2: #c084fc !important;
+  --accent-2-rgb: 192, 132, 252 !important;
+  --art: #3b1d4a !important;
+  --wash: #2e1530 !important;
+}
+
+/* ── Studio Console Dock Plugin (OFF by default) ── */
+html[data-plugin-dock="studio-console"] #simple .s-bar {
+  background: linear-gradient(180deg, rgba(16, 20, 32, 0.96), rgba(8, 10, 17, 0.98)) !important;
+  border: 1px solid rgba(244, 162, 97, 0.28) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 14px 36px rgba(0, 0, 0, 0.55),
+    0 0 24px rgba(244, 162, 97, 0.1) !important;
+  padding: 12px 16px !important;
+}
+
+html[data-plugin-dock="studio-console"] #simple #s-play {
+  background: linear-gradient(135deg, #f4a261, #e76f51) !important;
+  color: #0b0d14 !important;
+  box-shadow: 0 0 18px rgba(244, 162, 97, 0.45) !important;
+}
+
+html[data-plugin-dock="studio-console"] #simple .s-volume {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(244, 162, 97, 0.22);
+  border-radius: 12px;
+  padding: 5px 10px;
+}
+
+html[data-plugin-dock="studio-console"] #simple #s-volume {
+  accent-color: #f4a261;
+}
+
+html[data-plugin-dock="studio-console"] #simple #s-vpct {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  color: #f4a261;
+  font-weight: 600;
+}
+
+html[data-plugin-dock="studio-console"] .transport-bar,
+html[data-plugin-dock="studio-console"] .controls-bar {
+  border-color: rgba(244, 162, 97, 0.28) !important;
+  background: linear-gradient(180deg, rgba(16, 20, 32, 0.94), rgba(8, 10, 17, 0.98)) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 22px rgba(244, 162, 97, 0.1) !important;
+}
+
+/* ── Plugin Visualizer Canvas Layer inside #audio-art ── */
+#audio-art[data-plugin-scene] {
+  position: relative !important;
+}
+
+#audio-art[data-plugin-scene] > *:not(.sp-viz-layer) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.sp-viz-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, rgba(20, 26, 46, 0.96), rgba(6, 8, 14, 0.99));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.sp-viz-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ── Plugin Manager & LibriVox Dialogs (Aurora Glass) ── */
+dialog.sp-dialog {
+  width: min(760px, calc(100vw - 24px));
+  max-height: min(86vh, 820px);
+  padding: 0;
+  border: 1px solid var(--border-2, rgba(255, 255, 255, 0.14));
+  border-radius: 22px;
+  background: var(--surface-1, #0a0c16);
+  color: var(--text, #f5f3ff);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+}
+
+dialog.sp-dialog::backdrop {
+  background: rgba(4, 5, 10, 0.74);
+  backdrop-filter: blur(10px);
+}
+
+.sp-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(86vh, 820px);
+}
+
+.sp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.sp-eyebrow {
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent, #abc9ff);
+  font-weight: 700;
+}
+
+.sp-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display, Georgia, serif);
+  font-style: italic;
+  font-size: 26px;
+  font-weight: 400;
+  color: var(--text, #f5f3ff);
+}
+
+.sp-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2, rgba(255, 255, 255, 0.14));
+  background: var(--surface-2, #111421);
+  color: var(--text, #f5f3ff);
+  font-size: 18px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.sp-close:hover {
+  border-color: var(--accent, #abc9ff);
+  color: var(--accent, #abc9ff);
+}
+
+.sp-body {
+  padding: 16px 22px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sp-policy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(var(--accent-rgb, 171, 201, 255), 0.09);
+  border: 1px solid rgba(var(--accent-rgb, 171, 201, 255), 0.24);
+  font-size: 12.5px;
+  color: var(--text-dim, #b4b8cc);
+  line-height: 1.45;
+}
+
+.sp-banner {
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.sp-banner.is-ok {
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  color: #6ee7b7;
+}
+
+.sp-banner.is-err {
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.34);
+  color: #fca5a5;
+}
+
+.sp-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.sp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2, rgba(255, 255, 255, 0.14));
+  background: var(--surface-2, #111421);
+  color: var(--text, #f5f3ff);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sp-btn:hover {
+  border-color: var(--accent, #abc9ff);
+  color: var(--accent, #abc9ff);
+}
+
+.sp-btn.is-primary {
+  background: var(--accent, #abc9ff);
+  color: #080a12;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.sp-btn.is-primary:hover {
+  filter: brightness(1.06);
+  color: #080a12;
+}
+
+.sp-btn.is-danger:hover {
+  border-color: #f87171;
+  color: #fca5a5;
+}
+
+.sp-sec-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-faint, #6b7080);
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 10px;
+}
+
+.sp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--surface-2, #111421);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.sp-card.is-on {
+  border-color: rgba(var(--accent-rgb, 171, 201, 255), 0.34);
+}
+
+.sp-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sp-card-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text, #f5f3ff);
+}
+
+.sp-card-meta {
+  font-size: 11px;
+  color: var(--accent, #abc9ff);
+  margin-top: 2px;
+}
+
+.sp-card-desc {
+  font-size: 12.5px;
+  color: var(--text-dim, #b4b8cc);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.sp-switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+
+.sp-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.sp-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--surface-3, #1a1e2e);
+  border: 1px solid var(--border-2, rgba(255, 255, 255, 0.14));
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.sp-slider::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 2px;
+  top: 2px;
+  border-radius: 50%;
+  background: var(--text-dim, #b4b8cc);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.sp-switch input:checked + .sp-slider {
+  background: rgba(var(--accent-rgb, 171, 201, 255), 0.25);
+  border-color: var(--accent, #abc9ff);
+}
+
+.sp-switch input:checked + .sp-slider::before {
+  transform: translateX(18px);
+  background: var(--accent, #abc9ff);
+}
+
+.sp-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.sp-feed-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--surface-3, #1a1e2e);
+  font-size: 12px;
+}
+
+/* ── LibriVox Audiobooks Modal ── */
+.sp-search-form {
+  display: flex;
+  gap: 8px;
+}
+
+.sp-input {
+  flex: 1;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2, rgba(255, 255, 255, 0.14));
+  background: var(--surface-2, #111421);
+  color: var(--text, #f5f3ff);
+  font-size: 13px;
+  outline: none;
+}
+
+.sp-input:focus {
+  border-color: var(--accent, #abc9ff);
+}
+
+.sp-book-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sp-book-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--surface-2, #111421);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  color: inherit;
+}
+
+.sp-book-row:hover {
+  border-color: rgba(var(--accent-rgb, 171, 201, 255), 0.4);
+}
+
+.sp-book-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text, #f5f3ff);
+}
+
+.sp-book-sub {
+  font-size: 12px;
+  color: var(--text-dim, #b4b8cc);
+  margin-top: 2px;
+}
+
+.sp-empty {
+  text-align: center;
+  padding: 24px 12px;
+  color: var(--text-dim, #b4b8cc);
+  font-size: 13px;
+}

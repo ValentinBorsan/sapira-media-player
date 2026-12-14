@@ -22,8 +22,8 @@ android {
         applicationId = "org.sapira.mediaplayer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.0"
+        versionCode = 16
+        versionName = "0.1.15"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -99,6 +99,7 @@ kotlin {
 }
 
 dependencies {
+    "playImplementation"("com.google.android.play:app-update:2.1.0")
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 
     implementation(libs.androidx.core.ktx)
@@ -122,6 +123,7 @@ dependencies {
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.common)
+    implementation(libs.androidx.media3.transformer)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.guava)
