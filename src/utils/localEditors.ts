@@ -23,7 +23,27 @@ declare global {
   }
 }
 
-const LEGACY_MEDIA_EXTS = new Set(['mkv', 'avi', 'wmv', 'flv', 'ts', 'm2ts', 'mts', 'vob', 'ape', 'ac3', 'dts', 'wma']);
+const LEGACY_MEDIA_EXTS = new Set([
+  'mkv',
+  'avi',
+  'wmv',
+  'flv',
+  'ts',
+  'm2ts',
+  'mts',
+  'vob',
+  'mpg',
+  'mpeg',
+  'rmvb',
+  'ape',
+  'ac3',
+  'dts',
+  'wma',
+  'aiff',
+  'aif',
+  'caf',
+  'mka',
+]);
 
 export function canEditLocalTrack(track: MediaTrack | null | undefined): boolean {
   if (!track || track.isRemote || track.kind === 'image') return false;
@@ -60,10 +80,15 @@ export async function openLocalEditor(
     if (transcoded) editorUrl = transcoded;
   }
 
+  const displayName =
+    extLower && !name.toLowerCase().endsWith(`.${extLower}`)
+      ? `${name}.${extLower}`
+      : name;
+
   activeHost = {
     getSource: () => ({
       kind,
-      name: extLower ? `${name}.${extLower}` : name,
+      name: displayName,
       url: editorUrl,
       async arrayBuffer(signal) {
         const response = await fetch(editorUrl, { signal });
@@ -76,7 +101,7 @@ export async function openLocalEditor(
     media,
   };
 
-  if (!editors) {
+  if (!editors && typeof window.createSapiraLocalEditors === 'function') {
     editors = window.createSapiraLocalEditors({
       getSource: () => activeHost.getSource(),
       getLanguage: () => activeHost.getLanguage(),
@@ -84,6 +109,7 @@ export async function openLocalEditor(
       media: { pause: () => activeHost.media.pause() },
     });
   }
+  if (!editors) return;
 
   // Ensure dialog inherits active Aurora Glass theme variables
   const shell = document.querySelector<HTMLElement>('.sapira-shell');

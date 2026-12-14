@@ -1,7 +1,7 @@
 {
   "name": "sapira-media-player",
   "desktopName": "sapira-media-player.desktop",
-  "version": "0.2.5",
+  "version": "0.3.0",
   "description": "Sapira Media Player — Minimalist open-source audio & video desktop player.",
   "author": "Valentin Borșan <afterluma@gmail.com>",
   "homepage": "https://sapiraplayer.pages.dev/",

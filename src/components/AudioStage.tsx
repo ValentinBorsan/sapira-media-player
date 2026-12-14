@@ -126,6 +126,7 @@ export const AudioStage = memo(function AudioStage({
   // Refs for live playback values inside 60fps loop without re-subscribing
   const isLive = Boolean(track.isRemote) && !track.remoteSource;
   const isJamendo = track.remoteSource === 'jamendo';
+  const isPodcast = track.remoteSource === 'podcast';
   const livePropsRef = useRef({
     mediaRef,
     transcodeOffset,
@@ -288,7 +289,7 @@ export const AudioStage = memo(function AudioStage({
   }, [updateDockPill, language]);
 
   const displayTitle = metadata.title || track.name;
-  const sourceCover = isJamendo ? track.remoteCoverUrl : metadata.coverDataUrl;
+  const sourceCover = track.remoteCoverUrl || metadata.coverDataUrl;
   const [unavailableCover, setUnavailableCover] = useState<string>();
   const originalCover = sourceCover !== unavailableCover ? sourceCover : undefined;
   const generatedCover = useMemo(() => {
@@ -681,13 +682,22 @@ export const AudioStage = memo(function AudioStage({
       if (animatedArtwork && artworkCanvas && (!paintedArtwork || (isPlaying && !reducedArtworkMotion.matches))) {
         const moving = isPlaying && !reducedArtworkMotion.matches;
         const measured = moving && Boolean(analyser) && !lp.muted;
-        artworkBass += ((measured ? artworkBand(40, 145) : 0) - artworkBass) * .28;
+        const simulated = moving && !measured && hasSpectrum && !lp.muted && lp.volume > 0;
+        const kickTarget = measured ? artworkBand(40, 145) : simulated ? Math.min(1, rawBass * 1.15) : 0;
+        const midVal = measured ? artworkBand(145, 1800) : simulated ? Math.min(1, (lowMid + highMid) * 0.65) : 0;
+        const trebleVal = measured ? artworkBand(1800, 9000) : simulated ? Math.min(1, treble * 1.1) : 0;
+        artworkBass += (kickTarget - artworkBass) * 0.28;
+        const mediaTime = lp.mediaRef?.current?.currentTime;
+        const animTime =
+          typeof mediaTime === 'number' && Number.isFinite(mediaTime) && mediaTime > 0 && !lp.isRemote
+            ? mediaTime
+            : nowSec;
         paintStageArtwork(artworkCanvas, animatedArtwork, {
-          time: lp.mediaRef?.current?.currentTime ?? 0,
+          time: animTime,
           moving,
-          kick: measured ? artworkBass : 0,
-          mid: measured ? artworkBand(145, 1800) : 0,
-          treble: measured ? artworkBand(1800, 9000) : 0,
+          kick: measured || simulated ? artworkBass : 0,
+          mid: midVal,
+          treble: trebleVal,
         });
         paintedArtwork = true;
       }
@@ -1254,7 +1264,7 @@ export const AudioStage = memo(function AudioStage({
             {isPlaying ? tStr.signalActive : tStr.signalStandby}
           </span>
           <span className="hud-telemetry top-right">
-            {isLive ? 'LIVE STREAM' : isJamendo ? 'JAMENDO · CC' : tStr.audioCore}
+            {isLive ? 'LIVE STREAM' : isJamendo ? 'JAMENDO · CC' : isPodcast ? 'PODCAST' : tStr.audioCore}
           </span>
         </>
       )}
@@ -1628,7 +1638,15 @@ export const AudioStage = memo(function AudioStage({
           <div className="audio-meta-footer" onClick={(e) => e.stopPropagation()}>
             <div className="audio-track-details">
               <span className="format-badge">{isLive ? 'LIVE' : track.ext}</span>
-              <span>{isLive ? 'RADIO / STREAM' : isJamendo ? 'JAMENDO STREAM' : 'LOSSLESS ENGINE'}</span>
+              <span>
+                {isLive
+                  ? 'RADIO / STREAM'
+                  : isJamendo
+                    ? 'JAMENDO STREAM'
+                    : isPodcast
+                      ? 'PODCAST EPISODE'
+                      : 'LOSSLESS ENGINE'}
+              </span>
               {track.size > 0 && <span>{formatFileSize(track.size)}</span>}
             </div>
             {isJamendo && (

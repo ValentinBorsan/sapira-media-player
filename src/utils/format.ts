@@ -164,7 +164,7 @@ export function createTrackFromStreamUrl(
     duration?: number;
     fallbacks?: string[];
     country?: string;
-    source?: 'jamendo';
+    source?: 'jamendo' | 'podcast';
     licenseUrl?: string;
     licenseType?: string;
     pageUrl?: string;
@@ -187,7 +187,9 @@ export function createTrackFromStreamUrl(
       ? 'HLS'
       : extra?.source === 'jamendo'
         ? 'MP3'
-        : canonicalSource
+        : extra?.source === 'podcast'
+          ? (rawExt ? rawExt.toUpperCase() : 'PODCAST')
+          : canonicalSource
         ? 'WEB'
         : rawExt
           ? rawExt.toUpperCase().slice(0, 5)

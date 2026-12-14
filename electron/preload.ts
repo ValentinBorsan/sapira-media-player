@@ -46,6 +46,33 @@ const sapiraApi = {
   openUpdate: () => ipcRenderer.invoke('update:open'),
   openFiles: (): Promise<ScannedMediaFile[]> => ipcRenderer.invoke('dialog:openFiles'),
   openFolder: (): Promise<ScannedFolder | null> => ipcRenderer.invoke('dialog:openFolder'),
+  openLibraryFiles: (): Promise<{
+    media: ScannedMediaFile[];
+    pdfs: Array<{ path: string; name: string; size: number }>;
+    limitReached: boolean;
+  }> => ipcRenderer.invoke('dialog:openLibraryFiles'),
+  openLibraryFolder: (): Promise<{
+    path: string;
+    name: string;
+    media: ScannedMediaFile[];
+    pdfs: Array<{ path: string; name: string; size: number }>;
+    limitReached: boolean;
+  } | null> => ipcRenderer.invoke('dialog:openLibraryFolder'),
+  loadLibrary: (): Promise<{
+    records: unknown[];
+    order: string[];
+    folders: Array<{ path: string; name: string }>;
+  }> => ipcRenderer.invoke('library:load'),
+  saveLibrary: (payload: {
+    records: unknown[];
+    order: string[];
+    folders: Array<{ path: string; name: string }>;
+  }): Promise<boolean> => ipcRenderer.invoke('library:save', payload),
+  rescanLibraryFolders: (folderPaths: string[]): Promise<{
+    media: ScannedMediaFile[];
+    pdfs: Array<{ path: string; name: string; size: number }>;
+    limitReached: boolean;
+  }> => ipcRenderer.invoke('library:rescanFolders', folderPaths),
   inspectDroppedMedia: (): Promise<ScannedMediaFile[]> => droppedMedia,
   toMediaUrl: (filePath: string): string =>
     `sapira-media://local/?path=${encodeURIComponent(filePath)}`,
@@ -78,6 +105,10 @@ const sapiraApi = {
     ipcRenderer.invoke('dialog:openLyrics'),
   openPdf: (): Promise<{ path: string; name: string; data: Uint8Array } | null> =>
     ipcRenderer.invoke('dialog:openPdf'),
+  readApprovedPdf: (pdfPath: string): Promise<{ path: string; name: string; data: Uint8Array } | null> =>
+    ipcRenderer.invoke('pdf:readApproved', pdfPath),
+  fetchPodcastFeed: (feedUrl: string): Promise<{ ok: boolean; xml?: string; error?: string }> =>
+    ipcRenderer.invoke('podcast:fetchFeed', feedUrl),
   findLyricsForAudio: (audioPath: string): Promise<SubtitleFilePayload | null> =>
     ipcRenderer.invoke('lyrics:findForAudio', audioPath),
   saveEditedImage: (payload: { data: Uint8Array; name: string; format: 'png' | 'jpg' | 'webp' }): Promise<boolean> => ipcRenderer.invoke('media:saveEditedImage', payload),

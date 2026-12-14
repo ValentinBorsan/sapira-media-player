@@ -8,6 +8,7 @@ import {
   Globe,
   HelpCircle,
   Info,
+  Library,
   ListMusic,
   Minimize2,
   Minus,
@@ -36,6 +37,7 @@ interface TitleBarProps {
   isVideoMode?: boolean;
   isTranscoding?: boolean;
   alwaysOnTop: boolean;
+  libraryOpen?: boolean;
   queueCount: number;
   queueOpen: boolean;
   queuePinned?: boolean;
@@ -45,10 +47,13 @@ interface TitleBarProps {
   language?: SapiraLanguage;
   theme?: SapiraTheme;
   onOpenCinemaCatalog?: () => void;
+  onOpenPodcast?: () => void;
+  isPodcastActive?: boolean;
   onSwitchSourceMode?: (target: 'music' | 'radio' | 'jamendo') => void;
   onOpenCommandPalette: () => void;
   onOpenFiles: () => void;
   onOpenFolder: () => void;
+  onOpenLibrary?: () => void;
   onOpenStream: () => void;
   onOpenMediaInfo: () => void;
   onOpenLocalEditor?: () => void;
@@ -79,6 +84,7 @@ export const TitleBar = memo(function TitleBar({
   isVideoMode = false,
   isTranscoding,
   alwaysOnTop,
+  libraryOpen = false,
   queueCount,
   queueOpen,
   queuePinned = false,
@@ -88,10 +94,13 @@ export const TitleBar = memo(function TitleBar({
   language = 'ro',
   theme = 'sapphire',
   onOpenCinemaCatalog,
+  onOpenPodcast,
+  isPodcastActive = false,
   onSwitchSourceMode,
   onOpenCommandPalette,
   onOpenFiles,
   onOpenFolder,
+  onOpenLibrary,
   onOpenStream,
   onOpenMediaInfo,
   onOpenLocalEditor,
@@ -112,32 +121,26 @@ export const TitleBar = memo(function TitleBar({
   const isMac = window.sapira?.platform === 'darwin';
 
   const [studioOpen, setStudioOpen] = useState(false);
-  const [themeView, setThemeView] = useState(false);
-  const [langOpen, setLangOpen] = useState(false);
+  const [studioView, setStudioView] = useState<'main' | 'theme' | 'language'>('main');
   const studioRef = useRef<HTMLDivElement | null>(null);
-  const langRef = useRef<HTMLDivElement | null>(null);
 
   const isJamendoActive = currentTrack?.remoteSource === 'jamendo';
-  const isRadioActive = Boolean(currentTrack?.isRemote && currentTrack.kind === 'audio' && !isJamendoActive);
+  const isRadioActive = Boolean(currentTrack?.isRemote && currentTrack.kind === 'audio' && !isJamendoActive && !isPodcastActive);
   const isMusicActive = Boolean(currentTrack && !currentTrack.isRemote && currentTrack.kind === 'audio');
 
   useEffect(() => {
-    if (!studioOpen && !langOpen) return;
+    if (!studioOpen) return;
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
-      if (studioOpen && studioRef.current && !studioRef.current.contains(target)) {
+      if (studioRef.current && !studioRef.current.contains(target)) {
         setStudioOpen(false);
-        setThemeView(false);
-      }
-      if (langOpen && langRef.current && !langRef.current.contains(target)) {
-        setLangOpen(false);
+        setStudioView('main');
       }
     };
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setStudioOpen(false);
-        setThemeView(false);
-        setLangOpen(false);
+        setStudioView('main');
       }
     };
     document.addEventListener('pointerdown', handlePointerDown);
@@ -146,7 +149,7 @@ export const TitleBar = memo(function TitleBar({
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [studioOpen, langOpen]);
+  }, [studioOpen]);
 
   return (
     <header
@@ -204,6 +207,17 @@ export const TitleBar = memo(function TitleBar({
               Jamendo
             </button>
           )}
+          {onOpenPodcast && (
+            <button
+              type="button"
+              className={`sh-mode-btn ${isPodcastActive ? 'active' : ''}`}
+              aria-pressed={isPodcastActive}
+              aria-haspopup="dialog"
+              onClick={onOpenPodcast}
+            >
+              Podcast
+            </button>
+          )}
           {onOpenCinemaCatalog && (
             <button type="button" className="sh-mode-btn" aria-haspopup="dialog" onClick={onOpenCinemaCatalog}>
               Cinema
@@ -238,30 +252,47 @@ export const TitleBar = memo(function TitleBar({
         <div className="titlebar-actions">
           <button
             type="button"
-            className="nav-pill-btn"
+            className="icon-btn"
             onClick={onOpenFiles}
             title={tr(language, {
               ro: 'Deschide fișiere (O)',
               en: 'Open files (O)',
               it: 'Apri file (O)',
             })}
+            aria-label={tr(language, { ro: 'Deschide fișiere', en: 'Open files', it: 'Apri file' })}
           >
-            <FilePlus2 size={14} />
-            <span>{tr(language, { ro: 'Deschide', en: 'Open', it: 'Apri' })}</span>
+            <FilePlus2 size={15} />
           </button>
+
+          {onOpenLibrary && (
+            <button
+              type="button"
+              className={`nav-pill-btn ${libraryOpen ? 'active' : ''}`}
+              onClick={onOpenLibrary}
+              title={tr(language, {
+                ro: 'Bibliotecă locală',
+                en: 'Local library',
+                it: 'Libreria locale',
+              })}
+              aria-label={tr(language, { ro: 'Bibliotecă', en: 'Library', it: 'Libreria' })}
+            >
+              <Library size={14} />
+              <span className="nav-pill-label">{tr(language, { ro: 'Bibliotecă', en: 'Library', it: 'Libreria' })}</span>
+            </button>
+          )}
 
           <button
             type="button"
-            className={`nav-pill-btn ${queueOpen || queuePinned ? 'active' : ''}`}
+            className={`nav-pill-btn nav-pill-compact ${queueOpen || queuePinned ? 'active' : ''}`}
             onClick={onToggleQueue}
             title={tr(language, {
               ro: 'Coadă & Playlisturi (Q)',
               en: 'Queue & Playlists (Q)',
               it: 'Coda e Playlist (Q)',
             })}
+            aria-label={tr(language, { ro: 'Coadă', en: 'Queue', it: 'Coda' })}
           >
             <ListMusic size={14} />
-            <span>{tr(language, { ro: 'Coadă', en: 'Queue', it: 'Coda' })}</span>
             {queueCount > 0 && <span className="nav-pill-badge">{queueCount}</span>}
           </button>
 
@@ -271,21 +302,32 @@ export const TitleBar = memo(function TitleBar({
               className={`nav-pill-btn ${studioOpen || settingsOpen ? 'active' : ''}`}
               aria-expanded={studioOpen}
               aria-haspopup="menu"
+              title="Studio"
               onClick={() => {
-                setLangOpen(false);
-                setThemeView(false);
+                setStudioView('main');
                 setStudioOpen((v) => !v);
               }}
             >
               <Sparkles size={14} />
-              <span>Studio</span>
-              <ChevronDown size={13} />
+              <span className="nav-pill-label">Studio</span>
+              <ChevronDown size={12} />
             </button>
 
             {studioOpen && (
               <div className="header-dropdown" role="menu">
-                {!themeView ? (
+                {studioView === 'main' ? (
                   <>
+                    <button
+                      type="button"
+                      className="header-dropdown-item"
+                      onClick={() => {
+                        setStudioOpen(false);
+                        onOpenFiles();
+                      }}
+                    >
+                      <span>{tr(language, { ro: 'Deschide fișiere', en: 'Open files', it: 'Apri file' })}</span>
+                      <small>O</small>
+                    </button>
                     <button
                       type="button"
                       className="header-dropdown-item"
@@ -397,10 +439,24 @@ export const TitleBar = memo(function TitleBar({
                       <button
                         type="button"
                         className="header-dropdown-item"
-                        onClick={() => setThemeView(true)}
+                        onClick={() => setStudioView('theme')}
                       >
                         <span>{tr(language, { ro: 'Aspect & Temă', en: 'Appearance & Theme', it: 'Aspetto e Tema' })}</span>
                         <small>→</small>
+                      </button>
+                    )}
+
+                    {onSetLanguage && (
+                      <button
+                        type="button"
+                        className="header-dropdown-item"
+                        onClick={() => setStudioView('language')}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                          <Globe size={13} />
+                          {tr(language, { ro: 'Limbă', en: 'Language', it: 'Lingua' })}
+                        </span>
+                        <small>{language.toUpperCase()} →</small>
                       </button>
                     )}
 
@@ -455,12 +511,12 @@ export const TitleBar = memo(function TitleBar({
                       <HelpCircle size={14} />
                     </button>
                   </>
-                ) : (
+                ) : studioView === 'theme' ? (
                   <>
                     <button
                       type="button"
                       className="header-dropdown-item"
-                      onClick={() => setThemeView(false)}
+                      onClick={() => setStudioView('main')}
                     >
                       <span>← Studio</span>
                     </button>
@@ -473,7 +529,7 @@ export const TitleBar = memo(function TitleBar({
                         onClick={() => {
                           onSetTheme?.(th.id);
                           setStudioOpen(false);
-                          setThemeView(false);
+                          setStudioView('main');
                         }}
                       >
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -489,6 +545,32 @@ export const TitleBar = memo(function TitleBar({
                           {getThemeLabel(th, language)}
                         </span>
                         {theme === th.id && <Check size={14} />}
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="header-dropdown-item"
+                      onClick={() => setStudioView('main')}
+                    >
+                      <span>← Studio</span>
+                    </button>
+                    <div className="header-dropdown-sep" />
+                    {LOCALES.map((loc) => (
+                      <button
+                        key={loc.code}
+                        type="button"
+                        className={`header-dropdown-item ${language === loc.code ? 'selected' : ''}`}
+                        onClick={() => {
+                          onSetLanguage?.(loc.code);
+                          setStudioOpen(false);
+                          setStudioView('main');
+                        }}
+                      >
+                        <span>{loc.label}</span>
+                        {language === loc.code && <Check size={14} />}
                       </button>
                     ))}
                   </>
@@ -510,45 +592,6 @@ export const TitleBar = memo(function TitleBar({
           >
             <Search size={15} />
           </button>
-
-          {onSetLanguage && (
-            <div className="header-popover-wrap" ref={langRef}>
-              <button
-                type="button"
-                className={`nav-pill-btn ${langOpen ? 'active' : ''}`}
-                style={{ padding: '0 10px', gap: 5, fontSize: 12, fontWeight: 600 }}
-                aria-expanded={langOpen}
-                aria-label={tr(language, { ro: 'Limbă', en: 'Language', it: 'Lingua' })}
-                onClick={() => {
-                  setStudioOpen(false);
-                  setLangOpen((v) => !v);
-                }}
-              >
-                <Globe size={13} />
-                <span>{language.toUpperCase()}</span>
-                <ChevronDown size={12} />
-              </button>
-
-              {langOpen && (
-                <div className="header-dropdown compact" role="menu">
-                  {LOCALES.map((loc) => (
-                    <button
-                      key={loc.code}
-                      type="button"
-                      className={`header-dropdown-item ${language === loc.code ? 'selected' : ''}`}
-                      onClick={() => {
-                        onSetLanguage(loc.code);
-                        setLangOpen(false);
-                      }}
-                    >
-                      <span>{loc.label}</span>
-                      {language === loc.code && <Check size={14} />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
 
           {currentTrack && (
             <button

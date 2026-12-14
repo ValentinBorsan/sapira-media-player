@@ -7,9 +7,11 @@ import {
   FolderOpen,
   Globe,
   Languages,
+  Library,
   ListMusic,
   Music,
   Palette,
+  Podcast,
   Scissors,
   Search,
   Settings,
@@ -43,6 +45,8 @@ interface CommandPaletteProps {
   onPlayRecent: (entry: RecentMediaEntry) => void;
   onOpenFiles: () => void;
   onOpenFolder: () => void;
+  onOpenLibrary?: () => void;
+  onOpenPodcast?: () => void;
   onOpenStream: () => void;
   onOpenLocalEditor?: () => void;
   onOpenPdfReader?: () => void;
@@ -65,6 +69,8 @@ export function CommandPalette({
   onPlayRecent,
   onOpenFiles,
   onOpenFolder,
+  onOpenLibrary,
+  onOpenPodcast,
   onOpenStream,
   onOpenLocalEditor,
   onOpenPdfReader,
@@ -161,6 +167,44 @@ export function CommandPalette({
               }),
               icon: <Scissors size={14} />,
               run: onOpenLocalEditor,
+            },
+          ]
+        : []),
+      ...(onOpenLibrary
+        ? [
+            {
+              id: 'cmd-library',
+              title: tr(language, {
+                ro: 'Deschide Biblioteca locală',
+                en: 'Open Local Library',
+                it: 'Apri Libreria locale',
+              }),
+              subtitle: tr(language, {
+                ro: 'Muzică, video, fotografii, favorite, PDF și playlisturi',
+                en: 'Music, video, photos, favorites, PDFs & playlists',
+                it: 'Musica, video, foto, preferiti, PDF e playlist',
+              }),
+              icon: <Library size={14} />,
+              run: onOpenLibrary,
+            },
+          ]
+        : []),
+      ...(onOpenPodcast
+        ? [
+            {
+              id: 'cmd-podcast',
+              title: tr(language, {
+                ro: 'Deschide Podcasturi',
+                en: 'Open Podcasts',
+                it: 'Apri Podcast',
+              }),
+              subtitle: tr(language, {
+                ro: 'Caută emisiuni, abonamente și feed-uri RSS',
+                en: 'Discover shows, subscriptions & RSS feeds',
+                it: 'Scopri programmi, iscrizioni e feed RSS',
+              }),
+              icon: <Podcast size={14} />,
+              run: onOpenPodcast,
             },
           ]
         : []),

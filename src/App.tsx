@@ -29,7 +29,11 @@ const AudioLabModal = lazy(() => import('./components/AudioLabModal').then((m) =
 const CinemaPlusModal = lazy(() => import('./components/CinemaPlusModal').then((m) => ({ default: m.CinemaPlusModal })));
 const MomentsModal = lazy(() => import('./components/MomentsModal').then((m) => ({ default: m.MomentsModal })));
 const PdfReaderModal = lazy(() => import('./components/PdfReaderModal').then((m) => ({ default: m.PdfReaderModal })));
+const LibraryModal = lazy(() => import('./components/LibraryModal').then((m) => ({ default: m.LibraryModal })));
+const PodcastModal = lazy(() => import('./components/PodcastModal').then((m) => ({ default: m.PodcastModal })));
 import type { PdfDocumentSource } from './components/PdfReaderModal';
+import { markLibraryPlayed, type LibraryRecord } from './utils/library';
+import type { PodcastEpisode, PodcastShow } from './utils/podcasts';
 import {
   applyAmbientCssVars,
   extractPaletteFromDrawable,
@@ -200,6 +204,8 @@ export function App() {
   const [settings, setSettings] = useState<SapiraSettings>(() => loadSettings());
   const [updateCheck, setUpdateCheck] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [podcastOpen, setPodcastOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [openedFolder, setOpenedFolder] = useState<ScannedFolder | null>(null);
   const [streamModalOpen, setStreamModalOpen] = useState<boolean | 'radio' | 'jamendo'>(false);
@@ -2134,6 +2140,154 @@ export function App() {
     showOsd(`Imported "${res.name}" (${res.items.length})`);
   }, [showOsd]);
 
+  const handlePlayLibraryMedia = useCallback(
+    (record: LibraryRecord) => {
+      if (record.kind === 'pdf') return;
+      const existingIdx = queue.findIndex((t) => !t.isRemote && t.path === record.path);
+      if (existingIdx >= 0) {
+        setCurrentIndex(existingIdx);
+      } else {
+        const track = createTrackFromScanned({
+          path: record.path,
+          name: record.name,
+          ext: record.ext,
+          kind: record.kind,
+          size: record.size,
+        });
+        const nextIndex = queue.length;
+        setQueue((prev) => [...prev, track]);
+        setCurrentIndex(nextIndex);
+      }
+      void markLibraryPlayed(record.key);
+    },
+    [queue]
+  );
+
+  const handlePlayNextLibraryMedia = useCallback(
+    (record: LibraryRecord): (() => void) | null => {
+      if (record.kind === 'pdf') return null;
+      const prevQueue = queue.slice();
+      const prevIndex = currentIndex;
+      const track = createTrackFromScanned({
+        path: record.path,
+        name: record.name,
+        ext: record.ext,
+        kind: record.kind,
+        size: record.size,
+      });
+      const existingIdx = prevQueue.findIndex((t) => !t.isRemote && t.path === record.path);
+      if (existingIdx === prevIndex && prevIndex >= 0) return null;
+
+      let nextQueue = prevQueue.slice();
+      let nextCurrentIndex = prevIndex;
+      if (existingIdx >= 0) {
+        const [moved] = nextQueue.splice(existingIdx, 1);
+        if (existingIdx < nextCurrentIndex) nextCurrentIndex -= 1;
+        const insertAt = nextCurrentIndex >= 0 ? nextCurrentIndex + 1 : 0;
+        nextQueue.splice(insertAt, 0, moved);
+      } else {
+        const insertAt = nextCurrentIndex >= 0 ? nextCurrentIndex + 1 : 0;
+        nextQueue.splice(insertAt, 0, track);
+        if (nextCurrentIndex < 0) nextCurrentIndex = 0;
+      }
+      setQueue(nextQueue);
+      setCurrentIndex(nextCurrentIndex);
+      return () => {
+        setQueue(prevQueue);
+        setCurrentIndex(prevIndex);
+      };
+    },
+    [currentIndex, queue]
+  );
+
+  const handleQueueLaterLibraryMedia = useCallback(
+    (record: LibraryRecord): (() => void) | null => {
+      if (record.kind === 'pdf') return null;
+      const prevQueue = queue.slice();
+      const prevIndex = currentIndex;
+      const existingIdx = prevQueue.findIndex((t) => !t.isRemote && t.path === record.path);
+      if (existingIdx >= 0 && existingIdx === prevQueue.length - 1) return null;
+      const track =
+        existingIdx >= 0
+          ? prevQueue[existingIdx]
+          : createTrackFromScanned({
+              path: record.path,
+              name: record.name,
+              ext: record.ext,
+              kind: record.kind,
+              size: record.size,
+            });
+      let nextQueue = prevQueue.slice();
+      let nextCurrentIndex = prevIndex;
+      if (existingIdx >= 0) {
+        if (existingIdx === prevIndex) return null;
+        nextQueue.splice(existingIdx, 1);
+        if (existingIdx < nextCurrentIndex) nextCurrentIndex -= 1;
+      }
+      nextQueue.push(track);
+      if (nextCurrentIndex < 0) nextCurrentIndex = 0;
+      setQueue(nextQueue);
+      setCurrentIndex(nextCurrentIndex);
+      return () => {
+        setQueue(prevQueue);
+        setCurrentIndex(prevIndex);
+      };
+    },
+    [currentIndex, queue]
+  );
+
+  const handleOpenLibraryPdf = useCallback(async (record: LibraryRecord): Promise<boolean> => {
+    if (!window.sapira?.readApprovedPdf) return false;
+    const loaded = await window.sapira.readApprovedPdf(record.path);
+    if (!loaded) return false;
+    setPdfSource({
+      name: loaded.name,
+      key: loaded.path,
+      data: loaded.data,
+    });
+    setPdfOpen(true);
+    return true;
+  }, []);
+
+  const handlePlayPodcastEpisode = useCallback(
+    (show: PodcastShow, episode: PodcastEpisode) => {
+      handleOpenStreamSubmit({
+        url: episode.audioUrl,
+        title: episode.title,
+        kind: 'audio',
+        artist: show.title || show.author,
+        coverUrl: episode.artworkUrl || show.artworkUrl || undefined,
+        duration: episode.durationSec > 0 ? episode.durationSec : undefined,
+        source: 'podcast',
+      });
+    },
+    [handleOpenStreamSubmit]
+  );
+
+  const handleQueuePodcastEpisode = useCallback(
+    (show: PodcastShow, episode: PodcastEpisode) => {
+      const track = buildStreamTrack({
+        url: episode.audioUrl,
+        title: episode.title,
+        kind: 'audio',
+        artist: show.title || show.author,
+        coverUrl: episode.artworkUrl || show.artworkUrl || undefined,
+        duration: episode.durationSec > 0 ? episode.durationSec : undefined,
+        source: 'podcast',
+      });
+      if (!track) return;
+      appendTracks([track]);
+      showOsd(`Queued "${episode.title}"`);
+    },
+    [appendTracks, buildStreamTrack, showOsd]
+  );
+
+  useEffect(() => {
+    if (isPlaying && currentTrack && !currentTrack.isRemote && currentTrack.path) {
+      void markLibraryPlayed(currentTrack.path);
+    }
+  }, [currentTrack, isPlaying]);
+
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -2713,6 +2867,7 @@ export function App() {
           isVideoMode={isVideoMode}
           isTranscoding={isTranscoding}
           alwaysOnTop={alwaysOnTop}
+          libraryOpen={libraryOpen}
           queueCount={queue.length}
           queueOpen={queueOpen}
           queuePinned={isQueueDocked}
@@ -2722,10 +2877,13 @@ export function App() {
           language={settings.language}
           theme={settings.theme}
           onSwitchSourceMode={handleSwitchSourceMode}
+          onOpenPodcast={() => setPodcastOpen(true)}
+          isPodcastActive={currentTrack?.remoteSource === 'podcast'}
           onOpenCinemaCatalog={() => setCinemaCatalogOpen(true)}
           onOpenCommandPalette={handleOpenCommandPalette}
           onOpenFiles={handleOpenFiles}
           onOpenFolder={handleOpenFolder}
+          onOpenLibrary={() => setLibraryOpen(true)}
           onOpenStream={handleOpenStreamModal}
           onOpenMediaInfo={handleOpenMediaInfoModal}
           onOpenLocalEditor={() => {
@@ -3100,8 +3258,8 @@ export function App() {
             lastStation={lastStation}
             onOpenFiles={handleOpenFiles}
             onOpenFolder={handleOpenFolder}
+            onOpenLibrary={() => setLibraryOpen(true)}
             onOpenStream={() => setStreamModalOpen(true)}
-            onOpenLibrary={() => setQueueOpen(true)}
             onResumeRecent={handlePlayRecent}
             onPlayLastStation={(st) =>
               handleOpenStreamSubmit({
@@ -3353,6 +3511,41 @@ export function App() {
       />
 
       <Suspense fallback={null}>
+        {podcastOpen && (
+          <PodcastModal
+            open={podcastOpen}
+            language={settings.language}
+            activeStreamUrl={currentTrack?.remoteSource === 'podcast' ? currentTrack.url : null}
+            isPlaying={isPlaying}
+            onClose={() => setPodcastOpen(false)}
+            onPlayEpisode={handlePlayPodcastEpisode}
+            onQueueEpisode={handleQueuePodcastEpisode}
+          />
+        )}
+
+        {libraryOpen && (
+          <LibraryModal
+            open={libraryOpen}
+            language={settings.language}
+            queue={queue}
+            currentIndex={currentIndex}
+            isPlaying={isPlaying}
+            playlists={playlists}
+            onClose={() => setLibraryOpen(false)}
+            onOpenQueue={() => setQueueOpen(true)}
+            onPlayLibraryMedia={handlePlayLibraryMedia}
+            onPlayNextLibraryMedia={handlePlayNextLibraryMedia}
+            onQueueLaterLibraryMedia={handleQueueLaterLibraryMedia}
+            onOpenLibraryPdf={handleOpenLibraryPdf}
+            onPlayPlaylist={(pl, replaceQueue) => {
+              if (replaceQueue) handlePlayPlaylist(pl.id, 0);
+              else handleAppendPlaylistToQueue(pl.id);
+            }}
+            onImportM3u={() => void handleImportPlaylist()}
+            onExportM3u={(pl) => void handleExportPlaylist(pl.id)}
+          />
+        )}
+
         {commandPaletteOpen && (
           <CommandPalette
             open={commandPaletteOpen}
@@ -3366,6 +3559,8 @@ export function App() {
             onPlayRecent={handlePlayRecent}
             onOpenFiles={handleOpenFiles}
             onOpenFolder={handleOpenFolder}
+            onOpenLibrary={() => setLibraryOpen(true)}
+            onOpenPodcast={() => setPodcastOpen(true)}
             onOpenStream={() => setStreamModalOpen(true)}
             onOpenLocalEditor={() => {
               if (currentTrack && canEditLocalTrack(currentTrack) && mediaRef.current) {

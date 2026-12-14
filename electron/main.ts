@@ -169,6 +169,13 @@ function mediaApprovalFile() {
   return path.join(app.getPath('userData'), 'approved-media.json');
 }
 
+function libraryStoreFile() {
+  return path.join(app.getPath('userData'), 'sapira-library.json');
+}
+
+let libraryWriteChain: Promise<void> = Promise.resolve();
+const approvedLibraryFolders = new Set<string>();
+
 async function restoreMediaApprovals(): Promise<void> {
   try {
     const raw = await fs.promises.readFile(mediaApprovalFile(), 'utf8');
@@ -264,6 +271,101 @@ function inspectSingleFile(filePath: string): ScannedMediaFile | null {
   } catch {
     return null;
   }
+}
+
+function approveFilePath(filePath: string): boolean {
+  const resolved = path.resolve(filePath);
+  const key = normalizePathKey(resolved);
+  let canonical: string;
+  try {
+    canonical = fs.realpathSync(resolved);
+  } catch {
+    return false;
+  }
+  const existing = approvedMedia.get(key);
+  if (!existing || !sameFilePath(existing, canonical)) {
+    approvedMedia.set(key, canonical);
+    return true;
+  }
+  return false;
+}
+
+interface ScannedPdfFile {
+  path: string;
+  name: string;
+  size: number;
+}
+
+function collectLibraryFromPaths(
+  inputPaths: string[],
+  maxDepth = 8,
+  maxItems = 2000
+): { media: ScannedMediaFile[]; pdfs: ScannedPdfFile[]; limitReached: boolean } {
+  const media: ScannedMediaFile[] = [];
+  const pdfs: ScannedPdfFile[] = [];
+  const seen = new Set<string>();
+  let approvalsChanged = false;
+  let limitReached = false;
+
+  const walk = (targetPath: string, depth: number) => {
+    if (media.length + pdfs.length >= maxItems) {
+      limitReached = true;
+      return;
+    }
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(targetPath);
+    } catch {
+      return;
+    }
+
+    if (stat.isFile()) {
+      const resolved = path.resolve(targetPath);
+      const key = normalizePathKey(resolved);
+      if (seen.has(key)) return;
+      const ext = path.extname(resolved).toLowerCase();
+      if (ext === '.pdf') {
+        if (stat.size > 0 && stat.size <= 160 * 1024 * 1024) {
+          if (approveFilePath(resolved)) approvalsChanged = true;
+          seen.add(key);
+          pdfs.push({ path: resolved, name: path.basename(resolved, ext), size: stat.size });
+        }
+        return;
+      }
+      const item = inspectSingleFile(resolved);
+      if (item) {
+        if (approveFilePath(resolved)) approvalsChanged = true;
+        seen.add(key);
+        media.push(item);
+      }
+      return;
+    }
+
+    if (stat.isDirectory() && depth < maxDepth) {
+      let entries: string[];
+      try {
+        entries = fs.readdirSync(targetPath).sort((a, b) =>
+          a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+        );
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        if (entry.startsWith('.')) continue;
+        walk(path.join(targetPath, entry), depth + 1);
+        if (limitReached) return;
+      }
+    }
+  };
+
+  for (const p of inputPaths) {
+    walk(p, 0);
+    if (limitReached) break;
+  }
+  if (approvalsChanged) {
+    persistMediaApprovalsAsync();
+  }
+  return { media, pdfs, limitReached };
 }
 
 function collectMediaFromPaths(inputPaths: string[], maxDepth = 3): ScannedMediaFile[] {
@@ -663,6 +765,152 @@ function registerIpcHandlers() {
     return { path: folderPath, name: path.basename(folderPath) || folderPath, items: collectMediaFromPaths([folderPath]) };
   });
 
+  handleTrustedIpc('dialog:openLibraryFiles', async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Add Files to Sapira Library',
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        {
+          name: 'All Library Files',
+          extensions: [...videoExtsNoDot, ...audioExtsNoDot, ...imageExtsNoDot, 'pdf'],
+        },
+        { name: 'Audio', extensions: audioExtsNoDot },
+        { name: 'Video', extensions: videoExtsNoDot },
+        { name: 'Images', extensions: imageExtsNoDot },
+        { name: 'PDF Document', extensions: ['pdf'] },
+      ],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { media: [], pdfs: [], limitReached: false };
+    }
+    return collectLibraryFromPaths(result.filePaths, 0, 2000);
+  });
+
+  handleTrustedIpc('dialog:openLibraryFolder', async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Add Folder to Sapira Library',
+      properties: ['openDirectory'],
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    const folderPath = result.filePaths[0];
+    approvedLibraryFolders.add(path.resolve(folderPath));
+    const collected = collectLibraryFromPaths([folderPath], 8, 2000);
+    return {
+      path: folderPath,
+      name: path.basename(folderPath) || folderPath,
+      ...collected,
+    };
+  });
+
+  handleTrustedIpc('library:load', async () => {
+    try {
+      const raw = await fs.promises.readFile(libraryStoreFile(), 'utf8');
+      const parsed = JSON.parse(raw) as {
+        records?: unknown[];
+        order?: unknown[];
+        folders?: Array<{ path?: string; name?: string }>;
+      };
+      const records = Array.isArray(parsed.records) ? parsed.records : [];
+      const order = Array.isArray(parsed.order)
+        ? parsed.order.filter((k): k is string => typeof k === 'string')
+        : [];
+      const folders = Array.isArray(parsed.folders)
+        ? parsed.folders.filter(
+            (f): f is { path: string; name: string } =>
+              Boolean(f) &&
+              typeof f.path === 'string' &&
+              path.isAbsolute(f.path) &&
+              typeof f.name === 'string'
+          )
+        : [];
+
+      let approvalsChanged = false;
+      for (const f of folders) {
+        approvedLibraryFolders.add(path.resolve(f.path));
+      }
+      for (const rec of records) {
+        const recPath = (rec as { path?: unknown })?.path;
+        if (typeof recPath === 'string' && path.isAbsolute(recPath)) {
+          if (approveFilePath(recPath)) approvalsChanged = true;
+        }
+      }
+      if (approvalsChanged) persistMediaApprovalsAsync();
+
+      return { records, order, folders };
+    } catch {
+      return { records: [], order: [], folders: [] };
+    }
+  });
+
+  handleTrustedIpc(
+    'library:save',
+    async (
+      _event,
+      payload: {
+        records: unknown[];
+        order: string[];
+        folders: Array<{ path: string; name: string }>;
+      }
+    ) => {
+      if (!payload || !Array.isArray(payload.records) || !Array.isArray(payload.order)) {
+        return false;
+      }
+      const safeRecords = payload.records
+        .filter((rec) => {
+          const p = (rec as { path?: unknown })?.path;
+          return typeof p === 'string' && path.isAbsolute(p) && Boolean(authorizedMediaPath(p));
+        })
+        .slice(0, 10000);
+      const safeFolders = (Array.isArray(payload.folders) ? payload.folders : [])
+        .filter(
+          (f): f is { path: string; name: string } =>
+            Boolean(f) &&
+            typeof f.path === 'string' &&
+            typeof f.name === 'string' &&
+            path.isAbsolute(f.path) &&
+            approvedLibraryFolders.has(path.resolve(f.path))
+        )
+        .slice(0, 200);
+      const safeOrder = payload.order
+        .filter((k): k is string => typeof k === 'string')
+        .slice(0, 10000);
+      const snapshot = JSON.stringify({
+        version: 1,
+        records: safeRecords,
+        order: safeOrder,
+        folders: safeFolders,
+      });
+      const target = libraryStoreFile();
+      const tmp = `${target}.tmp`;
+      libraryWriteChain = libraryWriteChain
+        .catch(() => {})
+        .then(async () => {
+          await fs.promises.writeFile(tmp, snapshot, { mode: 0o600 });
+          await fs.promises.rename(tmp, target);
+        });
+      try {
+        await libraryWriteChain;
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  );
+
+  handleTrustedIpc('library:rescanFolders', async (_event, folderPaths: string[]) => {
+    if (!Array.isArray(folderPaths) || folderPaths.length === 0) {
+      return { media: [], pdfs: [], limitReached: false };
+    }
+    const validFolders = folderPaths
+      .filter((p): p is string => typeof p === 'string' && path.isAbsolute(p))
+      .map((p) => path.resolve(p))
+      .filter((p) => approvedLibraryFolders.has(p));
+    if (validFolders.length === 0) {
+      return { media: [], pdfs: [], limitReached: false };
+    }
+    return collectLibraryFromPaths(validFolders, 8, 2000);
+  });
+
   handleTrustedIpc('media:inspectDroppedPaths', async (_event, paths: string[]) => {
     if (!Array.isArray(paths)) return [];
     const validPaths = paths.filter((p): p is string => typeof p === 'string' && p.length > 0);
@@ -871,6 +1119,7 @@ function registerIpcHandlers() {
     try {
       const stat = await fs.promises.stat(pdfPath);
       if (!stat.isFile() || stat.size === 0 || stat.size > 160 * 1024 * 1024) return null;
+      if (approveFilePath(pdfPath)) persistMediaApprovalsAsync();
       const buf = await fs.promises.readFile(pdfPath);
       return {
         path: pdfPath,
@@ -879,6 +1128,114 @@ function registerIpcHandlers() {
       };
     } catch {
       return null;
+    }
+  });
+
+  handleTrustedIpc('pdf:readApproved', async (_event, pdfPath: string) => {
+    if (typeof pdfPath !== 'string' || path.extname(pdfPath).toLowerCase() !== '.pdf') return null;
+    const authorized = authorizedMediaPath(pdfPath);
+    if (!authorized) return null;
+    try {
+      const stat = await fs.promises.stat(authorized);
+      if (!stat.isFile() || stat.size === 0 || stat.size > 160 * 1024 * 1024) return null;
+      const buf = await fs.promises.readFile(authorized);
+      return {
+        path: authorized,
+        name: path.basename(authorized),
+        data: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+      };
+    } catch {
+      return null;
+    }
+  });
+
+  handleTrustedIpc('podcast:fetchFeed', async (_event, feedUrl: string) => {
+    const isBlockedHost = (hostname: string): boolean => {
+      const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      return (
+        !host ||
+        host === 'localhost' ||
+        host === '0.0.0.0' ||
+        host === '::1' ||
+        host === '::' ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        /^127\.|^10\.|^192\.168\.|^169\.254\.|^0\.|^172\.(1[6-9]|2\d|3[01])\.|^fc|^fd|^fe80|^::ffff:/i.test(host)
+      );
+    };
+
+    if (typeof feedUrl !== 'string' || !/^https?:\/\//i.test(feedUrl.trim())) {
+      return { ok: false, error: 'Invalid feed URL' };
+    }
+    let currentUrl: URL;
+    try {
+      currentUrl = new URL(feedUrl.trim());
+    } catch {
+      return { ok: false, error: 'Invalid feed URL' };
+    }
+    if (isBlockedHost(currentUrl.hostname)) {
+      return { ok: false, error: 'Private network URLs are not allowed' };
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      let res: Response | null = null;
+      for (let hop = 0; hop < 5; hop++) {
+        res = await fetch(currentUrl.toString(), {
+          signal: controller.signal,
+          redirect: 'manual',
+          headers: {
+            'User-Agent': `SapiraMediaPlayer/${app.getVersion()} (Podcast RSS)`,
+            Accept: 'application/rss+xml, application/xml, text/xml, application/atom+xml, */*',
+          },
+        });
+        if (res.status >= 300 && res.status < 400) {
+          const loc = res.headers.get('location');
+          if (!loc) return { ok: false, error: `HTTP ${res.status}` };
+          let nextUrl: URL;
+          try {
+            nextUrl = new URL(loc, currentUrl);
+          } catch {
+            return { ok: false, error: 'Invalid redirect URL' };
+          }
+          if (!/^https?:$/i.test(nextUrl.protocol) || isBlockedHost(nextUrl.hostname)) {
+            return { ok: false, error: 'Blocked redirect target' };
+          }
+          currentUrl = nextUrl;
+          continue;
+        }
+        break;
+      }
+      if (!res || !res.ok) {
+        return { ok: false, error: `HTTP ${res?.status ?? 0}` };
+      }
+      const reader = res.body?.getReader();
+      if (!reader) {
+        const text = await res.text();
+        return { ok: true, xml: text.slice(0, 4 * 1024 * 1024) };
+      }
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      const maxBytes = 4 * 1024 * 1024;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          total += value.byteLength;
+          if (total > maxBytes) {
+            await reader.cancel().catch(() => {});
+            break;
+          }
+          chunks.push(value);
+        }
+      }
+      const merged = Buffer.concat(chunks);
+      return { ok: true, xml: merged.toString('utf8') };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Fetch failed' };
+    } finally {
+      clearTimeout(timer);
     }
   });
 

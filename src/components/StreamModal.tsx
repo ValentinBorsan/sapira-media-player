@@ -50,7 +50,7 @@ export interface StreamLaunchOptions {
   artist?: string;
   coverUrl?: string;
   forceHls?: boolean;
-  source?: 'jamendo';
+  source?: 'jamendo' | 'podcast';
   licenseUrl?: string;
   licenseType?: string;
   pageUrl?: string;

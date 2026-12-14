@@ -134,10 +134,27 @@ export interface MediaTrack {
   remoteFallbacks?: string[];
   remoteCountry?: string;
   /** On-demand catalog source (finite tracks, not live radio). */
-  remoteSource?: 'jamendo';
+  remoteSource?: 'jamendo' | 'podcast';
   remoteLicenseUrl?: string;
   remoteLicenseType?: string;
   remotePageUrl?: string;
+}
+
+export interface ScannedPdfFile {
+  path: string;
+  name: string;
+  size: number;
+}
+
+export interface ScannedLibraryBatch {
+  media: ScannedMediaFile[];
+  pdfs: ScannedPdfFile[];
+  limitReached: boolean;
+}
+
+export interface ScannedLibraryFolder extends ScannedLibraryBatch {
+  path: string;
+  name: string;
 }
 
 export interface SapiraBridge {
@@ -148,6 +165,19 @@ export interface SapiraBridge {
   openUpdate: () => Promise<void>;
   openFiles: () => Promise<ScannedMediaFile[]>;
   openFolder: () => Promise<ScannedFolder | null>;
+  openLibraryFiles: () => Promise<ScannedLibraryBatch>;
+  openLibraryFolder: () => Promise<ScannedLibraryFolder | null>;
+  loadLibrary: () => Promise<{
+    records: unknown[];
+    order: string[];
+    folders: Array<{ path: string; name: string }>;
+  }>;
+  saveLibrary: (payload: {
+    records: unknown[];
+    order: string[];
+    folders: Array<{ path: string; name: string }>;
+  }) => Promise<boolean>;
+  rescanLibraryFolders: (folderPaths: string[]) => Promise<ScannedLibraryBatch>;
   inspectDroppedMedia: () => Promise<ScannedMediaFile[]>;
   toMediaUrl: (filePath: string) => string;
   probeMedia: (filePath: string) => Promise<MediaProbeResult>;
@@ -173,6 +203,8 @@ export interface SapiraBridge {
   findSubtitleForVideo: (videoPath: string) => Promise<SubtitleFilePayload | null>;
   openLyrics: () => Promise<SubtitleFilePayload | null>;
   openPdf: () => Promise<{ path: string; name: string; data: Uint8Array } | null>;
+  readApprovedPdf: (pdfPath: string) => Promise<{ path: string; name: string; data: Uint8Array } | null>;
+  fetchPodcastFeed: (feedUrl: string) => Promise<{ ok: boolean; xml?: string; error?: string }>;
   findLyricsForAudio: (audioPath: string) => Promise<SubtitleFilePayload | null>;
   saveEditedImage: (payload: { data: Uint8Array; name: string; format: 'png' | 'jpg' | 'webp' }) => Promise<boolean>;
   saveScreenshot: (payload: {
