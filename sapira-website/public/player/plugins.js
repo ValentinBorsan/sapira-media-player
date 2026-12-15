@@ -12,6 +12,9 @@
     SPECTRUM_RACK: "org.sapira.spectrum-rack",
     SOLARIS: "org.sapira.solaris-theme",
     STUDIO_CONSOLE: "org.sapira.studio-console",
+    WEB_FOCUS: "org.sapira.web-focus",
+    WEB_CREATIVE: "org.sapira.web-creative-feed",
+    UI_SFX: "org.sapira.ui-sfx",
   };
 
   const DEFAULT_ENABLED = {
@@ -20,6 +23,9 @@
     [IDS.SPECTRUM_RACK]: false,
     [IDS.SOLARIS]: false,
     [IDS.STUDIO_CONSOLE]: false,
+    [IDS.WEB_FOCUS]: false,
+    [IDS.WEB_CREATIVE]: false,
+    [IDS.UI_SFX]: false,
   };
 
   const BLOCKED_COPYRIGHT_TERMS = [
@@ -53,6 +59,25 @@
       policy: "Protecție activă: doar pluginuri declarate legal (CC / domeniu public / surse HTTPS). Pluginurile care implică piraterie, DRM bypass sau platforme comerciale sunt blocate automat.",
       installJson: "+ Încarcă plugin .json",
       openAudiobooks: "Deschide Cărți audio",
+      openFocus: "Deschide Ambient Focus",
+      openCreative: "Deschide Sapira Creative",
+      focusTitle: "Ambient Focus & Pomodoro",
+      focusEyebrow: "EXCLUSIV WEB · SUNET PROCEDURAL",
+      focusMixHint: "Se mixează ușor peste muzica din player sau rulează independent.",
+      focusSounds: { off: "Oprit", rain: "Ploaie fină", ocean: "Valuri oceanice", fire: "Șemineu cald", room: "Cafenea Lo-Fi" },
+      focusVol: "Volum ambient",
+      focusStart: "Pornește",
+      focusPause: "Pauză",
+      focusReset: "Reset",
+      focusDone: "Sesiune Focus finalizată!",
+      crEyebrow: "EXCLUSIV WEB · COMUNITATE",
+      crTitle: "Sapira Creative",
+      crLoading: "Se încarcă selecția Sapira Creative…",
+      crTracksTitle: "Muzică independentă",
+      crPhotosTitle: "Fotografii recente",
+      crNoTracks: "Încă nu sunt piese publicate în Sapira Creative.",
+      crOpenGallery: "Deschide galeria completă ↗",
+      crError: "Nu am putut încărca catalogul Sapira Creative.",
       officialSec: "Pluginuri oficiale Sapira",
       userSec: "Pluginuri instalate de utilizator",
       noUserPlugins: "Nu ai încărcat încă niciun plugin .json personalizat.",
@@ -96,6 +121,21 @@
           tag: "Bară redare & volum · Opțional",
           desc: "Transformă bara de redare și faderul de volum într-o consolă de studio anodizată.",
         },
+        [IDS.WEB_FOCUS]: {
+          name: "Ambient Focus & Pomodoro",
+          tag: "Exclusiv Web · Opțional",
+          desc: "Generator procedural de ploaie, valuri, șemineu sau cafenea mixabil peste muzică + cronometru Pomodoro 25/5 min.",
+        },
+        [IDS.WEB_CREATIVE]: {
+          name: "Sapira Creative Feed",
+          tag: "Exclusiv Web · Comunitate",
+          desc: "Redă direct în Web Player muzica independentă și explorează fotografiile curatoriate din Sapira Creative.",
+        },
+        [IDS.UI_SFX]: {
+          name: "Tactile UI SFX",
+          tag: "Efecte sonore UI · Opțional",
+          desc: "Sunete tactile subtile de studio (Web Audio) la click-uri, selecții, comutatoare, play/pauză și slidere.",
+        },
       },
     },
     en: {
@@ -104,6 +144,25 @@
       policy: "Active guard: only legal, declarative plugins (CC / public domain / HTTPS sources) are allowed. Piracy, DRM bypass, or commercial platform scrapers are blocked automatically.",
       installJson: "+ Load .json plugin",
       openAudiobooks: "Open Audiobooks",
+      openFocus: "Open Ambient Focus",
+      openCreative: "Open Sapira Creative",
+      focusTitle: "Ambient Focus & Pomodoro",
+      focusEyebrow: "WEB-ONLY · PROCEDURAL SOUND",
+      focusMixHint: "Blends gently over your player music or runs standalone.",
+      focusSounds: { off: "Off", rain: "Soft Rain", ocean: "Ocean Swell", fire: "Warm Fireplace", room: "Lo-Fi Café" },
+      focusVol: "Ambient level",
+      focusStart: "Start",
+      focusPause: "Pause",
+      focusReset: "Reset",
+      focusDone: "Focus session complete!",
+      crEyebrow: "WEB-ONLY · COMMUNITY",
+      crTitle: "Sapira Creative",
+      crLoading: "Loading Sapira Creative catalog…",
+      crTracksTitle: "Independent Music",
+      crPhotosTitle: "Recent Photography",
+      crNoTracks: "No independent tracks published yet.",
+      crOpenGallery: "Open full gallery ↗",
+      crError: "Could not load Sapira Creative catalog.",
       officialSec: "Official Sapira Plugins",
       userSec: "User-installed Plugins",
       noUserPlugins: "No custom .json plugins installed yet.",
@@ -147,6 +206,21 @@
           tag: "Playback & Volume · Optional",
           desc: "Transforms the playback bar and volume slider into an anodized studio console deck.",
         },
+        [IDS.WEB_FOCUS]: {
+          name: "Ambient Focus & Pomodoro",
+          tag: "Web-only · Optional",
+          desc: "Procedural rain, ocean waves, fireplace, or lo-fi room soundscapes mixable over music + 25/5 Pomodoro timer.",
+        },
+        [IDS.WEB_CREATIVE]: {
+          name: "Sapira Creative Feed",
+          tag: "Web-only · Community",
+          desc: "Stream independent tracks and browse curated photography from Sapira Creative right inside the Web Player.",
+        },
+        [IDS.UI_SFX]: {
+          name: "Tactile UI SFX",
+          tag: "UI Sound Effects · Optional",
+          desc: "Subtle procedural studio sound effects (Web Audio) on clicks, selections, toggles, play/pause, and sliders.",
+        },
       },
     },
     it: {
@@ -155,6 +229,25 @@
       policy: "Protezione attiva: sono ammessi solo plugin dichiarativi legali (CC / dominio pubblico / HTTPS). Pirateria, bypass DRM o piattaforme commerciali sono bloccati automaticamente.",
       installJson: "+ Carica plugin .json",
       openAudiobooks: "Apri Audiolibri",
+      openFocus: "Apri Ambient Focus",
+      openCreative: "Apri Sapira Creative",
+      focusTitle: "Ambient Focus & Pomodoro",
+      focusEyebrow: "SOLO WEB · SUONO PROCEDURALE",
+      focusMixHint: "Si fonde dolcemente con la musica del player o funziona da solo.",
+      focusSounds: { off: "Spento", rain: "Pioggia lieve", ocean: "Onde oceaniche", fire: "Camino caldo", room: "Caffè Lo-Fi" },
+      focusVol: "Volume ambiente",
+      focusStart: "Avvia",
+      focusPause: "Pausa",
+      focusReset: "Reset",
+      focusDone: "Sessione Focus completata!",
+      crEyebrow: "SOLO WEB · COMMUNITY",
+      crTitle: "Sapira Creative",
+      crLoading: "Caricamento catalogo Sapira Creative…",
+      crTracksTitle: "Musica indipendente",
+      crPhotosTitle: "Fotografie recenti",
+      crNoTracks: "Nessun brano indipendente pubblicato finora.",
+      crOpenGallery: "Apri galleria completa ↗",
+      crError: "Impossibile caricare il catalogo Sapira Creative.",
       officialSec: "Plugin ufficiali Sapira",
       userSec: "Plugin installati dall'utente",
       noUserPlugins: "Nessun plugin .json personalizzato installato.",
@@ -197,6 +290,21 @@
           name: "Studio Console Dock",
           tag: "Barra e volume · Opzionale",
           desc: "Trasforma la barra di riproduzione e il volume in una console da studio anodizzata.",
+        },
+        [IDS.WEB_FOCUS]: {
+          name: "Ambient Focus & Pomodoro",
+          tag: "Solo Web · Opzionale",
+          desc: "Suoni procedurali di pioggia, oceano, camino o caffè mixabili sulla musica + timer Pomodoro 25/5 min.",
+        },
+        [IDS.WEB_CREATIVE]: {
+          name: "Sapira Creative Feed",
+          tag: "Solo Web · Community",
+          desc: "Ascolta i brani indipendenti e sfoglia le fotografie curate di Sapira Creative direttamente nel Web Player.",
+        },
+        [IDS.UI_SFX]: {
+          name: "Tactile UI SFX",
+          tag: "Effetti sonori UI · Opzionale",
+          desc: "Sottili effetti sonori tattili da studio (Web Audio) su clic, selezioni, interruttori, play/pausa e slider.",
         },
       },
     },
@@ -406,6 +514,8 @@
     } else {
       delete root.dataset.pluginDock;
     }
+    syncFocusWidget();
+    syncUiSfxRuntime();
     core.invalidateVizColors?.();
   }
 
@@ -798,6 +908,28 @@
       };
       actions.append(abBtn);
     }
+    if (store.enabled[IDS.WEB_FOCUS]) {
+      const fBtn = document.createElement("button");
+      fBtn.type = "button";
+      fBtn.className = "sp-btn";
+      fBtn.textContent = d.openFocus;
+      fBtn.onclick = () => {
+        dlg.close();
+        openFocusDialog();
+      };
+      actions.append(fBtn);
+    }
+    if (store.enabled[IDS.WEB_CREATIVE]) {
+      const cBtn = document.createElement("button");
+      cBtn.type = "button";
+      cBtn.className = "sp-btn";
+      cBtn.textContent = d.openCreative;
+      cBtn.onclick = () => {
+        dlg.close();
+        openCreativeFeedDialog();
+      };
+      actions.append(cBtn);
+    }
     body.append(actions);
 
     const offLabel = document.createElement("div");
@@ -808,7 +940,7 @@
     const grid = document.createElement("div");
     grid.className = "sp-grid";
 
-    for (const id of [IDS.ANALOG_VU, IDS.LIBRIVOX, IDS.SPECTRUM_RACK, IDS.SOLARIS, IDS.STUDIO_CONSOLE]) {
+    for (const id of [IDS.ANALOG_VU, IDS.LIBRIVOX, IDS.SPECTRUM_RACK, IDS.SOLARIS, IDS.STUDIO_CONSOLE, IDS.UI_SFX, IDS.WEB_FOCUS, IDS.WEB_CREATIVE]) {
       const info = d.plugins[id];
       const on = Boolean(store.enabled[id]);
       const card = document.createElement("div");
@@ -858,6 +990,26 @@
           setPluginScene(sceneKey);
           dlg.close();
           core.showToast?.(info.name, "info", 1800);
+        };
+        card.append(useBtn);
+      } else if (on && id === IDS.WEB_FOCUS) {
+        const useBtn = document.createElement("button");
+        useBtn.type = "button";
+        useBtn.className = "sp-btn";
+        useBtn.textContent = d.openFocus;
+        useBtn.onclick = () => {
+          dlg.close();
+          openFocusDialog();
+        };
+        card.append(useBtn);
+      } else if (on && id === IDS.WEB_CREATIVE) {
+        const useBtn = document.createElement("button");
+        useBtn.type = "button";
+        useBtn.className = "sp-btn";
+        useBtn.textContent = d.openCreative;
+        useBtn.onclick = () => {
+          dlg.close();
+          openCreativeFeedDialog();
         };
         card.append(useBtn);
       }
@@ -1160,6 +1312,663 @@
     if (!abBooks.length && !abLoading) loadLibriVoxCatalog("");
   }
 
+  // ── Web-Only Plugin 1: Ambient Focus & Pomodoro ──
+  const focusState = {
+    mode: "off", // off | rain | ocean | fire | room
+    volume: 0.28,
+    durationSec: 25 * 60,
+    remainingSec: 25 * 60,
+    running: false,
+    timerId: 0,
+    ctx: null,
+    nodes: [],
+    gainNode: null,
+  };
+  let focusDialog = null;
+  let focusPill = null;
+
+  function fmtClock(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  }
+
+  function stopAmbientAudio() {
+    for (const n of focusState.nodes) {
+      try { n.stop?.(); } catch {}
+      try { n.disconnect?.(); } catch {}
+    }
+    focusState.nodes = [];
+    focusState.gainNode = null;
+  }
+
+  function playFocusChime() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = focusState.ctx || new Ctx();
+      focusState.ctx = ctx;
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      const now = ctx.currentTime;
+      [523.25, 659.25, 783.99].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+        g.gain.setValueAtTime(0.0001, now + idx * 0.14);
+        g.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.14 + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.85);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now + idx * 0.14);
+        osc.stop(now + idx * 0.14 + 0.9);
+      });
+    } catch {}
+  }
+
+  function startAmbientAudio(mode) {
+    stopAmbientAudio();
+    if (mode === "off") return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = focusState.ctx || new Ctx();
+      focusState.ctx = ctx;
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+
+      const bufferSize = ctx.sampleRate * 3;
+      const buffer = ctx.createBuffer(2, bufferSize, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const out = buffer.getChannelData(ch);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          if (mode === "ocean" || mode === "fire") {
+            lastOut = (lastOut + 0.02 * white) / 1.02;
+            out[i] = lastOut * 3.1;
+          } else {
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+            b6 = white * 0.115926;
+          }
+        }
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      const master = ctx.createGain();
+      master.gain.value = focusState.volume * 0.55;
+
+      if (mode === "rain") {
+        filter.type = "bandpass";
+        filter.frequency.value = 1450;
+        filter.Q.value = 0.65;
+        src.connect(filter).connect(master).connect(ctx.destination);
+        focusState.nodes = [src, filter, master];
+      } else if (mode === "ocean") {
+        filter.type = "lowpass";
+        filter.frequency.value = 460;
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.frequency.value = 0.11;
+        lfoGain.gain.value = 220;
+        lfo.connect(lfoGain).connect(filter.frequency);
+        lfo.start();
+        src.connect(filter).connect(master).connect(ctx.destination);
+        focusState.nodes = [src, lfo, lfoGain, filter, master];
+      } else if (mode === "fire") {
+        filter.type = "lowpass";
+        filter.frequency.value = 260;
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.frequency.value = 1.8;
+        lfoGain.gain.value = 65;
+        lfo.connect(lfoGain).connect(filter.frequency);
+        lfo.start();
+        src.connect(filter).connect(master).connect(ctx.destination);
+        focusState.nodes = [src, lfo, lfoGain, filter, master];
+      } else {
+        filter.type = "bandpass";
+        filter.frequency.value = 620;
+        filter.Q.value = 0.9;
+        src.connect(filter).connect(master).connect(ctx.destination);
+        focusState.nodes = [src, filter, master];
+      }
+
+      focusState.gainNode = master;
+      src.start();
+    } catch {}
+  }
+
+  function updateFocusPillText() {
+    if (!focusPill) return;
+    const d = dict();
+    const tEl = focusPill.querySelector(".sp-focus-time");
+    const mEl = focusPill.querySelector(".sp-focus-mode");
+    if (tEl) tEl.textContent = fmtClock(focusState.remainingSec);
+    if (mEl) mEl.textContent = focusState.mode === "off" ? "Focus" : d.focusSounds[focusState.mode];
+    focusPill.classList.toggle("is-active", focusState.running || focusState.mode !== "off");
+  }
+
+  function toggleFocusTimer() {
+    if (focusState.running) {
+      focusState.running = false;
+      clearInterval(focusState.timerId);
+      focusState.timerId = 0;
+    } else {
+      if (focusState.remainingSec <= 0) focusState.remainingSec = focusState.durationSec;
+      focusState.running = true;
+      focusState.timerId = setInterval(() => {
+        focusState.remainingSec = Math.max(0, focusState.remainingSec - 1);
+        updateFocusPillText();
+        const dlgClock = focusDialog?.querySelector(".sp-focus-clock");
+        if (dlgClock) dlgClock.textContent = fmtClock(focusState.remainingSec);
+        if (focusState.remainingSec <= 0) {
+          focusState.running = false;
+          clearInterval(focusState.timerId);
+          focusState.timerId = 0;
+          playFocusChime();
+          core.showToast?.(dict().focusDone, "info", 3200);
+          if (focusDialog?.open) renderFocusDialog();
+          updateFocusPillText();
+        }
+      }, 1000);
+    }
+    updateFocusPillText();
+    if (focusDialog?.open) renderFocusDialog();
+  }
+
+  function syncFocusWidget() {
+    const enabled = Boolean(store.enabled[IDS.WEB_FOCUS]);
+    if (!enabled) {
+      stopAmbientAudio();
+      focusState.mode = "off";
+      if (focusState.running) {
+        focusState.running = false;
+        clearInterval(focusState.timerId);
+        focusState.timerId = 0;
+      }
+      if (focusPill) {
+        focusPill.remove();
+        focusPill = null;
+      }
+      if (focusDialog?.open) focusDialog.close();
+      return;
+    }
+    if (!focusPill) {
+      focusPill = document.createElement("button");
+      focusPill.type = "button";
+      focusPill.className = "sp-focus-pill";
+      const dot = document.createElement("span");
+      dot.className = "sp-focus-dot";
+      const modeSpan = document.createElement("span");
+      modeSpan.className = "sp-focus-mode";
+      const timeSpan = document.createElement("span");
+      timeSpan.className = "sp-focus-time";
+      focusPill.append(dot, modeSpan, timeSpan);
+      focusPill.onclick = () => openFocusDialog();
+      document.body.append(focusPill);
+    }
+    updateFocusPillText();
+  }
+
+  function ensureFocusDialog() {
+    if (focusDialog) return focusDialog;
+    focusDialog = document.createElement("dialog");
+    focusDialog.className = "sp-dialog sp-dialog-compact";
+    focusDialog.addEventListener("click", (e) => {
+      if (e.target === focusDialog) focusDialog.close();
+    });
+    document.body.appendChild(focusDialog);
+    return focusDialog;
+  }
+
+  function renderFocusDialog() {
+    const dlg = ensureFocusDialog();
+    const d = dict();
+    dlg.replaceChildren();
+
+    const shell = document.createElement("div");
+    shell.className = "sp-shell";
+
+    const head = document.createElement("div");
+    head.className = "sp-head";
+    const headText = document.createElement("div");
+    const eye = document.createElement("div");
+    eye.className = "sp-eyebrow";
+    eye.textContent = d.focusEyebrow;
+    const h2 = document.createElement("h2");
+    h2.className = "sp-title";
+    h2.textContent = d.focusTitle;
+    headText.append(eye, h2);
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "sp-close";
+    closeBtn.textContent = "×";
+    closeBtn.onclick = () => dlg.close();
+    head.append(headText, closeBtn);
+
+    const body = document.createElement("div");
+    body.className = "sp-body";
+
+    const hint = document.createElement("div");
+    hint.className = "sp-policy";
+    hint.textContent = d.focusMixHint;
+    body.append(hint);
+
+    const soundGrid = document.createElement("div");
+    soundGrid.className = "sp-sound-grid";
+    for (const key of ["off", "rain", "ocean", "fire", "room"]) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `sp-sound-chip${focusState.mode === key ? " is-active" : ""}`;
+      btn.textContent = d.focusSounds[key];
+      btn.onclick = () => {
+        focusState.mode = key;
+        startAmbientAudio(key);
+        updateFocusPillText();
+        renderFocusDialog();
+      };
+      soundGrid.append(btn);
+    }
+    body.append(soundGrid);
+
+    const volRow = document.createElement("div");
+    volRow.className = "sp-vol-row";
+    const volLbl = document.createElement("span");
+    volLbl.textContent = `${d.focusVol}: ${Math.round(focusState.volume * 100)}%`;
+    const volRange = document.createElement("input");
+    volRange.type = "range";
+    volRange.min = "0";
+    volRange.max = "100";
+    volRange.value = String(Math.round(focusState.volume * 100));
+    volRange.oninput = () => {
+      focusState.volume = Number(volRange.value) / 100;
+      volLbl.textContent = `${d.focusVol}: ${volRange.value}%`;
+      if (focusState.gainNode) {
+        focusState.gainNode.gain.value = focusState.volume * 0.55;
+      }
+    };
+    volRow.append(volLbl, volRange);
+    body.append(volRow);
+
+    const pomoBox = document.createElement("div");
+    pomoBox.className = "sp-pomo-box";
+    const clock = document.createElement("div");
+    clock.className = "sp-focus-clock";
+    clock.textContent = fmtClock(focusState.remainingSec);
+
+    const presets = document.createElement("div");
+    presets.className = "sp-actions-row";
+    for (const mins of [25, 15, 5]) {
+      const pbtn = document.createElement("button");
+      pbtn.type = "button";
+      pbtn.className = `sp-btn${focusState.durationSec === mins * 60 ? " is-primary" : ""}`;
+      pbtn.textContent = `${mins} min`;
+      pbtn.onclick = () => {
+        if (focusState.running) toggleFocusTimer();
+        focusState.durationSec = mins * 60;
+        focusState.remainingSec = mins * 60;
+        updateFocusPillText();
+        renderFocusDialog();
+      };
+      presets.append(pbtn);
+    }
+
+    const controls = document.createElement("div");
+    controls.className = "sp-actions-row";
+    const startBtn = document.createElement("button");
+    startBtn.type = "button";
+    startBtn.className = "sp-btn is-primary";
+    startBtn.textContent = focusState.running ? d.focusPause : d.focusStart;
+    startBtn.onclick = () => toggleFocusTimer();
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "sp-btn";
+    resetBtn.textContent = d.focusReset;
+    resetBtn.onclick = () => {
+      if (focusState.running) toggleFocusTimer();
+      focusState.remainingSec = focusState.durationSec;
+      updateFocusPillText();
+      renderFocusDialog();
+    };
+    controls.append(startBtn, resetBtn);
+
+    pomoBox.append(clock, presets, controls);
+    body.append(pomoBox);
+
+    shell.append(head, body);
+    dlg.append(shell);
+  }
+
+  function openFocusDialog() {
+    if (!store.enabled[IDS.WEB_FOCUS]) return;
+    renderFocusDialog();
+    if (!focusDialog.open) focusDialog.showModal();
+  }
+
+  // ── Web-Only Plugin 2: Sapira Creative Feed ──
+  const CREATIVE_API = "https://api.sapiraplayer.com/api/v1/creative/catalog";
+  let crDialog = null;
+  let crCatalog = null;
+  let crLoading = false;
+  let crError = false;
+
+  function pickLoc(field, fallback = "") {
+    if (!field) return fallback;
+    if (typeof field === "string") return field;
+    const lang = getLang();
+    return field[lang] || field.en || field.ro || field.it || fallback;
+  }
+
+  function ensureCreativeDialog() {
+    if (crDialog) return crDialog;
+    crDialog = document.createElement("dialog");
+    crDialog.className = "sp-dialog";
+    crDialog.addEventListener("click", (e) => {
+      if (e.target === crDialog) crDialog.close();
+    });
+    document.body.appendChild(crDialog);
+    return crDialog;
+  }
+
+  async function loadCreativeCatalog() {
+    crLoading = true;
+    crError = false;
+    renderCreativeDialog();
+    try {
+      const res = await fetch(CREATIVE_API, { mode: "cors", cache: "no-store" });
+      if (!res.ok) throw new Error("Catalog fetch failed");
+      crCatalog = await res.json();
+    } catch {
+      crError = true;
+    } finally {
+      crLoading = false;
+      renderCreativeDialog();
+    }
+  }
+
+  function renderCreativeDialog() {
+    const dlg = ensureCreativeDialog();
+    const d = dict();
+    const lang = getLang();
+    const galleryHref = `https://sapiraplayer.com/${lang}/creative/`;
+    dlg.replaceChildren();
+
+    const shell = document.createElement("div");
+    shell.className = "sp-shell";
+
+    const head = document.createElement("div");
+    head.className = "sp-head";
+    const headText = document.createElement("div");
+    const eye = document.createElement("div");
+    eye.className = "sp-eyebrow";
+    eye.textContent = d.crEyebrow;
+    const h2 = document.createElement("h2");
+    h2.className = "sp-title";
+    h2.textContent = d.crTitle;
+    headText.append(eye, h2);
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "sp-close";
+    closeBtn.textContent = "×";
+    closeBtn.onclick = () => dlg.close();
+    head.append(headText, closeBtn);
+
+    const body = document.createElement("div");
+    body.className = "sp-body";
+
+    if (crLoading) {
+      const l = document.createElement("div");
+      l.className = "sp-empty";
+      l.textContent = d.crLoading;
+      body.append(l);
+    } else if (crError) {
+      const err = document.createElement("div");
+      err.className = "sp-empty";
+      err.textContent = d.crError;
+      body.append(err);
+    } else if (crCatalog) {
+      const tracks = Array.isArray(crCatalog.tracks) ? crCatalog.tracks : [];
+      const photos = Array.isArray(crCatalog.photos) ? crCatalog.photos : [];
+
+      const tLbl = document.createElement("div");
+      tLbl.className = "sp-sec-label";
+      tLbl.textContent = d.crTracksTitle;
+      body.append(tLbl);
+
+      if (!tracks.length) {
+        const empty = document.createElement("div");
+        empty.className = "sp-empty";
+        empty.textContent = d.crNoTracks;
+        body.append(empty);
+      } else {
+        const list = document.createElement("div");
+        list.className = "sp-book-list";
+        for (const tr of tracks) {
+          const row = document.createElement("div");
+          row.className = "sp-feed-item";
+          const meta = document.createElement("div");
+          const titleEl = document.createElement("div");
+          titleEl.className = "sp-book-title";
+          titleEl.textContent = pickLoc(tr.title, "Untitled");
+          const subEl = document.createElement("div");
+          subEl.className = "sp-book-sub";
+          subEl.textContent = [tr.author?.name, tr.license].filter(Boolean).join(" · ");
+          meta.append(titleEl, subEl);
+
+          const pbtn = document.createElement("button");
+          pbtn.type = "button";
+          pbtn.className = "sp-btn is-primary";
+          pbtn.textContent = `▶ ${d.play}`;
+          pbtn.onclick = () => {
+            if (tr.audioUrl) {
+              core.addStream(tr.audioUrl, pickLoc(tr.title, "Sapira Creative"), {
+                source: "creative",
+                title: pickLoc(tr.title, "Sapira Creative"),
+                artist: tr.author?.name || "Sapira Creative",
+                artwork: tr.coverUrl || undefined,
+                autoplay: true,
+              });
+              dlg.close();
+            }
+          };
+          row.append(meta, pbtn);
+          list.append(row);
+        }
+        body.append(list);
+      }
+
+      if (photos.length) {
+        const pLbl = document.createElement("div");
+        pLbl.className = "sp-sec-label";
+        pLbl.textContent = d.crPhotosTitle;
+        body.append(pLbl);
+
+        const pGrid = document.createElement("div");
+        pGrid.className = "sp-cr-photos";
+        for (const ph of photos.slice(0, 6)) {
+          const card = document.createElement("a");
+          card.className = "sp-cr-photo";
+          card.href = galleryHref;
+          card.target = "_blank";
+          card.rel = "noopener noreferrer";
+          if (ph.imageUrl) {
+            const img = document.createElement("img");
+            img.src = ph.imageUrl;
+            img.alt = pickLoc(ph.title, "Sapira Creative");
+            img.loading = "lazy";
+            card.append(img);
+          }
+          const cap = document.createElement("div");
+          cap.className = "sp-cr-cap";
+          cap.textContent = `${pickLoc(ph.title, "")}${ph.author?.name ? ` · ${ph.author.name}` : ""}`;
+          card.append(cap);
+          pGrid.append(card);
+        }
+        body.append(pGrid);
+      }
+    }
+
+    const foot = document.createElement("div");
+    foot.className = "sp-actions-row";
+    const galLink = document.createElement("a");
+    galLink.className = "sp-btn";
+    galLink.href = galleryHref;
+    galLink.target = "_blank";
+    galLink.rel = "noopener noreferrer";
+    galLink.textContent = d.crOpenGallery;
+    foot.append(galLink);
+    body.append(foot);
+
+    shell.append(head, body);
+    dlg.append(shell);
+  }
+
+  function openCreativeFeedDialog() {
+    if (!store.enabled[IDS.WEB_CREATIVE]) return;
+    renderCreativeDialog();
+    if (!crDialog.open) crDialog.showModal();
+    if (!crCatalog && !crLoading) loadCreativeCatalog();
+  }
+
+  // ── Shared Official Plugin: Tactile UI SFX (OFF by default) ──
+  let sfxCtx = null;
+  let sfxLastAt = 0;
+  let sfxInstalled = false;
+
+  function playWebUiSfx(kind) {
+    const nowMs = performance.now();
+    const minGap = kind === "scrub" ? 55 : 28;
+    if (nowMs - sfxLastAt < minGap) return;
+    sfxLastAt = nowMs;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!sfxCtx) sfxCtx = new Ctx();
+      if (sfxCtx.state === "suspended") sfxCtx.resume().catch(() => {});
+      const t = sfxCtx.currentTime;
+      if (kind === "click") {
+        const osc = sfxCtx.createOscillator();
+        const g = sfxCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(620, t);
+        osc.frequency.exponentialRampToValueAtTime(240, t + 0.024);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.055, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
+        osc.connect(g).connect(sfxCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.032);
+      } else if (kind === "select") {
+        const o1 = sfxCtx.createOscillator();
+        const o2 = sfxCtx.createOscillator();
+        const g = sfxCtx.createGain();
+        o1.type = "sine";
+        o2.type = "sine";
+        o1.frequency.setValueAtTime(740, t);
+        o1.frequency.exponentialRampToValueAtTime(988, t + 0.038);
+        o2.frequency.setValueAtTime(1480, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.048, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+        o1.connect(g);
+        o2.connect(g);
+        g.connect(sfxCtx.destination);
+        o1.start(t);
+        o2.start(t);
+        o1.stop(t + 0.06);
+        o2.stop(t + 0.06);
+      } else if (kind === "toggleOn" || kind === "toggleOff") {
+        const osc = sfxCtx.createOscillator();
+        const g = sfxCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(kind === "toggleOn" ? 520 : 720, t);
+        osc.frequency.exponentialRampToValueAtTime(kind === "toggleOn" ? 820 : 440, t + 0.055);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.055, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
+        osc.connect(g).connect(sfxCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.07);
+      } else if (kind === "play") {
+        const osc = sfxCtx.createOscillator();
+        const g = sfxCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(210, t);
+        osc.frequency.exponentialRampToValueAtTime(96, t + 0.038);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.075, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+        osc.connect(g).connect(sfxCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.05);
+      } else if (kind === "scrub") {
+        const osc = sfxCtx.createOscillator();
+        const g = sfxCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1180, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.022, t + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.014);
+        osc.connect(g).connect(sfxCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.018);
+      }
+    } catch {}
+  }
+
+  function onSfxPointerDown(e) {
+    const target = e.target;
+    if (!target || !target.closest) return;
+    if (target.closest('input[type="range"]')) {
+      playWebUiSfx("scrub");
+      return;
+    }
+    const el = target.closest('button, [role="tab"], [role="menuitem"], .sp-sound-chip, .sp-book-row, .s-tab, .pill');
+    if (!el) return;
+    const id = String(el.id || "");
+    const cls = String(el.className || "");
+    if (/play|pause/i.test(id) || /play|pause/i.test(cls)) {
+      playWebUiSfx("play");
+    } else if (el.getAttribute("role") === "tab" || el.hasAttribute("aria-pressed") || /tab|chip|pill|scene/i.test(cls)) {
+      playWebUiSfx("select");
+    } else {
+      playWebUiSfx("click");
+    }
+  }
+
+  function onSfxChange(e) {
+    const target = e.target;
+    if (!target) return;
+    if (target.tagName === "SELECT") {
+      playWebUiSfx("select");
+    } else if (target.tagName === "INPUT" && target.type === "checkbox") {
+      playWebUiSfx(target.checked ? "toggleOn" : "toggleOff");
+    }
+  }
+
+  function syncUiSfxRuntime() {
+    const enabled = Boolean(store.enabled[IDS.UI_SFX]);
+    if (enabled && !sfxInstalled) {
+      document.addEventListener("pointerdown", onSfxPointerDown, true);
+      document.addEventListener("change", onSfxChange, true);
+      sfxInstalled = true;
+    } else if (!enabled && sfxInstalled) {
+      document.removeEventListener("pointerdown", onSfxPointerDown, true);
+      document.removeEventListener("change", onSfxChange, true);
+      sfxInstalled = false;
+    }
+  }
+
   // Initialize visual plugins & restore active scene
   applyVisualPlugins();
   if (store.activeScene) {
@@ -1169,11 +1978,16 @@
   document.addEventListener("sapira:lang", () => {
     if (pluginsDialog?.open) renderPluginsDialog();
     if (abDialog?.open) renderAudiobooksDialog();
+    if (focusDialog?.open) renderFocusDialog();
+    if (crDialog?.open) renderCreativeDialog();
+    updateFocusPillText();
   });
 
   window.__sapiraPlugins = {
     open: openPluginsDialog,
     openAudiobooks: openAudiobooksDialog,
+    openFocus: openFocusDialog,
+    openCreativeFeed: openCreativeFeedDialog,
     isEnabled: (id) => Boolean(store.enabled[id]),
     getActiveScene: () => store.activeScene,
     setScene: setPluginScene,

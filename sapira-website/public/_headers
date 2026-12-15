@@ -5,19 +5,23 @@
 
 /
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' https://api.sapiraplayer.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' mailto:
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://api.sapiraplayer.com; media-src 'self' blob: https://api.sapiraplayer.com; connect-src 'self' https://api.sapiraplayer.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' mailto:
 
 /en/*
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' https://api.sapiraplayer.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' mailto:
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://api.sapiraplayer.com; media-src 'self' blob: https://api.sapiraplayer.com; connect-src 'self' https://api.sapiraplayer.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' mailto:
 
 /it/*
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' https://api.sapiraplayer.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' mailto:
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://api.sapiraplayer.com; media-src 'self' blob: https://api.sapiraplayer.com; connect-src 'self' https://api.sapiraplayer.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' mailto:
 
 /ro/*
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' https://api.sapiraplayer.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' mailto:
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://api.sapiraplayer.com; media-src 'self' blob: https://api.sapiraplayer.com; connect-src 'self' https://api.sapiraplayer.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' mailto:
+
+/creative/*
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://api.sapiraplayer.com; media-src 'self' blob: https://api.sapiraplayer.com; connect-src 'self' https://api.sapiraplayer.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' mailto:
 
 /downloads/*
   Permissions-Policy: camera=(), microphone=(), geolocation=()

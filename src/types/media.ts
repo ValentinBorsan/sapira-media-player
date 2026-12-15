@@ -203,6 +203,8 @@ export interface SapiraBridge {
   findSubtitleForVideo: (videoPath: string) => Promise<SubtitleFilePayload | null>;
   openLyrics: () => Promise<SubtitleFilePayload | null>;
   openPdf: () => Promise<{ path: string; name: string; data: Uint8Array } | null>;
+  openPptx?: () => Promise<{ path: string; name: string; data: Uint8Array } | null>;
+  openEpub?: () => Promise<{ path: string; name: string; data: Uint8Array } | null>;
   readApprovedPdf: (pdfPath: string) => Promise<{ path: string; name: string; data: Uint8Array } | null>;
   fetchPodcastFeed: (feedUrl: string) => Promise<{ ok: boolean; xml?: string; error?: string }>;
   listUserPlugins: () => Promise<import('../../electron/pluginGuard').UserPluginManifest[]>;

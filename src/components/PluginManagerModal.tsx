@@ -21,6 +21,10 @@ import {
   describePermission,
   getPluginEntries,
   PLUGIN_ID_LIBRIVOX,
+  PLUGIN_ID_PRISMATIC_DOCK,
+  PRISMATIC_DOCK_PALETTES,
+  type PrismaticDockConfig,
+  type PrismaticDockStyle,
 } from '../utils/plugins';
 import { fetchAndParsePodcastFeed } from '../utils/podcasts';
 
@@ -28,6 +32,8 @@ interface PluginManagerModalProps {
   open: boolean;
   language: SapiraLanguage;
   enabledMap: Record<string, boolean>;
+  prismaticDockConfig?: PrismaticDockConfig;
+  onChangePrismaticDock?: (next: PrismaticDockConfig) => void;
   onTogglePlugin: (pluginId: string) => void;
   onOpenLibriVox: () => void;
   onPlayUserPluginAudio: (payload: {
@@ -44,6 +50,8 @@ export function PluginManagerModal({
   open,
   language,
   enabledMap,
+  prismaticDockConfig,
+  onChangePrismaticDock,
   onTogglePlugin,
   onOpenLibriVox,
   onPlayUserPluginAudio,
@@ -53,6 +61,7 @@ export function PluginManagerModal({
   const [userPlugins, setUserPlugins] = useState<UserPluginManifest[]>([]);
   const [banner, setBanner] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
   const [busyFeedUrl, setBusyFeedUrl] = useState<string | null>(null);
+  const [filterKind, setFilterKind] = useState<'all' | 'visualizer' | 'theme' | 'source' | 'user'>('all');
 
   const refreshUserPlugins = useCallback(async () => {
     if (!window.sapira?.listUserPlugins) return;
@@ -195,23 +204,41 @@ export function PluginManagerModal({
   if (!open) return null;
 
   const builtInEntries = getPluginEntries(enabledMap);
+  const activeCount =
+    builtInEntries.filter((e) => e.enabled).length +
+    userPlugins.filter((p) => enabledMap[p.id] !== false).length;
+  const totalCount = builtInEntries.length + userPlugins.length;
+
+  const visibleBuiltIn =
+    filterKind === 'user'
+      ? []
+      : filterKind === 'all'
+        ? builtInEntries
+        : builtInEntries.filter((e) => e.manifest.kind === filterKind);
+  const visibleUser = filterKind === 'all' || filterKind === 'user' ? userPlugins : [];
 
   return (
     <div className="modal-backdrop" onClick={onClose} onKeyDown={(e) => e.stopPropagation()}>
       <div
-        className="modal-panel plugins-modal"
+        className="plugins-modal-shell"
         role="dialog"
         aria-modal="true"
         aria-label="Sapira Plugins"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Puzzle size={18} style={{ color: 'var(--accent)' }} />
+        <header className="plugins-modal-header">
+          <div className="plugins-header-brand">
+            <div className="plugins-header-icon">
+              <Puzzle size={19} />
+            </div>
             <div>
-              <h2 style={{ margin: 0 }}>
-                {tr(language, { ro: 'Pluginuri Sapira', en: 'Sapira Plugins', it: 'Plugin Sapira' })}
-              </h2>
+              <div className="plugins-header-title-row">
+                <h2>{tr(language, { ro: 'Pluginuri Sapira', en: 'Sapira Plugins', it: 'Plugin Sapira' })}</h2>
+                <span className="plugins-count-pill">
+                  {activeCount} / {totalCount}{' '}
+                  {tr(language, { ro: 'active', en: 'active', it: 'attivi' })}
+                </span>
+              </div>
               <p className="library-subtitle">
                 {tr(language, {
                   ro: 'Extensii curate, izolate și verificate anti-piraterie',
@@ -221,44 +248,71 @@ export function PluginManagerModal({
               </p>
             </div>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={16} />
-          </button>
-        </div>
 
-        {/* User Plugin Install Toolbar */}
-        {window.sapira && (
-          <div className="plugins-toolbar">
-            <button
-              type="button"
-              className="library-btn primary"
-              onClick={() => void handleInstallPlugin()}
-            >
-              <Plus size={14} />
-              <span>
-                {tr(language, {
-                  ro: 'Instalează plugin (.json)',
-                  en: 'Install plugin (.json)',
-                  it: 'Installa plugin (.json)',
-                })}
-              </span>
-            </button>
-            <button
-              type="button"
-              className="library-btn"
-              onClick={() => void window.sapira?.exportPluginTemplate()}
-            >
-              <Download size={13} />
-              <span>
-                {tr(language, {
-                  ro: 'Descarcă șablon',
-                  en: 'Download template',
-                  it: 'Scarica modello',
-                })}
-              </span>
+          <div className="plugins-header-actions">
+            {window.sapira && (
+              <>
+                <button
+                  type="button"
+                  className="library-btn primary"
+                  onClick={() => void handleInstallPlugin()}
+                >
+                  <Plus size={14} />
+                  <span>
+                    {tr(language, {
+                      ro: 'Instalează (.json)',
+                      en: 'Install (.json)',
+                      it: 'Installa (.json)',
+                    })}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="library-btn"
+                  onClick={() => void window.sapira?.exportPluginTemplate()}
+                >
+                  <Download size={13} />
+                  <span>
+                    {tr(language, {
+                      ro: 'Șablon',
+                      en: 'Template',
+                      it: 'Modello',
+                    })}
+                  </span>
+                </button>
+              </>
+            )}
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+              <X size={16} />
             </button>
           </div>
-        )}
+        </header>
+
+        {/* Category Filter Tabs */}
+        <div className="plugins-filter-bar" role="tablist">
+          {(
+            [
+              ['all', tr(language, { ro: 'Toate', en: 'All', it: 'Tutti' })],
+              ['visualizer', tr(language, { ro: 'Vizualizatoare & HUD', en: 'Visualizers & HUD', it: 'Visualizzatori & HUD' })],
+              ['theme', tr(language, { ro: 'Teme, UI & Fonturi', en: 'Themes, UI & Fonts', it: 'Temi, UI & Font' })],
+              ['source', tr(language, { ro: 'Surse & Studio', en: 'Sources & Studio', it: 'Fonti & Studio' })],
+              ...(userPlugins.length > 0
+                ? ([['user', tr(language, { ro: 'Comunitate', en: 'Community', it: 'Utente' })]] as const)
+                : []),
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={filterKind === key}
+              className={`plugins-filter-pill ${filterKind === key ? 'is-active' : ''}`}
+              onClick={() => setFilterKind(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
         {/* Validation / Copyright Guard Feedback Banner */}
         {banner && (
@@ -275,50 +329,33 @@ export function PluginManagerModal({
           </div>
         )}
 
-        <div className="plugins-list">
+        <div className="plugins-grid-scroll">
           {/* Official Built-in Plugins */}
-          {builtInEntries.map(({ manifest, enabled }) => (
+          {visibleBuiltIn.map(({ manifest, enabled }) => (
             <article key={manifest.id} className={`plugin-card ${enabled ? 'is-enabled' : ''}`}>
-              <div className="plugin-card-top">
+              <div className="plugin-card-head">
                 <div className="plugin-icon-box">
                   {manifest.kind === 'visualizer' ? (
-                    <Gauge size={19} />
+                    <Gauge size={18} />
                   ) : manifest.kind === 'theme' ? (
-                    <Palette size={19} />
+                    <Palette size={18} />
                   ) : (
-                    <BookOpen size={19} />
+                    <BookOpen size={18} />
                   )}
                 </div>
-                <div className="plugin-info">
+                <div className="plugin-head-meta">
                   <div className="plugin-title-row">
                     <strong>{manifest.name}</strong>
                     <span className="library-ext-tag">v{manifest.version}</span>
-                    <span className="library-status-pill">{manifest.license}</span>
                   </div>
-                  <p className="plugin-desc">{manifest.description[language]}</p>
-                  <div className="plugin-perms">
-                    <ShieldCheck size={12} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                    {manifest.permissions.map((perm) => (
-                      <span key={perm} className="plugin-perm-pill">
-                        {describePermission(perm, language)}
-                      </span>
-                    ))}
+                  <div className="plugin-sub-badges">
+                    <span className="library-status-pill">{manifest.license}</span>
+                    {manifest.author.includes('Desktop') && (
+                      <span className="plugin-desktop-pill">Desktop</span>
+                    )}
                   </div>
                 </div>
                 <div className="plugin-actions">
-                  {manifest.id === PLUGIN_ID_LIBRIVOX && enabled && (
-                    <button
-                      type="button"
-                      className="library-btn primary"
-                      onClick={() => {
-                        onClose();
-                        onOpenLibriVox();
-                      }}
-                    >
-                      <ExternalLink size={13} />
-                      <span>{tr(language, { ro: 'Deschide', en: 'Open', it: 'Apri' })}</span>
-                    </button>
-                  )}
                   <button
                     type="button"
                     className={`audiolab-power-btn ${enabled ? 'is-on' : ''}`}
@@ -326,17 +363,78 @@ export function PluginManagerModal({
                   >
                     <span>
                       {enabled
-                        ? tr(language, { ro: 'ACTIV', en: 'ENABLED', it: 'ATTIVO' })
+                        ? tr(language, { ro: 'ACTIV', en: 'ON', it: 'ATTIVO' })
                         : tr(language, { ro: 'OPRIT', en: 'OFF', it: 'SPENTO' })}
                     </span>
                   </button>
                 </div>
               </div>
+
+              <p className="plugin-desc">{manifest.description[language]}</p>
+
+              {manifest.id === PLUGIN_ID_PRISMATIC_DOCK && enabled && prismaticDockConfig && onChangePrismaticDock && (
+                <div className="prismatic-picker">
+                  <div className="prismatic-swatches">
+                    {PRISMATIC_DOCK_PALETTES.map((pal) => (
+                      <button
+                        key={pal.id}
+                        type="button"
+                        className={`prismatic-swatch ${prismaticDockConfig.paletteId === pal.id ? 'is-active' : ''}`}
+                        style={{ background: `linear-gradient(135deg, ${pal.c1}, ${pal.c2})` }}
+                        title={pal.label}
+                        onClick={() => onChangePrismaticDock({ ...prismaticDockConfig, paletteId: pal.id })}
+                      />
+                    ))}
+                  </div>
+                  <div className="prismatic-styles">
+                    {(
+                      [
+                        ['capsule', 'Capsule Glow'],
+                        ['blade', 'Blade Neon'],
+                        ['retro', 'Retro Tape'],
+                      ] as Array<[PrismaticDockStyle, string]>
+                    ).map(([st, lbl]) => (
+                      <button
+                        key={st}
+                        type="button"
+                        className={`prismatic-style-pill ${prismaticDockConfig.style === st ? 'is-active' : ''}`}
+                        onClick={() => onChangePrismaticDock({ ...prismaticDockConfig, style: st })}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="plugin-card-foot">
+                <div className="plugin-perms">
+                  <ShieldCheck size={12} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                  {manifest.permissions.map((perm) => (
+                    <span key={perm} className="plugin-perm-pill">
+                      {describePermission(perm, language)}
+                    </span>
+                  ))}
+                </div>
+                {manifest.id === PLUGIN_ID_LIBRIVOX && enabled && (
+                  <button
+                    type="button"
+                    className="library-btn primary"
+                    onClick={() => {
+                      onClose();
+                      onOpenLibriVox();
+                    }}
+                  >
+                    <ExternalLink size={12} />
+                    <span>{tr(language, { ro: 'Deschide', en: 'Open', it: 'Apri' })}</span>
+                  </button>
+                )}
+              </div>
             </article>
           ))}
 
           {/* User-Installed Verified Plugins */}
-          {userPlugins.map((plugin) => {
+          {visibleUser.map((plugin) => {
             const enabled = enabledMap[plugin.id] !== false;
             return (
               <article key={plugin.id} className={`plugin-card ${enabled ? 'is-enabled' : ''}`}>

@@ -1,7 +1,7 @@
 {
   "name": "sapira-media-player",
   "desktopName": "sapira-media-player.desktop",
-  "version": "0.3.5",
+  "version": "0.4.0",
   "description": "Sapira Media Player — Minimalist open-source audio & video desktop player.",
   "author": "Valentin Borșan <afterluma@gmail.com>",
   "homepage": "https://sapiraplayer.pages.dev/",
@@ -35,6 +35,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "preview:landing": "python3 -m http.server 4173 -d landing",
     "upload:r2": "node scripts/upload-r2.mjs",
+    "sync:dist": "node scripts/sync-distribution.mjs",
     "start": "npm run build && electron .",
     "dist:mac": "npm run build && electron-builder --mac --config electron-builder.json",
     "dist:mac:adhoc:test": "npm run build && electron-builder --mac --config electron-builder.json --config.mac.identity=- --config.mac.hardenedRuntime=false --config.mac.notarize=false --config.directories.output=dist-mac-adhoc --publish never",

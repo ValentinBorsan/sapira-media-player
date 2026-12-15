@@ -1,0 +1,46 @@
+---
+const { lang = 'en' } = Astro.props;
+const copy = {
+  ro: {
+    eyebrow: 'SAPIRA CREATIVE · COMUNITATE',
+    title: 'Fotografie și muzică independentă, curatoriate cu respect față de autori.',
+    desc: 'Descoperă galeria editorială Sapira Creative: colecții lunare de fotografie și piese ale artiștilor independenți, fără reclame și fără conturi.',
+    cta: 'Explorează Sapira Creative',
+    participate: 'Participă ↗',
+    href: '/ro/creative/',
+    contactHref: '/ro/contact/',
+  },
+  en: {
+    eyebrow: 'SAPIRA CREATIVE · COMMUNITY',
+    title: 'Independent photography & music, curated with full respect for authors.',
+    desc: 'Explore Sapira Creative: monthly curated photography collections and independent tracks from community artists, completely ad-free.',
+    cta: 'Explore Sapira Creative',
+    participate: 'Participate ↗',
+    href: '/en/creative/',
+    contactHref: '/en/contact/',
+  },
+  it: {
+    eyebrow: 'SAPIRA CREATIVE · COMMUNITY',
+    title: 'Fotografia e musica indipendente, curate nel pieno rispetto degli autori.',
+    desc: 'Scopri Sapira Creative: collezioni fotografiche mensili e brani di artisti indipendenti, senza pubblicità e senza account.',
+    cta: 'Esplora Sapira Creative',
+    participate: 'Partecipa ↗',
+    href: '/it/creative/',
+    contactHref: '/it/contact/',
+  },
+};
+const t = copy[lang] || copy.en;
+---
+<section class="cr-landing-banner" aria-label="Sapira Creative">
+  <div class="cr-landing-card">
+    <div class="cr-landing-copy">
+      <p class="cr-landing-eyebrow">{t.eyebrow}</p>
+      <h2 class="cr-landing-title">{t.title}</h2>
+      <p class="cr-landing-desc">{t.desc}</p>
+      <div class="cr-landing-actions">
+        <a href={t.href} class="cr-landing-btn-primary">▶ {t.cta}</a>
+        <a href={t.contactHref} class="cr-landing-btn-ghost">{t.participate}</a>
+      </div>
+    </div>
+  </div>
+</section>

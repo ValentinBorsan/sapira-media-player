@@ -60,6 +60,9 @@ interface TitleBarProps {
   onOpenMediaInfo: () => void;
   onOpenLocalEditor?: () => void;
   onOpenPdfReader?: () => void;
+  onOpenPptxViewer?: () => void;
+  onOpenEpubReader?: () => void;
+  onOpenVoiceMemo?: () => void;
   onOpenPlugins?: () => void;
   onOpenAudiobooks?: () => void;
   onOpenAudioLab?: () => void;
@@ -109,6 +112,9 @@ export const TitleBar = memo(function TitleBar({
   onOpenMediaInfo,
   onOpenLocalEditor,
   onOpenPdfReader,
+  onOpenPptxViewer,
+  onOpenEpubReader,
+  onOpenVoiceMemo,
   onOpenPlugins,
   onOpenAudiobooks,
   onOpenAudioLab,
@@ -436,6 +442,48 @@ export const TitleBar = memo(function TitleBar({
                       >
                         <span>{tr(language, { ro: 'Cititor PDF', en: 'PDF Reader', it: 'Lettore PDF' })}</span>
                         <FileText size={14} />
+                      </button>
+                    )}
+
+                    {onOpenPptxViewer && (
+                      <button
+                        type="button"
+                        className="header-dropdown-item"
+                        onClick={() => {
+                          setStudioOpen(false);
+                          onOpenPptxViewer();
+                        }}
+                      >
+                        <span>{tr(language, { ro: 'Prezentare PowerPoint', en: 'PowerPoint (.pptx)', it: 'PowerPoint (.pptx)' })}</span>
+                        <FileText size={14} />
+                      </button>
+                    )}
+
+                    {onOpenEpubReader && (
+                      <button
+                        type="button"
+                        className="header-dropdown-item"
+                        onClick={() => {
+                          setStudioOpen(false);
+                          onOpenEpubReader();
+                        }}
+                      >
+                        <span>{tr(language, { ro: 'Cititor E-Book (.epub)', en: 'EPUB Reader', it: 'Lettore EPUB' })}</span>
+                        <FileText size={14} />
+                      </button>
+                    )}
+
+                    {onOpenVoiceMemo && (
+                      <button
+                        type="button"
+                        className="header-dropdown-item"
+                        onClick={() => {
+                          setStudioOpen(false);
+                          onOpenVoiceMemo();
+                        }}
+                      >
+                        <span>{tr(language, { ro: 'Voice Memo Studio', en: 'Voice Memo Studio', it: 'Voice Memo Studio' })}</span>
+                        <Sparkles size={14} />
                       </button>
                     )}
 

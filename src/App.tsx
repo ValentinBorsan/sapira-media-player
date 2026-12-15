@@ -29,14 +29,22 @@ const AudioLabModal = lazy(() => import('./components/AudioLabModal').then((m) =
 const CinemaPlusModal = lazy(() => import('./components/CinemaPlusModal').then((m) => ({ default: m.CinemaPlusModal })));
 const MomentsModal = lazy(() => import('./components/MomentsModal').then((m) => ({ default: m.MomentsModal })));
 const PdfReaderModal = lazy(() => import('./components/PdfReaderModal').then((m) => ({ default: m.PdfReaderModal })));
+const PptxViewerModal = lazy(() => import('./components/PptxViewerModal').then((m) => ({ default: m.PptxViewerModal })));
+const EpubReaderModal = lazy(() => import('./components/EpubReaderModal').then((m) => ({ default: m.EpubReaderModal })));
+const VoiceMemoModal = lazy(() => import('./components/VoiceMemoModal').then((m) => ({ default: m.VoiceMemoModal })));
 const LibraryModal = lazy(() => import('./components/LibraryModal').then((m) => ({ default: m.LibraryModal })));
 const PodcastModal = lazy(() => import('./components/PodcastModal').then((m) => ({ default: m.PodcastModal })));
 const PluginManagerModal = lazy(() => import('./components/PluginManagerModal').then((m) => ({ default: m.PluginManagerModal })));
 const AudiobooksModal = lazy(() => import('./components/AudiobooksModal').then((m) => ({ default: m.AudiobooksModal })));
 import type { PdfDocumentSource } from './components/PdfReaderModal';
+import type { PptxDocumentSource } from './components/PptxViewerModal';
+import type { EpubDocumentSource } from './components/EpubReaderModal';
 import { markLibraryPlayed, type LibraryRecord } from './utils/library';
 import type { PodcastEpisode, PodcastShow } from './utils/podcasts';
 import type { LibriVoxBook } from './plugins/librivoxPlugin';
+import { installUiSfxRuntime } from './plugins/uiSfxPlugin';
+import { VideoStatsHud } from './components/VideoStatsHud';
+import { captureVideoSnapshot, generateVideoContactSheet, stepVideoFrame } from './utils/videoSnapshot';
 import {
   loadEnabledPluginMap,
   PLUGIN_ID_ANALOG_VU,
@@ -44,6 +52,16 @@ import {
   PLUGIN_ID_LIBRIVOX,
   PLUGIN_ID_SOLARIS_THEME,
   PLUGIN_ID_SPECTRUM_RACK,
+  PLUGIN_ID_MASTERING_METER,
+  PLUGIN_ID_UI_SFX,
+  PLUGIN_ID_VIDEO_STATS_HUD,
+  PLUGIN_ID_PPTX_FONT_LOADER,
+  PLUGIN_ID_VOICE_MEMO,
+  PLUGIN_ID_PRISMATIC_DOCK,
+  PRISMATIC_DOCK_PALETTES,
+  loadPrismaticDockConfig,
+  savePrismaticDockConfig,
+  type PrismaticDockConfig,
   saveEnabledPluginMap,
   SOLARIS_AURORA_THEME_VARS,
 } from './utils/plugins';
@@ -201,6 +219,13 @@ export function App() {
   });
   const [pdfOpen, setPdfOpen] = useState(false);
   const [pdfSource, setPdfSource] = useState<PdfDocumentSource | null>(null);
+  const [pptxOpen, setPptxOpen] = useState(false);
+  const [pptxSource, setPptxSource] = useState<PptxDocumentSource | null>(null);
+  const pptxInputRef = useRef<HTMLInputElement | null>(null);
+  const [epubOpen, setEpubOpen] = useState(false);
+  const [epubSource, setEpubSource] = useState<EpubDocumentSource | null>(null);
+  const epubInputRef = useRef<HTMLInputElement | null>(null);
+  const [voiceMemoOpen, setVoiceMemoOpen] = useState(false);
   const [jumpBack, setJumpBack] = useState<{ time: number; trackId: string } | null>(null);
   const jumpBackTimerRef = useRef<number | null>(null);
   const [lastStation, setLastStation] = useState<StoredRadioStation | null>(() => loadLastStation());
@@ -223,6 +248,9 @@ export function App() {
   const [audiobooksOpen, setAudiobooksOpen] = useState(false);
   const [enabledPlugins, setEnabledPlugins] = useState<Record<string, boolean>>(() =>
     loadEnabledPluginMap()
+  );
+  const [prismaticDockConfig, setPrismaticDockConfig] = useState<PrismaticDockConfig>(() =>
+    loadPrismaticDockConfig()
   );
   const [activeUserThemeVars, setActiveUserThemeVars] = useState<Record<string, string> | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -250,6 +278,18 @@ export function App() {
   const [selectedAudioTrack, setSelectedAudioTrack] = useState(0);
   const [abLoop, setAbLoop] = useState<AbLoopState>({ a: null, b: null });
   const [videoFx, setVideoFx] = useState<VideoAdjustments>(() => ({ ...DEFAULT_VIDEO_FX }));
+  const [videoFlipY, setVideoFlipY] = useState(false);
+  const [videoPan, setVideoPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [videoPreviewSrc, setVideoPreviewSrc] = useState<string | null>(null);
+  const [contactSheetBusy, setContactSheetBusy] = useState(false);
+  const panDragRef = useRef<{ active: boolean; moved: boolean; startX: number; startY: number; origX: number; origY: number }>({
+    active: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    origX: 0,
+    origY: 0,
+  });
 
   // Synchronized Lyrics + Sleep Timer state
   const [lyricsOpen, setLyricsOpen] = useState(false);
@@ -2344,7 +2384,26 @@ export function App() {
     } else {
       delete shell.dataset.pluginConsoleDock;
     }
-  }, [enabledPlugins, activeUserThemeVars]);
+    if (enabledPlugins[PLUGIN_ID_PRISMATIC_DOCK] === true) {
+      const pal =
+        PRISMATIC_DOCK_PALETTES.find((p) => p.id === prismaticDockConfig.paletteId) ||
+        PRISMATIC_DOCK_PALETTES[0];
+      shell.dataset.pluginPrismaticStyle = prismaticDockConfig.style;
+      shell.style.setProperty('--dock-c1', pal.c1);
+      shell.style.setProperty('--dock-c2', pal.c2);
+      shell.style.setProperty('--dock-rgb', pal.rgb);
+    } else {
+      delete shell.dataset.pluginPrismaticStyle;
+      shell.style.removeProperty('--dock-c1');
+      shell.style.removeProperty('--dock-c2');
+      shell.style.removeProperty('--dock-rgb');
+    }
+  }, [enabledPlugins, activeUserThemeVars, prismaticDockConfig]);
+
+  useEffect(() => {
+    if (enabledPlugins[PLUGIN_ID_UI_SFX] !== true) return;
+    return installUiSfxRuntime();
+  }, [enabledPlugins]);
 
   const handlePlayLibriVoxChapter = useCallback(
     (book: LibriVoxBook, chapter: PodcastEpisode) => {
@@ -2425,7 +2484,7 @@ export function App() {
       }
 
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (document.querySelector('dialog.local-editor[open]') || pdfOpen) return;
+      if (document.querySelector('dialog.local-editor[open]') || pdfOpen || pptxOpen || epubOpen || voiceMemoOpen) return;
 
       if (currentTrack?.kind === 'image' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault();
@@ -2749,6 +2808,34 @@ export function App() {
     const files = Array.from(e.dataTransfer.files);
     if (files.length === 0) return;
 
+    // Check if any dropped file is an .epub e-book
+    const epubFile = files.find((f) => /\.epub$/i.test(f.name));
+    if (epubFile) {
+      const buf = await epubFile.arrayBuffer().catch(() => null);
+      if (buf && buf.byteLength > 0) {
+        setEpubSource({
+          name: epubFile.name,
+          data: new Uint8Array(buf),
+        });
+        setEpubOpen(true);
+        return;
+      }
+    }
+
+    // Check if any dropped file is a .pptx presentation
+    const pptxFile = files.find((f) => /\.pptx$/i.test(f.name));
+    if (pptxFile) {
+      const buf = await pptxFile.arrayBuffer().catch(() => null);
+      if (buf && buf.byteLength > 0) {
+        setPptxSource({
+          name: pptxFile.name,
+          data: new Uint8Array(buf),
+        });
+        setPptxOpen(true);
+        return;
+      }
+    }
+
     // Check if any dropped file is a .pdf document
     const pdfFile = files.find((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
     if (pdfFile) {
@@ -2848,10 +2935,14 @@ export function App() {
 
   const rotScale = videoFx.rotation % 180 !== 0 ? 0.72 : 1;
   const mirrorX = videoFx.mirror ? -1 : 1;
+  const flipYScale = videoFlipY ? -1 : 1;
+  const panX = videoFx.zoom > 1 ? videoPan.x : 0;
+  const panY = videoFx.zoom > 1 ? videoPan.y : 0;
   const videoStyle = isVideoMode
     ? {
         filter: `brightness(${videoFx.brightness}%) contrast(${videoFx.contrast}%) saturate(${videoFx.saturation}%)`,
-        transform: `rotate(${videoFx.rotation}deg) scale(${(videoFx.zoom * rotScale * mirrorX).toFixed(3)}, ${(videoFx.zoom * rotScale).toFixed(3)})`,
+        transform: `translate(${panX}px, ${panY}px) rotate(${videoFx.rotation}deg) scale(${(videoFx.zoom * rotScale * mirrorX).toFixed(3)}, ${(videoFx.zoom * rotScale * flipYScale).toFixed(3)})`,
+        cursor: videoFx.zoom > 1 ? 'grab' : undefined,
       }
     : undefined;
 
@@ -2931,6 +3022,46 @@ export function App() {
         accept=".lrc,.txt"
         style={{ display: 'none' }}
         onChange={handleBrowserLrcInput}
+      />
+
+      <input
+        ref={epubInputRef}
+        type="file"
+        accept=".epub,application/epub+zip"
+        style={{ display: 'none' }}
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          const buf = await f.arrayBuffer().catch(() => null);
+          if (buf && buf.byteLength > 0) {
+            setEpubSource({
+              name: f.name,
+              data: new Uint8Array(buf),
+            });
+            setEpubOpen(true);
+          }
+        }}
+      />
+
+      <input
+        ref={pptxInputRef}
+        type="file"
+        accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        style={{ display: 'none' }}
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          const buf = await f.arrayBuffer().catch(() => null);
+          if (buf && buf.byteLength > 0) {
+            setPptxSource({
+              name: f.name,
+              data: new Uint8Array(buf),
+            });
+            setPptxOpen(true);
+          }
+        }}
       />
 
       <input
@@ -3019,6 +3150,39 @@ export function App() {
               pdfInputRef.current?.click();
             }
           }}
+          onOpenPptxViewer={async () => {
+            if (window.sapira?.openPptx) {
+              const picked = await window.sapira.openPptx();
+              if (picked) {
+                setPptxSource({
+                  name: picked.name,
+                  path: picked.path,
+                  data: picked.data,
+                });
+                setPptxOpen(true);
+              }
+            } else {
+              pptxInputRef.current?.click();
+            }
+          }}
+          onOpenEpubReader={async () => {
+            if (window.sapira?.openEpub) {
+              const picked = await window.sapira.openEpub();
+              if (picked) {
+                setEpubSource({
+                  name: picked.name,
+                  path: picked.path,
+                  data: picked.data,
+                });
+                setEpubOpen(true);
+              }
+            } else {
+              epubInputRef.current?.click();
+            }
+          }}
+          onOpenVoiceMemo={
+            enabledPlugins[PLUGIN_ID_VOICE_MEMO] === true ? () => setVoiceMemoOpen(true) : undefined
+          }
           onOpenCinemaPlus={() => setCinemaPlusOpen(true)}
           onOpenClips={() => setMomentsModal({ open: true, tab: 'clips' })}
           onOpenBackup={() => setSettingsOpen(true)}
@@ -3039,6 +3203,17 @@ export function App() {
           isPlaying={isPlaying}
         />
 
+        <VideoStatsHud
+          videoRef={mediaRef}
+          visible={Boolean(isVideoMode && !miniMode && enabledPlugins[PLUGIN_ID_VIDEO_STATS_HUD] === true)}
+          trackName={currentTrack?.name || ''}
+          fileSize={currentTrack?.size}
+          playbackRate={playbackRate}
+          zoom={videoFx.zoom}
+          rotation={videoFx.rotation}
+          nightVoiceBoost={audioLabState.nightMode}
+        />
+
         <video
           key={currentTrack?.isRemote ? 'remote-media' : 'local-media'}
           ref={mediaRef}
@@ -3046,7 +3221,49 @@ export function App() {
           className={`video-element ${aspectClass} ${!isVideoMode || miniMode ? 'hidden-audio' : ''}`}
           style={videoStyle}
           playsInline
+          onPointerDown={(e) => {
+            if (!isVideoMode || videoFx.zoom <= 1 || e.button !== 0) return;
+            panDragRef.current = {
+              active: true,
+              moved: false,
+              startX: e.clientX,
+              startY: e.clientY,
+              origX: videoPan.x,
+              origY: videoPan.y,
+            };
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+          }}
+          onPointerMove={(e) => {
+            if (!panDragRef.current.active) return;
+            const dx = e.clientX - panDragRef.current.startX;
+            const dy = e.clientY - panDragRef.current.startY;
+            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+              panDragRef.current.moved = true;
+            }
+            const maxPan = Math.round((videoFx.zoom - 1) * 320);
+            setVideoPan({
+              x: Math.max(-maxPan, Math.min(maxPan, panDragRef.current.origX + dx)),
+              y: Math.max(-maxPan, Math.min(maxPan, panDragRef.current.origY + dy)),
+            });
+          }}
+          onPointerUp={(e) => {
+            if (!panDragRef.current.active) return;
+            panDragRef.current.active = false;
+            try {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+          }}
           onClick={() => {
+            if (panDragRef.current.moved) {
+              panDragRef.current.moved = false;
+              return;
+            }
             if (isVideoMode) {
               togglePlay();
               bumpHud();
@@ -3067,6 +3284,12 @@ export function App() {
           onEnded={handleEnded}
           onLoadedMetadata={(e) => {
             const el = e.currentTarget;
+            setVideoPreviewSrc(
+              currentTrack && currentTrack.kind === 'video' && !currentTrack.isRemote && !isTranscoding
+                ? el.currentSrc || el.src || null
+                : null
+            );
+            setVideoPan({ x: 0, y: 0 });
             if (isTranscoding) {
               const knownDur = probe?.duration || currentTrack?.remoteDuration;
               if (knownDur) setDuration(knownDur);
@@ -3385,6 +3608,7 @@ export function App() {
               showVisualizer={settings.audioVisualizer}
               analogVuEnabled={enabledPlugins[PLUGIN_ID_ANALOG_VU] !== false}
               spectrumRackEnabled={enabledPlugins[PLUGIN_ID_SPECTRUM_RACK] === true}
+              masteringMeterEnabled={enabledPlugins[PLUGIN_ID_MASTERING_METER] === true}
               mediaRef={mediaRef}
               transcodeOffset={isTranscoding ? transcodeOffset : 0}
               duration={duration}
@@ -3519,6 +3743,7 @@ export function App() {
           onSaveAbClip={() => setMomentsModal({ open: true, tab: 'clips' })}
           onOpenAudioLab={() => setAudioLabOpen(true)}
           onOpenCinemaPlus={() => setCinemaPlusOpen(true)}
+          previewVideoSrc={isVideoMode && !isTranscoding ? videoPreviewSrc : null}
         />
       )}
 
@@ -3621,6 +3846,11 @@ export function App() {
             open={pluginsOpen}
             language={settings.language}
             enabledMap={enabledPlugins}
+            prismaticDockConfig={prismaticDockConfig}
+            onChangePrismaticDock={(next) => {
+              setPrismaticDockConfig(next);
+              savePrismaticDockConfig(next);
+            }}
             onTogglePlugin={handleTogglePlugin}
             onOpenLibriVox={() => setAudiobooksOpen(true)}
             onPlayUserPluginAudio={(payload) => {
@@ -3901,6 +4131,63 @@ export function App() {
             secondaryOffset={secondarySubtitleOffset}
             embeddedChapters={probe?.chapters ?? []}
             manualChapters={manualChaptersForTrack}
+            videoZoom={videoFx.zoom}
+            videoRotation={videoFx.rotation}
+            videoMirror={videoFx.mirror}
+            videoFlipY={videoFlipY}
+            isUltrawideCrop={aspectMode === '21:9'}
+            nightVoiceBoost={audioLabState.nightMode}
+            contactSheetBusy={contactSheetBusy}
+            onChangeZoom={(z) => {
+              setVideoFx((prev) => ({ ...prev, zoom: z }));
+              if (z <= 1) setVideoPan({ x: 0, y: 0 });
+            }}
+            onRotateVideo={() =>
+              setVideoFx((prev) => ({ ...prev, rotation: ((prev.rotation + 90) % 360) as 0 | 90 | 180 | 270 }))
+            }
+            onToggleMirror={() => setVideoFx((prev) => ({ ...prev, mirror: !prev.mirror }))}
+            onToggleFlipY={() => setVideoFlipY((prev) => !prev)}
+            onToggleUltrawide={() => setAspectMode((prev) => (prev === '21:9' ? 'fit' : '21:9'))}
+            onResetFraming={() => {
+              setVideoFx((prev) => ({ ...prev, zoom: 1, rotation: 0, mirror: false }));
+              setVideoFlipY(false);
+              setVideoPan({ x: 0, y: 0 });
+              setAspectMode('fit');
+              showOsd('Framing Reset');
+            }}
+            onStepFrame={(delta) => {
+              const v = mediaRef.current;
+              if (!v || !isVideoMode) return;
+              const next = stepVideoFrame(v, delta);
+              setCurrentTime(next);
+              showOsd(delta > 0 ? '+1 Frame' : '-1 Frame');
+            }}
+            onCaptureSnapshot={() => {
+              const v = mediaRef.current;
+              if (!v || !currentTrack) return;
+              void captureVideoSnapshot(v, currentTrack.name).then((ok) => {
+                showOsd(ok ? 'Snapshot PNG salvat' : 'Snapshot indisponibil');
+              });
+            }}
+            onGenerateContactSheet={() => {
+              if (!videoPreviewSrc || !currentTrack || contactSheetBusy) return;
+              setContactSheetBusy(true);
+              void generateVideoContactSheet(videoPreviewSrc, currentTrack.name, duration, 3, 3)
+                .then((ok) => {
+                  showOsd(ok ? 'Contact Sheet 3×3 salvat' : 'Contact Sheet indisponibil');
+                })
+                .catch(() => {
+                  showOsd('Contact Sheet indisponibil');
+                })
+                .finally(() => setContactSheetBusy(false));
+            }}
+            onToggleNightVoiceBoost={() => {
+              setAudioLabState((prev) => {
+                const nextNight = !prev.nightMode;
+                showOsd(nextNight ? 'Night Cinema Voice Boost: ON' : 'Night Cinema Voice Boost: OFF');
+                return { ...prev, enabled: prev.enabled || nextNight, nightMode: nextNight };
+              });
+            }}
             onOpenVideoEditor={
               currentTrack && canEditLocalTrack(currentTrack) && currentTrack.kind === 'video'
                 ? () => {
@@ -4053,6 +4340,76 @@ export function App() {
               }
             }}
             onClose={() => setPdfOpen(false)}
+          />
+        )}
+
+        {pptxOpen && (
+          <PptxViewerModal
+            open={pptxOpen}
+            source={pptxSource}
+            language={settings.language}
+            fontLoaderEnabled={enabledPlugins[PLUGIN_ID_PPTX_FONT_LOADER] === true}
+            onOpenAnother={async () => {
+              if (window.sapira?.openPptx) {
+                const picked = await window.sapira.openPptx();
+                if (picked) {
+                  setPptxSource({
+                    name: picked.name,
+                    path: picked.path,
+                    data: picked.data,
+                  });
+                }
+              } else {
+                pptxInputRef.current?.click();
+              }
+            }}
+            onClose={() => setPptxOpen(false)}
+          />
+        )}
+
+        {epubOpen && (
+          <EpubReaderModal
+            open={epubOpen}
+            source={epubSource}
+            language={settings.language}
+            onOpenAnother={async () => {
+              if (window.sapira?.openEpub) {
+                const picked = await window.sapira.openEpub();
+                if (picked) {
+                  setEpubSource({
+                    name: picked.name,
+                    path: picked.path,
+                    data: picked.data,
+                  });
+                }
+              } else {
+                epubInputRef.current?.click();
+              }
+            }}
+            onClose={() => setEpubOpen(false)}
+          />
+        )}
+
+        {voiceMemoOpen && (
+          <VoiceMemoModal
+            open={voiceMemoOpen}
+            language={settings.language}
+            onPlayTake={(blob, name) => {
+              const url = URL.createObjectURL(blob);
+              const track: MediaTrack = {
+                id: `memo_${Date.now().toString(36)}`,
+                name,
+                ext: '.webm',
+                path: url,
+                url,
+                kind: 'audio',
+                size: blob.size,
+                isObjectUrl: true,
+              };
+              appendTracks([track], true);
+              setVoiceMemoOpen(false);
+            }}
+            onClose={() => setVoiceMemoOpen(false)}
           />
         )}
       </Suspense>

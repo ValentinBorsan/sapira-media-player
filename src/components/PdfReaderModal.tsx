@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Camera,
   ChevronLeft,
   ChevronRight,
   FileText,
   FolderOpen,
   Lock,
   Maximize2,
+  Minimize2,
+  Moon,
   Pause,
   Play,
+  RotateCw,
   X,
   ZoomIn,
   ZoomOut,
@@ -46,7 +50,7 @@ interface PdfReaderModalProps {
 }
 
 interface PdfPageHandle {
-  getViewport: (opts: { scale: number }) => { width: number; height: number };
+  getViewport: (opts: { scale: number; rotation?: number }) => { width: number; height: number };
   render: (opts: {
     canvasContext: CanvasRenderingContext2D;
     viewport: { width: number; height: number };
@@ -70,6 +74,7 @@ export function PdfReaderModal({
   onPickAnotherPdf,
   onClose,
 }: PdfReaderModalProps) {
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const paperRef = useRef<HTMLDivElement | null>(null);
   const docRef = useRef<PdfDocumentHandle | null>(null);
@@ -80,6 +85,11 @@ export function PdfReaderModal({
   const [pageNo, setPageNo] = useState(1);
   const [pageInput, setPageInput] = useState('1');
   const [zoom, setZoom] = useState(1);
+  const [fitMode, setFitMode] = useState<'page' | 'width'>('page');
+  const [rotation, setRotation] = useState(0);
+  const [nightMode, setNightMode] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [resizeTick, setResizeTick] = useState(0);
   const [status, setStatus] = useState('');
   const [needsPassword, setNeedsPassword] = useState(false);
   const [password, setPassword] = useState('');
@@ -87,7 +97,14 @@ export function PdfReaderModal({
   const memoryKey = source ? `sapira.desktop.pdf.page:${source.key}` : '';
 
   const paintPage = useCallback(
-    async (doc: PdfDocumentHandle, targetPage: number, targetZoom: number) => {
+    async (
+      doc: PdfDocumentHandle,
+      targetPage: number,
+      targetZoom: number,
+      targetFit: 'page' | 'width',
+      targetRot: number,
+      targetNight: boolean
+    ) => {
       const surface = surfaceRef.current;
       const paper = paperRef.current;
       if (!surface || !paper) return;
@@ -97,9 +114,14 @@ export function PdfReaderModal({
 
       try {
         const page = await doc.getPage(targetPage);
-        const natural = page.getViewport({ scale: 1 });
-        const availWidth = Math.max(240, surface.clientWidth - 32) * targetZoom;
-        const viewport = page.getViewport({ scale: availWidth / natural.width });
+        const natural = page.getViewport({ scale: 1, rotation: targetRot });
+        const availWidth = Math.max(240, surface.clientWidth - 36);
+        const availHeight = Math.max(200, surface.clientHeight - 36);
+        const baseScale =
+          targetFit === 'page'
+            ? Math.min(availWidth / natural.width, availHeight / natural.height)
+            : availWidth / natural.width;
+        const viewport = page.getViewport({ scale: baseScale * targetZoom, rotation: targetRot });
         const dpr = Math.min(
           window.devicePixelRatio || 1,
           2,
@@ -115,8 +137,11 @@ export function PdfReaderModal({
         canvas.style.display = 'block';
         canvas.style.margin = '0 auto';
         canvas.style.background = '#ffffff';
-        canvas.style.borderRadius = '6px';
-        canvas.style.boxShadow = '0 10px 32px rgba(0, 0, 0, 0.45)';
+        canvas.style.borderRadius = '8px';
+        canvas.style.boxShadow = '0 14px 40px rgba(0, 0, 0, 0.5)';
+        if (targetNight) {
+          canvas.style.filter = 'invert(0.88) hue-rotate(180deg) contrast(0.95)';
+        }
 
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
@@ -213,7 +238,7 @@ export function PdfReaderModal({
         const initial = Math.max(1, Math.min(loadedDoc.numPages, savedPage));
         setPageNo(initial);
         setPageInput(String(initial));
-        void paintPage(loadedDoc, initial, 1);
+        void paintPage(loadedDoc, initial, 1, 'page', 0, false);
       })
       .catch(() => {
         if (!cancelled) {
@@ -242,11 +267,25 @@ export function PdfReaderModal({
     };
   }, [open, source]);
 
-  // Repaint on page or zoom change
+  // Repaint on page, zoom, fitMode, rotation, nightMode, or container resize
   useEffect(() => {
     if (!open || !docRef.current || numPages === 0) return;
-    void paintPage(docRef.current, pageNo, zoom);
-  }, [open, pageNo, zoom, numPages, paintPage]);
+    void paintPage(docRef.current, pageNo, zoom, fitMode, rotation, nightMode);
+  }, [open, pageNo, zoom, fitMode, rotation, nightMode, numPages, resizeTick, paintPage]);
+
+  useEffect(() => {
+    if (!open) return;
+    const el = surfaceRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setResizeTick((t) => t + 1));
+    ro.observe(el);
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => {
+      ro.disconnect();
+      document.removeEventListener('fullscreenchange', onFs);
+    };
+  }, [open]);
 
   // Keyboard navigation inside PDF Reader (isolated from global player shortcuts)
   useEffect(() => {
@@ -277,6 +316,15 @@ export function PdfReaderModal({
           surfaceRef.current?.scrollTo(0, 0);
           return prev;
         });
+      } else if (e.key.toLowerCase() === 'r') {
+        setRotation((r) => (r + 90) % 360);
+      } else if (e.key.toLowerCase() === 'n') {
+        setNightMode((v) => !v);
+      } else if (e.key.toLowerCase() === 'f') {
+        const el = shellRef.current;
+        if (!el) return;
+        if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+        else void el.requestFullscreen?.().catch(() => {});
       }
     };
     window.addEventListener('keydown', onKey, true);
@@ -296,11 +344,13 @@ export function PdfReaderModal({
   return (
     <div className="modal-backdrop pdf-reader-open" onClick={onClose}>
       <div
-        className="settings-modal"
+        ref={shellRef}
+        className="settings-modal pdf-reader-shell"
         style={{
-          width: 'min(980px, calc(100vw - 28px))',
-          height: 'min(88vh, 860px)',
-          maxHeight: '90vh',
+          width: isFullscreen ? '100vw' : 'min(1100px, calc(100vw - 28px))',
+          height: isFullscreen ? '100vh' : 'min(90vh, 880px)',
+          maxHeight: isFullscreen ? '100vh' : '92vh',
+          borderRadius: isFullscreen ? 0 : undefined,
           display: 'flex',
           flexDirection: 'column',
         }}
@@ -436,12 +486,71 @@ export function PdfReaderModal({
             </button>
             <button
               type="button"
-              className="drawer-chip-btn"
-              disabled={numPages === 0 || zoom === 1}
-              onClick={() => setZoom(1)}
+              className={`drawer-chip-btn ${fitMode === 'page' ? 'accent' : ''}`}
+              disabled={numPages === 0}
+              onClick={() => {
+                setFitMode((m) => (m === 'page' ? 'width' : 'page'));
+                setZoom(1);
+              }}
             >
               <Maximize2 size={12} />
-              {tr(language, { ro: 'Potrivește lățimea', en: 'Fit width', it: 'Adatta larghezza' })}
+              {fitMode === 'page'
+                ? tr(language, { ro: 'Potrivește pagina', en: 'Fit page', it: 'Adatta pagina' })
+                : tr(language, { ro: 'Potrivește lățimea', en: 'Fit width', it: 'Adatta larghezza' })}
+            </button>
+            <button
+              type="button"
+              className={`drawer-chip-btn ${rotation !== 0 ? 'accent' : ''}`}
+              disabled={numPages === 0}
+              onClick={() => setRotation((r) => (r + 90) % 360)}
+              title={tr(language, { ro: 'Rotește 90° (R)', en: 'Rotate 90° (R)', it: 'Ruota 90° (R)' })}
+            >
+              <RotateCw size={13} />
+            </button>
+            <button
+              type="button"
+              className={`drawer-chip-btn ${nightMode ? 'accent' : ''}`}
+              disabled={numPages === 0}
+              onClick={() => setNightMode((v) => !v)}
+              title={tr(language, { ro: 'Mod Noapte (N)', en: 'Night Reading Mode (N)', it: 'Modalità Notte (N)' })}
+            >
+              <Moon size={13} />
+            </button>
+            <button
+              type="button"
+              className="drawer-chip-btn"
+              disabled={numPages === 0}
+              onClick={() => {
+                const canvas = paperRef.current?.querySelector('canvas');
+                if (!canvas) return;
+                canvas.toBlob((blob) => {
+                  if (!blob) return;
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `Sapira-PDF-p${pageNo}.png`;
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  setTimeout(() => URL.revokeObjectURL(url), 4000);
+                }, 'image/png');
+              }}
+              title={tr(language, { ro: 'Exportă pagina ca PNG', en: 'Export page as PNG', it: 'Esporta pagina come PNG' })}
+            >
+              <Camera size={13} />
+            </button>
+            <button
+              type="button"
+              className="drawer-chip-btn"
+              onClick={() => {
+                const el = shellRef.current;
+                if (!el) return;
+                if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+                else void el.requestFullscreen?.().catch(() => {});
+              }}
+              title="Fullscreen (F)"
+            >
+              {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
             </button>
           </div>
         </div>
@@ -488,12 +597,17 @@ export function PdfReaderModal({
         {/* Main Document Canvas Surface */}
         <div
           ref={surfaceRef}
+          className="pdf-reader-surface"
           style={{
             flex: 1,
             minHeight: 0,
             overflow: 'auto',
-            background: 'var(--void-950)',
-            padding: 16,
+            background: 'radial-gradient(circle at 50% 30%, rgba(20, 28, 52, 0.4), rgba(5, 7, 14, 0.96))',
+            padding: 18,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: fitMode === 'page' && zoom <= 1 ? 'center' : 'flex-start',
           }}
         >
           {!source ? (

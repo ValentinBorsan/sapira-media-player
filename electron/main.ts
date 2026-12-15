@@ -1140,6 +1140,52 @@ function registerIpcHandlers() {
     }
   });
 
+  handleTrustedIpc('dialog:openPptx', async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Open PowerPoint Presentation (.pptx) in Sapira',
+      properties: ['openFile'],
+      filters: [{ name: 'PowerPoint Presentation', extensions: ['pptx'] }],
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    const pptxPath = result.filePaths[0];
+    if (path.extname(pptxPath).toLowerCase() !== '.pptx') return null;
+    try {
+      const stat = await fs.promises.stat(pptxPath);
+      if (!stat.isFile() || stat.size === 0 || stat.size > 160 * 1024 * 1024) return null;
+      const buf = await fs.promises.readFile(pptxPath);
+      return {
+        path: pptxPath,
+        name: path.basename(pptxPath),
+        data: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+      };
+    } catch {
+      return null;
+    }
+  });
+
+  handleTrustedIpc('dialog:openEpub', async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Open E-Book (.epub) in Sapira',
+      properties: ['openFile'],
+      filters: [{ name: 'EPUB E-Book', extensions: ['epub'] }],
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    const epubPath = result.filePaths[0];
+    if (path.extname(epubPath).toLowerCase() !== '.epub') return null;
+    try {
+      const stat = await fs.promises.stat(epubPath);
+      if (!stat.isFile() || stat.size === 0 || stat.size > 160 * 1024 * 1024) return null;
+      const buf = await fs.promises.readFile(epubPath);
+      return {
+        path: epubPath,
+        name: path.basename(epubPath),
+        data: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+      };
+    } catch {
+      return null;
+    }
+  });
+
   handleTrustedIpc('pdf:readApproved', async (_event, pdfPath: string) => {
     if (typeof pdfPath !== 'string' || path.extname(pdfPath).toLowerCase() !== '.pdf') return null;
     const authorized = authorizedMediaPath(pdfPath);

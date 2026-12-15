@@ -105,6 +105,10 @@ const sapiraApi = {
     ipcRenderer.invoke('dialog:openLyrics'),
   openPdf: (): Promise<{ path: string; name: string; data: Uint8Array } | null> =>
     ipcRenderer.invoke('dialog:openPdf'),
+  openPptx: (): Promise<{ path: string; name: string; data: Uint8Array } | null> =>
+    ipcRenderer.invoke('dialog:openPptx'),
+  openEpub: (): Promise<{ path: string; name: string; data: Uint8Array } | null> =>
+    ipcRenderer.invoke('dialog:openEpub'),
   readApprovedPdf: (pdfPath: string): Promise<{ path: string; name: string; data: Uint8Array } | null> =>
     ipcRenderer.invoke('pdf:readApproved', pdfPath),
   fetchPodcastFeed: (feedUrl: string): Promise<{ ok: boolean; xml?: string; error?: string }> =>

@@ -2355,3 +2355,15 @@ a {
     transform: none;
   }
 }
+
+/* Sapira Creative Landing Banner */
+.cr-landing-banner{max-width:1180px;margin:44px auto;padding:0 24px}
+.cr-landing-card{position:relative;border-radius:22px;padding:36px 40px;background:radial-gradient(circle at 86% 24%,rgba(171,201,255,.2),transparent 52%),linear-gradient(135deg,rgba(16,22,42,.94),rgba(8,11,22,.98));border:1px solid rgba(171,201,255,.22);box-shadow:0 22px 60px rgba(0,0,0,.45);overflow:hidden}
+.cr-landing-eyebrow{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;letter-spacing:.2em;color:#abc9ff;margin:0 0 10px}
+.cr-landing-title{font-family:"Instrument Serif",Georgia,serif;font-size:clamp(28px,3.6vw,44px);font-weight:400;line-height:1.08;margin:0 0 12px;color:#f5f3ff;max-width:780px}
+.cr-landing-desc{color:#aeb6cc;font-size:15px;line-height:1.6;margin:0 0 22px;max-width:680px}
+.cr-landing-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.cr-landing-btn-primary{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;border-radius:999px;background:linear-gradient(135deg,#abc9ff,#93c5fd);color:#070b14;font-weight:700;font-size:14px;text-decoration:none}
+.cr-landing-btn-ghost{display:inline-flex;align-items:center;padding:10px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.18);color:#f5f3ff;font-weight:500;font-size:14px;text-decoration:none}
+.cr-landing-btn-ghost:hover{border-color:#abc9ff;background:rgba(171,201,255,.1)}
+@media(max-width:640px){.cr-landing-card{padding:24px 20px}}

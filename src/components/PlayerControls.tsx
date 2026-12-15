@@ -123,6 +123,7 @@ interface PlayerControlsProps {
   onSaveAbClip?: () => void;
   onOpenAudioLab?: () => void;
   onOpenCinemaPlus?: () => void;
+  previewVideoSrc?: string | null;
 }
 
 const ASPECT_LABELS: Record<AspectMode, string> = {
@@ -206,10 +207,71 @@ export const PlayerControls = memo(function PlayerControls({
   onSaveAbClip,
   onOpenAudioLab,
   onOpenCinemaPlus,
+  previewVideoSrc = null,
 }: PlayerControlsProps) {
   const scrubberRef = useRef<HTMLDivElement | null>(null);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const previewThrottleRef = useRef<number>(0);
+  const [previewReady, setPreviewReady] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [hoverPercent, setHoverPercent] = useState<number | null>(null);
+
+  useEffect(() => {
+    setPreviewReady(false);
+    if (!previewVideoSrc || !isVideoMode) {
+      if (previewVideoRef.current) {
+        previewVideoRef.current.removeAttribute('src');
+        previewVideoRef.current.load();
+        previewVideoRef.current = null;
+      }
+      return;
+    }
+    const v = document.createElement('video');
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = 'metadata';
+    v.src = previewVideoSrc;
+    const onSeeked = () => {
+      const canvas = previewCanvasRef.current;
+      if (!canvas || !v.videoWidth || !v.videoHeight) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const vw = v.videoWidth;
+      const vh = v.videoHeight;
+      const scale = Math.min(canvas.width / vw, canvas.height / vh);
+      const dw = vw * scale;
+      const dh = vh * scale;
+      ctx.drawImage(v, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+      setPreviewReady(true);
+    };
+    v.addEventListener('seeked', onSeeked);
+    previewVideoRef.current = v;
+    return () => {
+      v.removeEventListener('seeked', onSeeked);
+      v.removeAttribute('src');
+      v.load();
+      if (previewVideoRef.current === v) previewVideoRef.current = null;
+    };
+  }, [previewVideoSrc, isVideoMode]);
+
+  useEffect(() => {
+    if (hoverPercent === null || !previewVideoSrc || !isVideoMode) return;
+    const v = previewVideoRef.current;
+    if (!v || !Number.isFinite(duration) || duration <= 0) return;
+    const now = performance.now();
+    if (now - previewThrottleRef.current < 85) return;
+    previewThrottleRef.current = now;
+    const target = Math.max(0, Math.min(duration - 0.1, (hoverPercent / 100) * duration));
+    if (Math.abs((v.currentTime || 0) - target) > 0.2) {
+      try {
+        v.currentTime = target;
+      } catch {
+        // Ignore seek before metadata ready
+      }
+    }
+  }, [hoverPercent, previewVideoSrc, isVideoMode, duration]);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
   const [subMenuOpen, setSubMenuOpen] = useState(false);
@@ -320,13 +382,27 @@ export const PlayerControls = memo(function PlayerControls({
                 (bm) => Math.abs(bm.time - hoverTime) <= Math.max(1.5, safeDuration * 0.012)
               );
               return (
-                <div className="scrubber-tooltip" style={{ left: `${hoverPercent}%` }}>
-                  {formatTime(hoverTime)}
-                  {hoveredBookmark
-                    ? ` · ★ ${hoveredBookmark.label || tr(language, { ro: 'Semn', en: 'Bookmark', it: 'Segnalibro' })}`
-                    : hoveredChapter
-                      ? ` · ${hoveredChapter.title}`
-                      : ''}
+                <div
+                  className={`scrubber-tooltip ${previewVideoSrc && isVideoMode ? 'has-preview' : ''}`}
+                  style={{ left: `${hoverPercent}%` }}
+                >
+                  {previewVideoSrc && isVideoMode && (
+                    <canvas
+                      ref={previewCanvasRef}
+                      width={160}
+                      height={90}
+                      className={`scrubber-preview-canvas ${previewReady ? 'is-ready' : ''}`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="scrubber-tooltip-text">
+                    {formatTime(hoverTime)}
+                    {hoveredBookmark
+                      ? ` · ★ ${hoveredBookmark.label || tr(language, { ro: 'Semn', en: 'Bookmark', it: 'Segnalibro' })}`
+                      : hoveredChapter
+                        ? ` · ${hoveredChapter.title}`
+                        : ''}
+                  </span>
                 </div>
               );
             })()}

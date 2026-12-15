@@ -4,17 +4,61 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Sapira Media Player</name>
-  <summary>Play local audio and video</summary>
-  <summary xml:lang="ro">Redă fișiere audio și video locale</summary>
-  <summary xml:lang="it">Riproduci file audio e video locali</summary>
-  <developer_name>Valentin Borșan</developer_name>
+  <summary>Minimalist open-source audio and video player</summary>
+  <summary xml:lang="ro">Player audio și video open-source minimalist</summary>
+  <summary xml:lang="it">Lettore audio e video open source minimalista</summary>
+  <developer id="com.sapiraplayer">
+    <name>Valentin Borșan</name>
+  </developer>
   <description>
-    <p>Sapira Media Player is a free and open-source desktop media player for listening to music and watching videos.</p>
-    <p xml:lang="ro">Sapira Media Player este un player multimedia gratuit și open-source pentru muzică și videoclipuri.</p>
-    <p xml:lang="it">Sapira Media Player è un lettore multimediale gratuito e open source per musica e video.</p>
+    <p>Sapira Media Player is a free, open-source, privacy-first desktop media player for listening to music, live radio, podcasts, and watching local videos.</p>
+    <p xml:lang="ro">Sapira Media Player este un player multimedia desktop gratuit și open-source pentru muzică, radio live, podcasturi și videoclipuri locale.</p>
+    <p xml:lang="it">Sapira Media Player è un lettore multimediale desktop gratuito e open source per musica, radio dal vivo, podcast e video locali.</p>
+    <ul>
+      <li>Audio Lab Pro with 8-band parametric equalizer, live RTA spectrum, and compressor</li>
+      <li>Reactive audio scenes, Ambilight video playback, and local media library</li>
+      <li>Live internet radio, podcasts, and Jamendo Creative Commons discovery</li>
+    </ul>
   </description>
   <launchable type="desktop-id">com.sapiraplayer.Sapira.desktop</launchable>
   <url type="homepage">https://sapiraplayer.com/</url>
   <url type="bugtracker">https://github.com/ValentinBorsan/sapira-media-player/issues</url>
-  <!-- OARS content rating pending review; this metadata is for test builds only. -->
+  <url type="vcs-browser">https://github.com/ValentinBorsan/sapira-media-player</url>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Video</category>
+    <category>Player</category>
+  </categories>
+  <keywords>
+    <keyword>music</keyword>
+    <keyword>video</keyword>
+    <keyword>flac</keyword>
+    <keyword>radio</keyword>
+    <keyword>podcast</keyword>
+    <keyword>equalizer</keyword>
+  </keywords>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Sapira Media Player — Aurora Glass audio stage</caption>
+      <image>https://sapiraplayer.com/assets/sapira-en.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Reactive audio chamber scenes</caption>
+      <image>https://sapiraplayer.com/assets/scene-music-en.webp</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.4.0" date="2026-12-15">
+      <description>
+        <p>Added native PowerPoint (.pptx) presenter viewer with Laser Pointer, timer, PNG export, and Presentation Font Loader; offline EPUB e-book reader; refined PDF Reader; desktop plugins (Mastering Suite, Video Stats HUD, Tactile UI SFX, Voice Memo Studio, Prismatic Dock &amp; Color); and Timeline Hover Preview, Frame-by-Frame Snapshot/Contact Sheet 3x3, Zoom/Pan/21:9 De-Letterbox, and Night Cinema Voice Boost.</p>
+      </description>
+    </release>
+    <release version="0.3.0" date="2026-12-14">
+      <description>
+        <p>Added Audio Lab Pro (8-band parametric EQ, RTA spectrum, compressor), persistent desktop library, podcasts, and refined audio/video editors.</p>
+      </description>
+    </release>
+  </releases>
 </component>

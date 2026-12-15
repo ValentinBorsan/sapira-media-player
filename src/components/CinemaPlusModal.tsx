@@ -26,6 +26,23 @@ interface CinemaPlusModalProps {
   secondaryOffset: number;
   embeddedChapters: ProbedChapter[];
   manualChapters: ProbedChapter[];
+  videoZoom?: number;
+  videoRotation?: number;
+  videoMirror?: boolean;
+  videoFlipY?: boolean;
+  isUltrawideCrop?: boolean;
+  nightVoiceBoost?: boolean;
+  contactSheetBusy?: boolean;
+  onChangeZoom?: (zoom: number) => void;
+  onRotateVideo?: () => void;
+  onToggleMirror?: () => void;
+  onToggleFlipY?: () => void;
+  onToggleUltrawide?: () => void;
+  onResetFraming?: () => void;
+  onStepFrame?: (delta: number) => void;
+  onCaptureSnapshot?: () => void;
+  onGenerateContactSheet?: () => void;
+  onToggleNightVoiceBoost?: () => void;
   onOpenVideoEditor?: () => void;
   onClose: () => void;
   onChangeSettings: (next: CinemaPlusSettings) => void;
@@ -58,6 +75,23 @@ export function CinemaPlusModal({
   secondaryOffset,
   embeddedChapters,
   manualChapters,
+  videoZoom = 1,
+  videoRotation = 0,
+  videoMirror = false,
+  videoFlipY = false,
+  isUltrawideCrop = false,
+  nightVoiceBoost = false,
+  contactSheetBusy = false,
+  onChangeZoom,
+  onRotateVideo,
+  onToggleMirror,
+  onToggleFlipY,
+  onToggleUltrawide,
+  onResetFraming,
+  onStepFrame,
+  onCaptureSnapshot,
+  onGenerateContactSheet,
+  onToggleNightVoiceBoost,
   onOpenVideoEditor,
   onClose,
   onChangeSettings,
@@ -113,8 +147,8 @@ export function CinemaPlusModal({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="settings-modal"
-        style={{ width: 'min(660px, 100%)', maxHeight: 'min(88vh, 760px)' }}
+        className="settings-modal cinema-plus-shell"
+        style={{ width: 'min(760px, calc(100vw - 28px))', maxHeight: 'min(88vh, 780px)' }}
         onClick={(e) => e.stopPropagation()}
       >
         <input
@@ -159,40 +193,50 @@ export function CinemaPlusModal({
           </div>
         </div>
 
-        <div style={{ padding: '10px 20px 0', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className={`drawer-tab ${tab === 'subtitles' ? 'active' : ''}`}
-            onClick={() => setTab('subtitles')}
-          >
-            <Captions size={13} />
-            {tr(language, { ro: 'Subtitrări (Dual)', en: 'Dual Subtitles', it: 'Sottotitoli Doppi' })}
-          </button>
-          <button
-            type="button"
-            className={`drawer-tab ${tab === 'picture' ? 'active' : ''}`}
-            onClick={() => setTab('picture')}
-          >
-            <Film size={13} />
-            {tr(language, { ro: 'Preseturi Imagine', en: 'Picture Presets', it: 'Preset Immagine' })}
-          </button>
-          <button
-            type="button"
-            className={`drawer-tab ${tab === 'chapters' ? 'active' : ''}`}
-            onClick={() => setTab('chapters')}
-          >
-            <ListOrdered size={13} />
-            {tr(language, { ro: 'Capitole', en: 'Chapters', it: 'Capitoli' })}
-            <span className="drawer-count">{embeddedChapters.length + manualChapters.length}</span>
-          </button>
-          <button
-            type="button"
-            className={`drawer-tab ${tab === 'dialogue' ? 'active' : ''}`}
-            onClick={() => setTab('dialogue')}
-          >
-            <Search size={13} />
-            {tr(language, { ro: 'Dialog & Sync Voce', en: 'Dialogue & Voice Sync', it: 'Dialoghi e Sync Voce' })}
-          </button>
+        <div className="cinema-tab-strip">
+          <div className="cinema-tab-bar" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'subtitles'}
+              className={`cinema-tab-btn ${tab === 'subtitles' ? 'is-active' : ''}`}
+              onClick={() => setTab('subtitles')}
+            >
+              <Captions size={13} />
+              <span>{tr(language, { ro: 'Subtitrări', en: 'Subtitles', it: 'Sottotitoli' })}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'picture'}
+              className={`cinema-tab-btn ${tab === 'picture' ? 'is-active' : ''}`}
+              onClick={() => setTab('picture')}
+            >
+              <Film size={13} />
+              <span>{tr(language, { ro: 'Imagine & Zoom', en: 'Picture & Zoom', it: 'Immagine & Zoom' })}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'chapters'}
+              className={`cinema-tab-btn ${tab === 'chapters' ? 'is-active' : ''}`}
+              onClick={() => setTab('chapters')}
+            >
+              <ListOrdered size={13} />
+              <span>{tr(language, { ro: 'Capitole', en: 'Chapters', it: 'Capitoli' })}</span>
+              <span className="drawer-count">{embeddedChapters.length + manualChapters.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'dialogue'}
+              className={`cinema-tab-btn ${tab === 'dialogue' ? 'is-active' : ''}`}
+              onClick={() => setTab('dialogue')}
+            >
+              <Search size={13} />
+              <span>{tr(language, { ro: 'Dialog & Sync', en: 'Dialogue & Sync', it: 'Dialoghi & Sync' })}</span>
+            </button>
+          </div>
         </div>
 
         <div className="settings-body" style={{ gap: 14 }}>
@@ -405,22 +449,155 @@ export function CinemaPlusModal({
           )}
 
           {tab === 'picture' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-              {(Object.keys(PICTURE_PRESETS) as Array<Exclude<PicturePresetId, 'custom'>>).map(
-                (key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`drawer-chip-btn ${settings.picture === key ? 'accent' : ''}`}
-                    style={{ height: 48, justifyContent: 'center', fontSize: 13.5 }}
-                    onClick={() => {
-                      onChangeSettings({ ...settings, picture: key });
-                      onApplyPicturePreset(key, PICTURE_PRESETS[key]);
-                    }}
-                  >
-                    {key.charAt(0).toUpperCase() + key.slice(1)}
-                  </button>
-                )
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+                {(Object.keys(PICTURE_PRESETS) as Array<Exclude<PicturePresetId, 'custom'>>).map(
+                  (key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`drawer-chip-btn ${settings.picture === key ? 'accent' : ''}`}
+                      style={{ height: 42, justifyContent: 'center', fontSize: 13 }}
+                      onClick={() => {
+                        onChangeSettings({ ...settings, picture: key });
+                        onApplyPicturePreset(key, PICTURE_PRESETS[key]);
+                      }}
+                    >
+                      {key.charAt(0).toUpperCase() + key.slice(1)}
+                    </button>
+                  )
+                )}
+              </div>
+
+              {/* Zoom, Pan, Rotate, Flip & Ultrawide 21:9 */}
+              <div className="cinema-sub-card">
+                <div className="cinema-sub-head">
+                  <span>
+                    {tr(language, {
+                      ro: `Încadrare & Zoom (${Math.round(videoZoom * 100)}%)`,
+                      en: `Framing & Zoom (${Math.round(videoZoom * 100)}%)`,
+                      it: `Inquadratura & Zoom (${Math.round(videoZoom * 100)}%)`,
+                    })}
+                  </span>
+                  {onResetFraming && (videoZoom !== 1 || videoRotation !== 0 || videoMirror || videoFlipY || isUltrawideCrop) && (
+                    <button type="button" className="drawer-chip-btn" onClick={onResetFraming}>
+                      Reset
+                    </button>
+                  )}
+                </div>
+                {onChangeZoom && (
+                  <input
+                    type="range"
+                    min={100}
+                    max={250}
+                    step={5}
+                    value={Math.round(videoZoom * 100)}
+                    onChange={(e) => onChangeZoom(Number(e.target.value) / 100)}
+                    style={{ width: '100%', accentColor: 'var(--accent)' }}
+                  />
+                )}
+                <div style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>
+                  {tr(language, {
+                    ro: 'Când zoom-ul este peste 100%, poți trage direct imaginea cu mouse-ul (Pan).',
+                    en: 'When zoom is above 100%, drag directly on the video with your mouse to pan.',
+                    it: 'Oltre il 100% di zoom puoi trascinare il video con il mouse (Pan).',
+                  })}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {onRotateVideo && (
+                    <button type="button" className={`drawer-chip-btn ${videoRotation !== 0 ? 'accent' : ''}`} onClick={onRotateVideo}>
+                      {tr(language, { ro: `Rotire (${videoRotation}°)`, en: `Rotate (${videoRotation}°)`, it: `Ruota (${videoRotation}°)` })}
+                    </button>
+                  )}
+                  {onToggleMirror && (
+                    <button type="button" className={`drawer-chip-btn ${videoMirror ? 'accent' : ''}`} onClick={onToggleMirror}>
+                      Flip H
+                    </button>
+                  )}
+                  {onToggleFlipY && (
+                    <button type="button" className={`drawer-chip-btn ${videoFlipY ? 'accent' : ''}`} onClick={onToggleFlipY}>
+                      Flip V
+                    </button>
+                  )}
+                  {onToggleUltrawide && (
+                    <button type="button" className={`drawer-chip-btn ${isUltrawideCrop ? 'accent' : ''}`} onClick={onToggleUltrawide}>
+                      21:9 De-Letterbox
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Frame-by-Frame & Snapshot Studio */}
+              <div className="cinema-sub-card">
+                <div className="cinema-sub-head">
+                  <span>
+                    {tr(language, {
+                      ro: 'Cadru cu cadru & Snapshot Studio',
+                      en: 'Frame-by-Frame & Snapshot Studio',
+                      it: 'Fotogramma per fotogramma & Snapshot',
+                    })}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {onStepFrame && (
+                    <>
+                      <button type="button" className="drawer-chip-btn" onClick={() => onStepFrame(-1)} title=",">
+                        ◀ -1 Frame (,)
+                      </button>
+                      <button type="button" className="drawer-chip-btn" onClick={() => onStepFrame(1)} title=".">
+                        +1 Frame (.) ▶
+                      </button>
+                    </>
+                  )}
+                  {onCaptureSnapshot && (
+                    <button type="button" className="drawer-chip-btn accent" onClick={onCaptureSnapshot}>
+                      Snapshot PNG
+                    </button>
+                  )}
+                  {onGenerateContactSheet && (
+                    <button
+                      type="button"
+                      className="drawer-chip-btn"
+                      disabled={contactSheetBusy}
+                      onClick={onGenerateContactSheet}
+                    >
+                      {contactSheetBusy
+                        ? tr(language, { ro: 'Se generează 3×3…', en: 'Generating 3×3…', it: 'Generazione 3×3…' })
+                        : 'Contact Sheet 3×3'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Night Cinema Voice Boost */}
+              {onToggleNightVoiceBoost && (
+                <div className="cinema-sub-card">
+                  <div className="cinema-sub-head">
+                    <span>
+                      {tr(language, {
+                        ro: 'Night Cinema Voice Boost (Compresor dialog)',
+                        en: 'Night Cinema Voice Boost (Dialogue DRC)',
+                        it: 'Night Cinema Voice Boost (Compressore dialoghi)',
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      className={`drawer-chip-btn ${nightVoiceBoost ? 'accent' : ''}`}
+                      onClick={onToggleNightVoiceBoost}
+                    >
+                      {nightVoiceBoost
+                        ? tr(language, { ro: 'Activ', en: 'On', it: 'Attivo' })
+                        : tr(language, { ro: 'Oprit', en: 'Off', it: 'Spento' })}
+                    </button>
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>
+                    {tr(language, {
+                      ro: 'Atenuează exploziile/efectele puternice și ridică claritatea dialogului (1–3.5 kHz) pentru vizionat noaptea.',
+                      en: 'Compresses loud explosions/effects and boosts vocal clarity (1–3.5 kHz) for late-night viewing.',
+                      it: 'Comprime gli effetti troppo forti e migliora la chiarezza dei dialoghi (1–3.5 kHz) di notte.',
+                    })}
+                  </div>
+                </div>
               )}
             </div>
           )}

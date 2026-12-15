@@ -37,6 +37,64 @@ export const PLUGIN_ID_LIBRIVOX = 'org.sapira.librivox';
 export const PLUGIN_ID_SPECTRUM_RACK = 'org.sapira.spectrum-rack';
 export const PLUGIN_ID_SOLARIS_THEME = 'org.sapira.solaris-theme';
 export const PLUGIN_ID_CONSOLE_DOCK = 'org.sapira.console-dock';
+export const PLUGIN_ID_MASTERING_METER = 'org.sapira.desktop-mastering';
+export const PLUGIN_ID_UI_SFX = 'org.sapira.ui-sfx';
+export const PLUGIN_ID_VIDEO_STATS_HUD = 'org.sapira.desktop-video-hud';
+export const PLUGIN_ID_PPTX_FONT_LOADER = 'org.sapira.desktop-font-loader';
+export const PLUGIN_ID_VOICE_MEMO = 'org.sapira.desktop-voice-memo';
+export const PLUGIN_ID_PRISMATIC_DOCK = 'org.sapira.prismatic-dock';
+
+export type PrismaticDockStyle = 'capsule' | 'blade' | 'retro';
+
+export interface PrismaticDockPalette {
+  id: string;
+  label: string;
+  c1: string;
+  c2: string;
+  rgb: string;
+}
+
+export const PRISMATIC_DOCK_PALETTES: PrismaticDockPalette[] = [
+  { id: 'emerald', label: 'Emerald', c1: '#34d399', c2: '#06b6d4', rgb: '52, 211, 153' },
+  { id: 'rose', label: 'Rose Neon', c1: '#fb7185', c2: '#c084fc', rgb: '251, 113, 133' },
+  { id: 'cyan', label: 'Electric Cyan', c1: '#38bdf8', c2: '#818cf8', rgb: '56, 189, 248' },
+  { id: 'amber', label: 'Solar Amber', c1: '#f59e0b', c2: '#ef4444', rgb: '245, 158, 11' },
+  { id: 'violet', label: 'Ultraviolet', c1: '#a855f7', c2: '#ec4899', rgb: '168, 85, 247' },
+  { id: 'silver', label: 'Ice Silver', c1: '#e2e8f0', c2: '#94a3b8', rgb: '226, 232, 240' },
+];
+
+export interface PrismaticDockConfig {
+  style: PrismaticDockStyle;
+  paletteId: string;
+}
+
+const PRISMATIC_DOCK_KEY = 'sapira.plugins.prismatic-dock.v1';
+
+export function loadPrismaticDockConfig(): PrismaticDockConfig {
+  try {
+    const raw = localStorage.getItem(PRISMATIC_DOCK_KEY);
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<PrismaticDockConfig>;
+      const style: PrismaticDockStyle =
+        p.style === 'blade' || p.style === 'retro' ? p.style : 'capsule';
+      const paletteId = PRISMATIC_DOCK_PALETTES.some((x) => x.id === p.paletteId)
+        ? (p.paletteId as string)
+        : 'emerald';
+      return { style, paletteId };
+    }
+  } catch {
+    // ignore
+  }
+  return { style: 'capsule', paletteId: 'emerald' };
+}
+
+export function savePrismaticDockConfig(cfg: PrismaticDockConfig): void {
+  try {
+    localStorage.setItem(PRISMATIC_DOCK_KEY, JSON.stringify(cfg));
+  } catch {
+    // ignore
+  }
+}
 
 export const SOLARIS_AURORA_THEME_VARS: Record<string, string> = {
   '--bg': '#07050c',
@@ -127,6 +185,96 @@ export const BUILTIN_PLUGINS: SapiraPluginManifest[] = [
     },
     license: 'MIT',
   },
+  {
+    id: PLUGIN_ID_MASTERING_METER,
+    name: 'Mastering Meter & Phase Scope',
+    version: '1.0.0',
+    author: 'Sapira Official · Desktop',
+    kind: 'visualizer',
+    builtIn: true,
+    permissions: ['audio:fft', 'stage:visualizer'],
+    description: {
+      ro: 'Exclusiv Desktop: consolă pro de mastering cu VU True-Peak stereo, citiri EBU R128 LUFS Momentary/Short-Term, Phase Correlation (-1…+1) și osciloscop dual-trace.',
+      en: 'Desktop-only: pro mastering console with stereo True-Peak bargraphs, EBU R128 LUFS Momentary/Short-Term readouts, Phase Correlation (-1…+1), and dual-trace phosphor scope.',
+      it: 'Solo Desktop: console di mastering pro con True-Peak stereo, misurazioni EBU R128 LUFS, correlazione di fase (-1…+1) e oscilloscopio dual-trace.',
+    },
+    license: 'MIT',
+  },
+  {
+    id: PLUGIN_ID_UI_SFX,
+    name: 'Tactile UI SFX',
+    version: '1.0.0',
+    author: 'Sapira Official',
+    kind: 'theme',
+    builtIn: true,
+    permissions: ['ui:theme'],
+    description: {
+      ro: 'Sunete tactile subtile de studio (Web Audio) la click-uri, selecții de tab-uri/scene, comutatoare, play/pauză și slidere.',
+      en: 'Subtle procedural studio sound effects (Web Audio) on button clicks, tab/scene selections, toggles, play/pause, and sliders.',
+      it: 'Sottili effetti sonori tattili da studio (Web Audio) per clic, selezioni di schede/scene, interruttori, play/pausa e slider.',
+    },
+    license: 'MIT',
+  },
+  {
+    id: PLUGIN_ID_VIDEO_STATS_HUD,
+    name: 'Video Stats HUD (Stats for Nerds)',
+    version: '1.0.0',
+    author: 'Sapira Official · Desktop',
+    kind: 'visualizer',
+    builtIn: true,
+    permissions: ['ui:panel'],
+    description: {
+      ro: 'Exclusiv Desktop: overlay tehnic stil mpv/IINA peste video cu rezoluție, FPS live, cadre pierdute, timecode, zoom și stare Night DRC.',
+      en: 'Desktop-only: mpv/IINA-style technical overlay on video showing resolution, live FPS, dropped frames, timecode, zoom, and Night DRC status.',
+      it: 'Solo Desktop: overlay tecnico stile mpv/IINA sul video con risoluzione, FPS, fotogrammi persi, timecode, zoom e stato Night DRC.',
+    },
+    license: 'MIT',
+  },
+  {
+    id: PLUGIN_ID_PPTX_FONT_LOADER,
+    name: 'Presentation Font Loader',
+    version: '1.0.0',
+    author: 'Sapira Official · Desktop',
+    kind: 'theme',
+    builtIn: true,
+    permissions: ['ui:panel', 'ui:theme'],
+    description: {
+      ro: 'Exclusiv Desktop: detectează automat fonturile lipsă din prezentările PowerPoint (.pptx), afișează atenționare și îți permite să încarci manual fișiere .ttf / .otf / .woff2.',
+      en: 'Desktop-only: automatically detects missing fonts in PowerPoint (.pptx) decks, alerts you, and lets you manually load .ttf / .otf / .woff2 font files.',
+      it: 'Solo Desktop: rileva automaticamente i font mancanti nelle presentazioni PowerPoint (.pptx), ti avvisa e permette di caricare manualmente file .ttf / .otf / .woff2.',
+    },
+    license: 'MIT',
+  },
+  {
+    id: PLUGIN_ID_VOICE_MEMO,
+    name: 'Voice Memo & Repetiții Studio',
+    version: '1.0.0',
+    author: 'Sapira Official · Desktop',
+    kind: 'source',
+    builtIn: true,
+    permissions: ['ui:panel', 'playback:play', 'queue:write'],
+    description: {
+      ro: 'Exclusiv Desktop: înregistrează rapid notițe vocale, idei muzicale sau repetiții de prezentări direct din microfon, cu VU-metru live și export .webm.',
+      en: 'Desktop-only: record voice memos, musical ideas, or presentation rehearsals from your microphone with a live VU scope and instant .webm export.',
+      it: 'Solo Desktop: registra note vocali, idee musicali o prove di presentazioni dal microfono con VU-meter dal vivo ed export .webm.',
+    },
+    license: 'MIT',
+  },
+  {
+    id: PLUGIN_ID_PRISMATIC_DOCK,
+    name: 'Prismatic Dock & Color',
+    version: '1.0.0',
+    author: 'Sapira Official · Desktop',
+    kind: 'theme',
+    builtIn: true,
+    permissions: ['ui:theme'],
+    description: {
+      ro: 'Personalizează forma barei de redare (Capsule Glow, Blade Neon, Retro Tape) și alege din 6 culori luminoase pentru scrubber, volum și butonul Play.',
+      en: 'Customize the playback bar shape (Capsule Glow, Blade Neon, Retro Tape) and pick from 6 luminous color palettes for the scrubber, volume, and Play button.',
+      it: 'Personalizza la forma della barra di riproduzione (Capsule Glow, Blade Neon, Retro Tape) e scegli tra 6 palette luminose per scrubber, volume e Play.',
+    },
+    license: 'MIT',
+  },
 ];
 
 const PLUGIN_STATE_KEY = 'sapira.plugins.enabled.v1';
@@ -138,6 +286,12 @@ export function loadEnabledPluginMap(): Record<string, boolean> {
     [PLUGIN_ID_SPECTRUM_RACK]: false,
     [PLUGIN_ID_SOLARIS_THEME]: false,
     [PLUGIN_ID_CONSOLE_DOCK]: false,
+    [PLUGIN_ID_MASTERING_METER]: false,
+    [PLUGIN_ID_UI_SFX]: false,
+    [PLUGIN_ID_VIDEO_STATS_HUD]: false,
+    [PLUGIN_ID_PPTX_FONT_LOADER]: false,
+    [PLUGIN_ID_VOICE_MEMO]: false,
+    [PLUGIN_ID_PRISMATIC_DOCK]: false,
   };
   try {
     const raw = localStorage.getItem(PLUGIN_STATE_KEY);

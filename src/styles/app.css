@@ -2485,15 +2485,17 @@ kbd {
 /* Equalizer Popover */
 .eq-menu {
   position: absolute;
-  bottom: 42px;
+  bottom: 46px;
   right: 0;
-  width: 288px;
-  padding: 14px;
-  border-radius: 16px;
-  background: var(--glass-bg-strong);
+  width: 316px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(14, 18, 34, 0.96), rgba(8, 10, 19, 0.98));
   border: 1px solid var(--glass-border-hover);
   backdrop-filter: blur(26px);
-  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.8);
+  box-shadow:
+    0 22px 56px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -2503,18 +2505,23 @@ kbd {
 .eq-presets {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
 }
 
 .eq-sliders {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
-  padding: 6px 2px 2px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 4px 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .eq-band {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2528,7 +2535,8 @@ kbd {
 }
 
 .eq-slider-wrap {
-  height: 92px;
+  width: 28px;
+  height: 94px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2539,9 +2547,10 @@ kbd {
   appearance: none;
   width: 84px;
   height: 4px;
+  flex-shrink: 0;
   transform: rotate(-90deg);
   border-radius: 99px;
-  background: rgba(139, 168, 255, 0.2);
+  background: rgba(139, 168, 255, 0.22);
   cursor: pointer;
 }
 
@@ -5902,6 +5911,8 @@ dialog.local-editor[data-kind='video'] .edit-duration {
 .desktop-artwork-frame {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   isolation: isolate;
   width: min(380px, 60vw, 47vh);
@@ -5926,6 +5937,8 @@ dialog.local-editor[data-kind='video'] .edit-duration {
   display: block;
   width: 100%;
   height: 100%;
+  max-width: 100%;
+  max-height: 100%;
   min-width: 0;
   min-height: 0;
   object-fit: cover;
@@ -7513,23 +7526,38 @@ dialog.desktop-jamendo #jamendo-panel .jm-mini {
 .audiolab-body {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: 14px 20px;
+  padding: 12px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--accent-rgb), 0.28) transparent;
+}
+
+.audiolab-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.audiolab-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.audiolab-body::-webkit-scrollbar-thumb {
+  background: rgba(var(--accent-rgb), 0.26);
+  border-radius: 999px;
 }
 
 .audiolab-eq-layout {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .audiolab-canvas-card {
   position: relative;
-  border-radius: 16px;
+  border-radius: 14px;
   border: 1px solid var(--border-2);
   background:
     radial-gradient(ellipse at 50% 45%, rgba(var(--accent-rgb), 0.06), transparent 72%),
     #050710;
-  padding: 8px;
+  padding: 6px 8px;
   box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.65);
 }
 
@@ -7537,6 +7565,7 @@ dialog.desktop-jamendo #jamendo-panel .jm-mini {
   display: block;
   width: 100%;
   height: auto;
+  max-height: 186px;
   cursor: crosshair;
 }
 
@@ -8596,4 +8625,1169 @@ dialog.desktop-jamendo #jamendo-panel .jm-mini {
   box-shadow:
     0 0 22px rgba(var(--accent-rgb), 0.42),
     inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* ── Video Stats HUD (Desktop-only Plugin) ── */
+.video-stats-hud {
+  position: absolute;
+  top: 74px;
+  left: 20px;
+  z-index: 26;
+  width: min(310px, calc(100vw - 40px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(6, 9, 18, 0.78);
+  border: 1px solid rgba(171, 201, 255, 0.22);
+  backdrop-filter: blur(14px);
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  pointer-events: none;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+}
+
+.vsh-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.vsh-badge {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(196, 181, 253, 0.18);
+  border: 1px solid rgba(196, 181, 253, 0.35);
+  color: #e9d5ff;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.vsh-file {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.vsh-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.vsh-grid span {
+  color: #94a3b8;
+}
+
+.vsh-grid strong {
+  text-align: right;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.vsh-grid strong.vsh-warn {
+  color: #fb7185;
+}
+
+/* ── Timeline Hover Video Preview ── */
+.scrubber-tooltip.has-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(7, 10, 20, 0.92);
+  border: 1px solid rgba(171, 201, 255, 0.28);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
+}
+
+.scrubber-preview-canvas {
+  display: block;
+  width: 160px;
+  height: 90px;
+  border-radius: 8px;
+  background: #05070e;
+  opacity: 0.25;
+  transition: opacity 0.12s ease;
+}
+
+.scrubber-preview-canvas.is-ready {
+  opacity: 1;
+}
+
+.scrubber-tooltip-text {
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+/* ── Cinema Plus Picture & Tools Sub-Cards ── */
+.cinema-sub-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+}
+
+.cinema-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cinema-tab-strip {
+  padding: 12px 20px 2px;
+  flex-shrink: 0;
+}
+
+.cinema-tab-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(5, 8, 16, 0.7);
+  border: 1px solid var(--border);
+}
+
+.cinema-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.cinema-tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.cinema-tab-btn.is-active {
+  background: rgba(var(--accent-rgb), 0.16);
+  border-color: rgba(var(--accent-rgb), 0.36);
+  color: var(--accent);
+}
+
+/* ── PowerPoint (.pptx) Presentation Viewer ── */
+.pptx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(4, 6, 13, 0.84);
+  backdrop-filter: blur(14px);
+}
+
+.pptx-shell {
+  width: min(1240px, 100%);
+  height: min(860px, 100%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-2);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+}
+
+.pptx-shell:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+  border: none;
+}
+
+.pptx-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.pptx-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--accent);
+}
+
+.pptx-doc-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pptx-counter {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.pptx-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pptx-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.pptx-sidebar {
+  width: 196px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(6, 9, 18, 0.55);
+  border-right: 1px solid var(--border);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(171, 201, 255, 0.28) transparent;
+}
+
+.pptx-sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.pptx-sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pptx-sidebar::-webkit-scrollbar-thumb {
+  background: rgba(171, 201, 255, 0.24);
+  border-radius: 999px;
+}
+
+.pptx-thumb-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.pptx-thumb-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.pptx-thumb-item.is-active {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+}
+
+.pptx-thumb-num {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  width: 18px;
+  text-align: right;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+.pptx-thumb-frame {
+  flex: 1;
+  min-width: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.pptx-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 26px 62px;
+  background: radial-gradient(circle at 50% 35%, rgba(22, 30, 56, 0.45), rgba(5, 7, 14, 0.92));
+}
+
+.pptx-stage-wrap {
+  width: 100%;
+  height: 100%;
+  max-width: 980px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.pptx-slide-surface {
+  position: relative;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.pptx-slide-native {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+.pptx-slide-surface.is-mini {
+  border-radius: 4px;
+  box-shadow: none;
+  border: none;
+  pointer-events: none;
+}
+
+.pptx-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pptx-table td {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  padding: 4px 7px;
+}
+
+.pptx-nav-overlay {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(8, 11, 22, 0.85);
+  border: 1px solid rgba(171, 201, 255, 0.24);
+  backdrop-filter: blur(12px);
+}
+
+.pptx-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  cursor: pointer;
+}
+
+.pptx-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pptx-nav-pill {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent);
+  min-width: 54px;
+  text-align: center;
+}
+
+.pptx-notes-bar {
+  padding: 12px 18px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.pptx-notes-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.pptx-notes-body {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+}
+
+.pptx-empty {
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+/* ── Presentation Font Loader Plugin UI ── */
+.pptx-font-warning {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 16px;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), rgba(196, 181, 253, 0.08));
+  border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+  color: #fde68a;
+  font-size: 12.5px;
+}
+
+.pptx-font-warn-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pptx-font-drawer {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  background: rgba(8, 12, 24, 0.96);
+  border-bottom: 1px solid var(--border);
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.pptx-font-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.pptx-font-status {
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.pptx-font-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.pptx-font-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.pptx-font-chip.is-ok {
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #a7f3d0;
+}
+
+.pptx-font-chip.is-missing {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.1);
+  color: #fde68a;
+}
+
+.pptx-font-bind-btn {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.2);
+  color: #fffbeb;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pptx-font-del-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: #fda4af;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.pptx-custom-fonts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* ── PowerPoint Presenter Laser Pointer ── */
+.pptx-stage.has-laser {
+  cursor: none;
+}
+
+.pptx-laser-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 40;
+}
+
+.pptx-laser-dot.is-red {
+  background: #ff2e4c;
+  box-shadow: 0 0 8px #ff2e4c, 0 0 22px rgba(255, 46, 76, 0.85), 0 0 38px rgba(255, 46, 76, 0.4);
+}
+
+.pptx-laser-dot.is-cyan {
+  background: #67e8f9;
+  box-shadow: 0 0 8px #67e8f9, 0 0 22px rgba(103, 232, 249, 0.85), 0 0 38px rgba(171, 201, 255, 0.45);
+}
+
+/* ── EPUB Reader Modal ── */
+.epub-toc {
+  width: 240px;
+}
+
+.epub-toc-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.epub-toc-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.epub-toc-item.is-active {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+}
+
+.epub-toc-title {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.epub-reader-body {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 36px 40px 56px;
+}
+
+.epub-reader-body.is-night {
+  background: #080b14;
+  color: #dbe4f5;
+}
+
+.epub-reader-body.is-sepia {
+  background: #f4ecd8;
+  color: #3b2f1e;
+}
+
+.epub-reader-body.is-paper {
+  background: #fafaf8;
+  color: #18181b;
+}
+
+.epub-article {
+  max-width: 720px;
+  margin: 0 auto;
+  line-height: 1.75;
+}
+
+.epub-article h1,
+.epub-article h2,
+.epub-article h3 {
+  line-height: 1.25;
+  margin: 1.2em 0 0.6em;
+}
+
+.epub-article p {
+  margin: 0 0 1em;
+}
+
+.epub-article img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  display: block;
+  margin: 16px auto;
+}
+
+.epub-footer-nav {
+  max-width: 720px;
+  margin: 36px auto 0;
+  padding-top: 18px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* ── Voice Memo & Rehearsal Studio Plugin ── */
+.voice-memo-shell {
+  width: min(620px, 100%);
+  max-height: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-2);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+}
+
+.voice-memo-body {
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.voice-memo-canvas {
+  width: 100%;
+  height: 110px;
+  border-radius: 14px;
+  background: #070b16;
+  border: 1px solid rgba(171, 201, 255, 0.2);
+  display: block;
+}
+
+.voice-memo-clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 30px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.voice-memo-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #475569;
+}
+
+.voice-memo-dot.is-live {
+  background: #fb7185;
+  box-shadow: 0 0 12px #fb7185;
+}
+
+.voice-memo-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.voice-memo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.voice-memo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+/* ── PDF Reader Surface Scrollbar ── */
+.pdf-reader-surface {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(171, 201, 255, 0.28) transparent;
+}
+
+.pdf-reader-surface::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.pdf-reader-surface::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pdf-reader-surface::-webkit-scrollbar-thumb {
+  background: rgba(171, 201, 255, 0.24);
+  border-radius: 999px;
+}
+
+.pdf-reader-surface::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ── Refined Aurora Glass Plugin Manager Modal ── */
+.plugins-modal-shell {
+  width: min(940px, calc(100vw - 32px));
+  max-height: min(86vh, 800px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(14, 18, 34, 0.97), rgba(8, 10, 19, 0.99));
+  border: 1px solid var(--border-2);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.plugins-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px 15px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.plugins-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.plugins-header-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.plugins-header-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.plugins-header-title-row h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.plugins-count-pill {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  color: var(--accent);
+}
+
+.plugins-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.plugins-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 22px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(5, 8, 16, 0.45);
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.plugins-filter-pill {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.plugins-filter-pill:hover {
+  color: var(--text-primary);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+
+.plugins-filter-pill.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #070b14;
+}
+
+.plugins-grid-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(171, 201, 255, 0.28) transparent;
+}
+
+@media (max-width: 720px) {
+  .plugins-grid-scroll {
+    grid-template-columns: 1fr;
+  }
+}
+
+.plugins-grid-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.plugins-grid-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.plugins-grid-scroll::-webkit-scrollbar-thumb {
+  background: rgba(171, 201, 255, 0.24);
+  border-radius: 999px;
+}
+
+.plugins-modal-shell .plugin-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.plugins-modal-shell .plugin-card.is-enabled {
+  border-color: rgba(var(--accent-rgb), 0.48);
+  background: linear-gradient(155deg, rgba(var(--accent-rgb), 0.09), rgba(255, 255, 255, 0.03));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32), 0 0 18px rgba(var(--accent-rgb), 0.08);
+}
+
+.plugin-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.plugin-head-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.plugin-sub-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.plugin-desktop-pill {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(196, 181, 253, 0.14);
+  border: 1px solid rgba(196, 181, 253, 0.32);
+  color: #ddd6fe;
+}
+
+.plugin-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.plugins-modal-shell .plugins-footer {
+  padding: 11px 22px;
+  border-top: 1px solid var(--border);
+  background: rgba(5, 8, 16, 0.65);
+  margin: 0;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+
+/* ── Global Subtle Dark Aurora Scrollbars across Modals & Drawers ── */
+.sapira-shell * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(171, 201, 255, 0.24) transparent;
+}
+
+.sapira-shell *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.sapira-shell *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sapira-shell *::-webkit-scrollbar-thumb {
+  background: rgba(171, 201, 255, 0.22);
+  border-radius: 999px;
+}
+
+.sapira-shell *::-webkit-scrollbar-thumb:hover {
+  background: rgba(171, 201, 255, 0.42);
+}
+
+.sapira-shell *::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ── Prismatic Dock & Color Plugin (OFF by default) ── */
+.prismatic-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(5, 8, 16, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.prismatic-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prismatic-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.prismatic-swatch:hover {
+  transform: scale(1.12);
+}
+
+.prismatic-swatch.is-active {
+  border-color: #ffffff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+  transform: scale(1.12);
+}
+
+.prismatic-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.prismatic-style-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.prismatic-style-pill.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #070b14;
+}
+
+/* Shared Prismatic Color Overrides */
+.sapira-shell[data-plugin-prismatic-style] .controls-dock {
+  border-color: rgba(var(--dock-rgb), 0.42);
+  box-shadow:
+    0 20px 56px rgba(0, 0, 0, 0.72),
+    0 0 28px rgba(var(--dock-rgb), 0.16),
+    inset 0 1px 0 rgba(var(--dock-rgb), 0.28);
+}
+
+.sapira-shell[data-plugin-prismatic-style] .scrubber-fill {
+  background: linear-gradient(90deg, var(--dock-c1), var(--dock-c2));
+  box-shadow: 0 0 14px rgba(var(--dock-rgb), 0.65);
+}
+
+.sapira-shell[data-plugin-prismatic-style] .scrubber-thumb {
+  background: #ffffff;
+  border: 2px solid var(--dock-c1);
+  box-shadow: 0 0 14px rgba(var(--dock-rgb), 0.9);
+}
+
+.sapira-shell[data-plugin-prismatic-style] .play-btn {
+  background: linear-gradient(135deg, var(--dock-c1), var(--dock-c2));
+  color: #060912;
+  box-shadow: 0 0 24px rgba(var(--dock-rgb), 0.52);
+}
+
+.sapira-shell[data-plugin-prismatic-style] .volume-slider {
+  accent-color: var(--dock-c1);
+}
+
+.sapira-shell[data-plugin-prismatic-style] .time-label:first-of-type {
+  color: var(--dock-c1);
+}
+
+/* Style 1: Capsule Glow */
+.sapira-shell[data-plugin-prismatic-style='capsule'] .controls-dock {
+  border-radius: 999px;
+  padding: 12px 26px 14px;
+  background: linear-gradient(180deg, rgba(14, 18, 34, 0.92), rgba(7, 10, 20, 0.96));
+}
+
+.sapira-shell[data-plugin-prismatic-style='capsule'] .scrubber-track {
+  height: 6px;
+  border-radius: 999px;
+}
+
+/* Style 2: Blade Neon */
+.sapira-shell[data-plugin-prismatic-style='blade'] .controls-dock {
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(8, 11, 20, 0.96), rgba(4, 6, 12, 0.99));
+  border-top: 2px solid var(--dock-c1);
+}
+
+.sapira-shell[data-plugin-prismatic-style='blade'] .scrubber-track {
+  height: 3px;
+  border-radius: 1px;
+}
+
+.sapira-shell[data-plugin-prismatic-style='blade'] .scrubber-thumb {
+  width: 6px;
+  height: 16px;
+  border-radius: 2px;
+  border: none;
+  background: var(--dock-c1);
+}
+
+.sapira-shell[data-plugin-prismatic-style='blade'] .play-btn {
+  border-radius: 10px;
+}
+
+/* Style 3: Retro Tape */
+.sapira-shell[data-plugin-prismatic-style='retro'] .controls-dock {
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(22, 24, 34, 0.96), rgba(11, 12, 18, 0.99));
+  border: 1px solid rgba(var(--dock-rgb), 0.35);
+}
+
+.sapira-shell[data-plugin-prismatic-style='retro'] .scrubber-track {
+  height: 8px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.08) 0 6px,
+    transparent 6px 9px
+  );
+}
+
+.sapira-shell[data-plugin-prismatic-style='retro'] .scrubber-fill {
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--dock-c1) 0 6px,
+    rgba(0, 0, 0, 0.35) 6px 9px
+  );
+}
+
+.sapira-shell[data-plugin-prismatic-style='retro'] .play-btn {
+  border-radius: 12px;
 }

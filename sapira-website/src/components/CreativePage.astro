@@ -1,0 +1,315 @@
+---
+const { lang = 'ro' } = Astro.props;
+const copy = {
+  ro: {
+    pageTitle: 'Sapira Creative — Fotografie & Muzică independentă',
+    desc: 'Galerie curatorială Sapira cu fotografie și muzică independentă ale membrilor, publicate cu respect integral față de autori.',
+    homeHref: '/ro/',
+    contactHref: '/ro/contact/',
+    navFeatured: 'Selecții',
+    navPhotos: 'Fotografie',
+    navMusic: 'Muzică',
+    navArtists: 'Artiști',
+    participate: 'Participă ↗',
+    startGallery: 'Pornește galeria',
+    recentPhotos: 'Fotografii recente',
+    indieMusic: 'Muzică independentă',
+    allPhotos: 'Fotografie',
+    allMusic: 'Muzică independentă',
+    artistsTitle: 'Artiști & Autori',
+    submitTitle: 'Participă la Sapira Creative',
+    submitIntro: 'Sapira Creative este un spațiu editorial fără conturi și fără reclame, dedicat fotografilor și muzicienilor independenți. Publicăm manual fiecare lucrare, exclusiv cu acordul și creditul integral al autorului.',
+    submitRules: [
+      'Lucrările trebuie să fie 100% originale (deții drepturile de autor).',
+      'Fiecare fotografie și piesă include numele tău, licența aleasă și linkul către portofoliul tău.',
+      'Poți solicita oricând actualizarea sau retragerea imediată a lucrărilor tale.',
+    ],
+    submitCta: 'Mergi la pagina de Contact ↗',
+    close: 'Închide',
+    portfolio: 'Portofoliu ↗',
+  },
+  en: {
+    pageTitle: 'Sapira Creative — Independent Photography & Music',
+    desc: 'Curated editorial space on Sapira showcasing independent photography and music from community members with full author attribution.',
+    homeHref: '/en/',
+    contactHref: '/en/contact/',
+    navFeatured: 'Selections',
+    navPhotos: 'Photography',
+    navMusic: 'Music',
+    navArtists: 'Artists',
+    participate: 'Participate ↗',
+    startGallery: 'Start gallery',
+    recentPhotos: 'Recent photography',
+    indieMusic: 'Independent music',
+    allPhotos: 'Photography',
+    allMusic: 'Independent music',
+    artistsTitle: 'Artists & Authors',
+    submitTitle: 'Submit to Sapira Creative',
+    submitIntro: 'Sapira Creative is an ad-free, account-free editorial showcase for independent photographers and musicians. Every work is manually curated and published only with the author’s consent and full credit.',
+    submitRules: [
+      'Submissions must be 100% original work you own the rights to.',
+      'Every photo and track carries your name, chosen license, and link to your portfolio.',
+      'You can request immediate updates or removal of your work at any time.',
+    ],
+    submitCta: 'Go to Contact page ↗',
+    close: 'Close',
+    portfolio: 'Portfolio ↗',
+  },
+  it: {
+    pageTitle: 'Sapira Creative — Fotografia e Musica indipendente',
+    desc: 'Spazio editoriale curato su Sapira dedicato alla fotografia e alla musica indipendente dei membri, con pieno rispetto degli autori.',
+    homeHref: '/it/',
+    contactHref: '/it/contact/',
+    navFeatured: 'Selezioni',
+    navPhotos: 'Fotografia',
+    navMusic: 'Musica',
+    navArtists: 'Artisti',
+    participate: 'Partecipa ↗',
+    startGallery: 'Avvia galleria',
+    recentPhotos: 'Fotografie recenti',
+    indieMusic: 'Musica indipendente',
+    allPhotos: 'Fotografia',
+    allMusic: 'Musica indipendente',
+    artistsTitle: 'Artisti e Autori',
+    submitTitle: 'Partecipa a Sapira Creative',
+    submitIntro: 'Sapira Creative è uno spazio editoriale senza pubblicità e senza account dedicato a fotografi e musicisti indipendenti. Ogni opera viene pubblicata manualmente con il consenso e il pieno credito dell’autore.',
+    submitRules: [
+      'Le opere devono essere 100% originali e di tua proprietà.',
+      'Ogni fotografia e brano mostra il tuo nome, la licenza scelta e il link al tuo portfolio.',
+      'Puoi richiedere in qualsiasi momento l’aggiornamento o la rimozione immediata delle tue opere.',
+    ],
+    submitCta: 'Vai alla pagina Contatti ↗',
+    close: 'Chiudi',
+    portfolio: 'Portfolio ↗',
+  },
+};
+const t = copy[lang] || copy.en;
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{t.pageTitle}</title>
+    <meta name="description" content={t.desc} />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="/assets/creative.css?v=creative-5" />
+    <script type="module" src="/assets/creative.mjs?v=creative-5"></script>
+  </head>
+  <body class="cr-body">
+    <header class="cr-header">
+      <div class="cr-header-inner">
+        <a class="cr-brand" href={t.homeHref}>
+          <img src="/assets/prism.svg" alt="" />
+          <span class="cr-brand-title">SAPIRA</span>
+          <span class="cr-brand-sub">CREATIVE STUDIO</span>
+        </a>
+        <nav class="cr-nav" aria-label="Sapira Creative">
+          <button type="button" data-tab="featured" aria-pressed="true">{t.navFeatured}</button>
+          <button type="button" data-tab="photos" aria-pressed="false">{t.navPhotos}</button>
+          <button type="button" data-tab="music" aria-pressed="false">{t.navMusic}</button>
+          <button type="button" data-tab="artists" aria-pressed="false">{t.navArtists}</button>
+        </nav>
+        <div class="cr-header-right">
+          <div class="cr-lang-links" aria-label="Language">
+            <a href="/ro/creative/" class={lang === 'ro' ? 'is-active' : ''}>RO</a>
+            <a href="/en/creative/" class={lang === 'en' ? 'is-active' : ''}>EN</a>
+            <a href="/it/creative/" class={lang === 'it' ? 'is-active' : ''}>IT</a>
+          </div>
+          <button type="button" id="cr-participate" class="cr-pill-outline">{t.participate}</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="cr-main">
+      <section class="cr-hero" aria-label="Featured Collection">
+        <img id="cr-hero-img" class="cr-hero-img" alt="" hidden />
+        <div class="cr-hero-scrim" aria-hidden="true"></div>
+        <div class="cr-hero-content">
+          <div class="cr-hero-left">
+            <p id="cr-hero-eyebrow" class="cr-eyebrow">{lang === 'en' ? 'COLLECTION OF THE MONTH' : lang === 'it' ? 'COLLEZIONE DEL MESE' : 'COLECȚIA LUNII'}</p>
+            <h1 id="cr-hero-title" class="cr-hero-title">Sapira Creative</h1>
+            <p id="cr-hero-meta" class="cr-hero-meta"></p>
+            <p id="cr-hero-counts" class="cr-hero-counts" hidden></p>
+            <button type="button" id="cr-start-gallery" class="cr-cta-primary">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+              <span>{t.startGallery}</span>
+            </button>
+          </div>
+          <div class="cr-hero-right">
+            <span id="cr-hero-credit" class="cr-credit-pill" hidden>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+              <span id="cr-hero-credit-name"></span>
+            </span>
+            <button type="button" id="cr-hero-prev" class="cr-circle-btn" aria-label="Previous" hidden>←</button>
+            <button type="button" id="cr-hero-next" class="cr-circle-btn" aria-label="Next" hidden>→</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="cr-view-featured" class="cr-split">
+        <div>
+          <div class="cr-sec-head">
+            <h2>{t.recentPhotos}</h2>
+            <button type="button" id="cr-more-photos" class="cr-sec-link" aria-label={t.allPhotos}>↗</button>
+          </div>
+          <div id="cr-recent-photos" class="cr-photo-grid"></div>
+        </div>
+        <div>
+          <div class="cr-sec-head">
+            <h2>{t.indieMusic}</h2>
+            <button type="button" id="cr-more-music" class="cr-sec-link" aria-label={t.allMusic}>↗</button>
+          </div>
+          <div id="cr-recent-tracks" class="cr-track-list"></div>
+        </div>
+      </section>
+
+      <section id="cr-view-photos" hidden>
+        <div class="cr-sec-head"><h2>{t.allPhotos}</h2></div>
+        <div id="cr-all-photos" class="cr-photo-grid"></div>
+      </section>
+
+      <section id="cr-view-music" hidden>
+        <div class="cr-sec-head"><h2>{t.allMusic}</h2></div>
+        <div id="cr-all-tracks" class="cr-track-list"></div>
+      </section>
+
+      <section id="cr-view-artists" hidden>
+        <div class="cr-sec-head"><h2>{t.artistsTitle}</h2></div>
+        <div id="cr-artists-grid" class="cr-artist-grid"></div>
+      </section>
+    </main>
+
+    <!-- Sticky Bottom Mini Audio Player (Indie Tracks + Local Audio + Sapira Web Player Link) -->
+    <aside id="cr-player-bar" class="cr-player" aria-label="Sapira Creative Mini Player">
+      <input id="cr-local-audio" type="file" accept="audio/*" multiple hidden />
+      <div class="cr-player-inner">
+        <div class="cr-p-now">
+          <img id="cr-p-cover" class="cr-p-cover" alt="" hidden />
+          <div class="cr-minw0">
+            <div id="cr-p-title" class="cr-p-title">Sapira Creative</div>
+            <div id="cr-p-artist" class="cr-p-artist"></div>
+          </div>
+        </div>
+        <div class="cr-p-controls">
+          <button type="button" id="cr-p-prev" class="cr-p-btn" aria-label="Previous">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+          </button>
+          <button type="button" id="cr-p-play" class="cr-p-play" aria-label="Play / Pause">▶</button>
+          <button type="button" id="cr-p-next" class="cr-p-btn" aria-label="Next">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+        </div>
+        <div class="cr-p-seek">
+          <span id="cr-p-cur">00:00</span>
+          <input id="cr-p-seek" type="range" min="0" max="1000" value="0" aria-label="Seek" />
+          <span id="cr-p-dur">00:00</span>
+        </div>
+        <div class="cr-p-vol">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <input id="cr-p-vol" type="range" min="0" max="1" step="0.02" value="0.9" aria-label="Volume" />
+        </div>
+        <div class="cr-p-actions">
+          <button type="button" id="cr-p-pick" class="cr-p-pill" title={lang === 'ro' ? 'Alege melodii locale' : lang === 'it' ? 'Scegli brani locali' : 'Pick local audio'}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span>{lang === 'ro' ? 'Librărie' : lang === 'it' ? 'Libreria' : 'Library'}</span>
+          </button>
+          <a href="/player/" target="_blank" rel="noopener" class="cr-p-pill cr-p-pill-accent">
+            <span>Web Player ↗</span>
+          </a>
+          <button type="button" id="cr-p-gallery" class="cr-p-btn" aria-label="Gallery">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Lightbox & Slideshow Dialog -->
+    <dialog id="cr-lightbox" class="cr-dialog">
+      <div class="cr-lb-wrap">
+        <div class="cr-lb-stage">
+          <img id="cr-lb-img" alt="" />
+          <button type="button" id="cr-lb-prev" class="cr-circle-btn cr-lb-nav cr-lb-prev" aria-label="Previous">←</button>
+          <button type="button" id="cr-lb-next" class="cr-circle-btn cr-lb-nav cr-lb-next" aria-label="Next">→</button>
+          <button type="button" id="cr-lb-close" class="cr-circle-btn cr-lb-close" aria-label={t.close}>×</button>
+        </div>
+        <div class="cr-lb-meta">
+          <div>
+            <div id="cr-lb-title" class="cr-photo-title"></div>
+            <div id="cr-lb-sub" class="cr-photo-author cr-mt4"></div>
+          </div>
+          <div class="cr-row-gap">
+            <a id="cr-lb-link" class="cr-pill-outline cr-no-ul" target="_blank" rel="noopener noreferrer" hidden>{t.portfolio}</a>
+            <button type="button" id="cr-lb-slide" class="cr-pill-outline">Slideshow</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Participate Submit Form Dialog -->
+    <dialog id="cr-submit-dialog" class="cr-dialog cr-dialog-form">
+      <div class="cr-modal-body">
+        <div class="cr-modal-head">
+          <h2>{t.submitTitle}</h2>
+          <button type="button" id="cr-submit-close" class="cr-circle-btn" aria-label={t.close}>×</button>
+        </div>
+        <p>{t.submitIntro}</p>
+        <form id="cr-submit-form" class="cr-form">
+          <input type="text" name="website_hp" tabindex="-1" autocomplete="off" class="cr-hp" aria-hidden="true" />
+          <div class="cr-form-row">
+            <label class="cr-field">
+              <span>{lang === 'ro' ? 'Nume / Artist *' : lang === 'it' ? 'Nome / Artista *' : 'Name / Artist *'}</span>
+              <input id="cr-sub-name" type="text" required maxlength="100" placeholder="Mara Dinu" />
+            </label>
+            <label class="cr-field">
+              <span>{lang === 'ro' ? 'Emailul tău *' : lang === 'it' ? 'La tua email *' : 'Your email *'}</span>
+              <input id="cr-sub-email" type="email" required maxlength="160" placeholder="you@example.com" />
+            </label>
+          </div>
+          <div class="cr-form-row">
+            <label class="cr-field">
+              <span>{lang === 'ro' ? 'Categorie *' : lang === 'it' ? 'Categoria *' : 'Category *'}</span>
+              <select id="cr-sub-cat">
+                <option value="photography">{lang === 'ro' ? 'Fotografie' : lang === 'it' ? 'Fotografia' : 'Photography'}</option>
+                <option value="music">{lang === 'ro' ? 'Muzică independentă' : lang === 'it' ? 'Musica indipendente' : 'Independent music'}</option>
+                <option value="both">{lang === 'ro' ? 'Fotografie & Muzică' : lang === 'it' ? 'Fotografia & Musica' : 'Photography & Music'}</option>
+              </select>
+            </label>
+            <label class="cr-field">
+              <span>{lang === 'ro' ? 'Licență dorită' : lang === 'it' ? 'Licenza scelta' : 'Preferred license'}</span>
+              <select id="cr-sub-license">
+                <option value={lang === 'ro' ? '© Publicat cu acordul autorului' : lang === 'it' ? '© Pubblicato con il consenso dell’autore' : '© Published with author permission'}>
+                  {lang === 'ro' ? '© Toate drepturile rezervate (cu acordul autorului)' : lang === 'it' ? '© Tutti i diritti riservati (con consenso)' : '© All Rights Reserved (with author permission)'}
+                </option>
+                <option value="CC BY-NC-SA 4.0">Creative Commons CC BY-NC-SA 4.0</option>
+                <option value="CC BY 4.0">Creative Commons CC BY 4.0</option>
+              </select>
+            </label>
+          </div>
+          <label class="cr-field">
+            <span>{lang === 'ro' ? 'Titlul lucrării / colecției *' : lang === 'it' ? 'Titolo opera / collezione *' : 'Work or collection title *'}</span>
+            <input id="cr-sub-title" type="text" required maxlength="140" placeholder={lang === 'ro' ? 'Ex: După ploaie · 6 fotografii' : lang === 'it' ? 'Es: Dopo la pioggia · 6 fotografie' : 'e.g. After the rain · 6 photos'} />
+          </label>
+          <label class="cr-field">
+            <span>{lang === 'ro' ? 'Link către lucrări (Google Drive, WeTransfer, Bandcamp, portofoliu) *' : lang === 'it' ? 'Link alle opere (Google Drive, WeTransfer, Bandcamp, portfolio) *' : 'Link to your work (Google Drive, WeTransfer, Bandcamp, portfolio) *'}</span>
+            <input id="cr-sub-link" type="url" required maxlength="600" placeholder="https://…" />
+          </label>
+          <label class="cr-field">
+            <span>{lang === 'ro' ? 'Scurtă poveste / mesaj (opțional)' : lang === 'it' ? 'Breve storia / messaggio (opzionale)' : 'Short note / story (optional)'}</span>
+            <textarea id="cr-sub-msg" rows="3" maxlength="1500"></textarea>
+          </label>
+          <label class="cr-consent">
+            <input id="cr-sub-consent" type="checkbox" required />
+            <span>{lang === 'ro' ? 'Confirm că sunt autorul original și îmi dau acordul pentru publicarea pe Sapira Creative cu creditul meu complet.' : lang === 'it' ? 'Confermo di essere l’autore originale e autorizzo la pubblicazione su Sapira Creative con il mio pieno credito.' : 'I confirm I am the original author and grant permission to publish on Sapira Creative with full author credit.'}</span>
+          </label>
+          <p id="cr-sub-status" class="cr-sub-status" role="status" hidden></p>
+          <div class="cr-modal-actions">
+            <button type="submit" id="cr-sub-btn" class="cr-cta-primary">
+              <span>{lang === 'ro' ? 'Trimite propunerea ↗' : lang === 'it' ? 'Invia candidatura ↗' : 'Send submission ↗'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+  </body>
+</html>

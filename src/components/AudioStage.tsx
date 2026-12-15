@@ -13,12 +13,13 @@ import { PrismLogo } from './PrismLogo';
 import { paintStageArtwork, type StageArtwork } from '../utils/stageArtwork';
 import { paintAnalogVuStage } from '../plugins/analogVuPlugin';
 import { paintSpectrumRackStage } from '../plugins/spectrumRackPlugin';
+import { paintMasteringMeterStage } from '../plugins/masteringMeterPlugin';
 
 export type StageDeckMode = 'prism' | 'vinyl' | 'cassette' | 'reel' | 'cd' | 'aurora'
-  | StageArtwork | 'analog-vu' | 'spectrum-rack' | 'cover';
+  | StageArtwork | 'analog-vu' | 'spectrum-rack' | 'mastering-meter' | 'cover';
 
 const DECK_MODES: StageDeckMode[] = [
-  'prism', 'vinyl', 'cassette', 'reel', 'cd', 'aurora', 'rock', 'funk', 'dance', 'glass', 'analog-vu', 'spectrum-rack', 'cover',
+  'prism', 'vinyl', 'cassette', 'reel', 'cd', 'aurora', 'rock', 'funk', 'dance', 'glass', 'analog-vu', 'spectrum-rack', 'mastering-meter', 'cover',
 ];
 const DECK_STORAGE_KEY = 'sapira.desktop.stageDeck';
 const RPM_STORAGE_KEY = 'sapira.desktop.vinylRpm';
@@ -36,6 +37,7 @@ interface AudioStageProps {
   showVisualizer: boolean;
   analogVuEnabled?: boolean;
   spectrumRackEnabled?: boolean;
+  masteringMeterEnabled?: boolean;
   mediaRef?: React.RefObject<HTMLMediaElement | null>;
   transcodeOffset?: number;
   duration?: number;
@@ -84,6 +86,7 @@ export const AudioStage = memo(function AudioStage({
   showVisualizer,
   analogVuEnabled = true,
   spectrumRackEnabled = false,
+  masteringMeterEnabled = false,
   mediaRef,
   transcodeOffset = 0,
   duration = 0,
@@ -309,13 +312,18 @@ export const AudioStage = memo(function AudioStage({
     activeDeck === 'dance' || activeDeck === 'glass' ? activeDeck : null;
   const isAnalogVu = activeDeck === 'analog-vu' && analogVuEnabled;
   const isSpectrumRack = activeDeck === 'spectrum-rack' && spectrumRackEnabled;
-  const isArtworkDeck = Boolean(animatedArtwork) || isAnalogVu || isSpectrumRack || activeDeck === 'cover';
+  const isMasteringMeter = activeDeck === 'mastering-meter' && masteringMeterEnabled;
+  const isArtworkDeck = Boolean(animatedArtwork) || isAnalogVu || isSpectrumRack || isMasteringMeter || activeDeck === 'cover';
 
   useEffect(() => {
-    if ((!analogVuEnabled && activeDeck === 'analog-vu') || (!spectrumRackEnabled && activeDeck === 'spectrum-rack')) {
+    if (
+      (!analogVuEnabled && activeDeck === 'analog-vu') ||
+      (!spectrumRackEnabled && activeDeck === 'spectrum-rack') ||
+      (!masteringMeterEnabled && activeDeck === 'mastering-meter')
+    ) {
       setActiveDeck('prism');
     }
-  }, [analogVuEnabled, spectrumRackEnabled, activeDeck]);
+  }, [analogVuEnabled, spectrumRackEnabled, masteringMeterEnabled, activeDeck]);
   const handleCoverError = () => setUnavailableCover(originalCover);
 
   const cycleGenCover = useCallback((e: React.MouseEvent) => {
@@ -693,7 +701,7 @@ export const AudioStage = memo(function AudioStage({
       bass += (rawBass - bass) * 0.18;
       const bands = { sub, bass: rawBass, lowMid, highMid, treble };
       const artworkCanvas = artworkCanvasRef.current;
-      if ((animatedArtwork || isAnalogVu || isSpectrumRack) && artworkCanvas && (!paintedArtwork || (isPlaying && !reducedArtworkMotion.matches))) {
+      if ((animatedArtwork || isAnalogVu || isSpectrumRack || isMasteringMeter) && artworkCanvas && (!paintedArtwork || (isPlaying && !reducedArtworkMotion.matches))) {
         const moving = isPlaying && !reducedArtworkMotion.matches;
         const measured = moving && Boolean(analyser) && !lp.muted;
         const simulated = moving && !measured && hasSpectrum && !lp.muted && lp.volume > 0;
@@ -717,6 +725,15 @@ export const AudioStage = memo(function AudioStage({
           });
         } else if (isSpectrumRack) {
           paintSpectrumRackStage(artworkCanvas, {
+            time: animTime,
+            moving,
+            kick: measured || simulated ? artworkBass : 0,
+            mid: midVal,
+            treble: trebleVal,
+            accent: themeSpec.swatch,
+          });
+        } else if (isMasteringMeter) {
+          paintMasteringMeterStage(artworkCanvas, {
             time: animTime,
             moving,
             kick: measured || simulated ? artworkBass : 0,
@@ -1231,6 +1248,7 @@ export const AudioStage = memo(function AudioStage({
             ['glass', 'Liquid Glass'],
             ...(analogVuEnabled ? ([['analog-vu', 'Analog VU']] as const) : []),
             ...(spectrumRackEnabled ? ([['spectrum-rack', 'Spectrum Rack']] as const) : []),
+            ...(masteringMeterEnabled ? ([['mastering-meter', 'Mastering Suite']] as const) : []),
             ['cover', language === 'ro' ? 'Copertă' : language === 'it' ? 'Copertina' : 'Cover'],
           ] as const).map(([deck, label]) => (
             <button
@@ -1328,7 +1346,7 @@ export const AudioStage = memo(function AudioStage({
                 className="desktop-artwork-frame"
                 data-artwork={activeDeck}
               >
-                {(animatedArtwork || isAnalogVu || isSpectrumRack) ? (
+                {(animatedArtwork || isAnalogVu || isSpectrumRack || isMasteringMeter) ? (
                   <canvas ref={artworkCanvasRef} className="desktop-artwork-image"
                     width={640} height={640} aria-hidden="true" />
                 ) : effectiveCoverUrl ? (
