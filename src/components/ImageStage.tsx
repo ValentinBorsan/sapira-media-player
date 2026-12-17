@@ -57,7 +57,7 @@ export function ImageStage({ track, language, isFullscreen, onPrev, onNext, onFu
       </div>
       <div className="image-toolbar image-viewer-toolbar">
         {onStopSlideshow && <button type="button" onClick={onStopSlideshow}>{tr(language, { ro: 'Oprește prezentarea', en: 'Stop slideshow', it: 'Ferma presentazione' })}</button>}
-        <button type="button" className="image-edit-primary" disabled={failed} onClick={() => { onStopSlideshow?.(); setEditing(true); }}><Pencil />{tr(language, { ro: 'Editează', en: 'Edit', it: 'Modifica' })}</button>
+        <button type="button" className="image-edit-primary" disabled={failed} onClick={() => { onStopSlideshow?.(); setEditing(true); }}><Pencil />{tr(language, { ro: 'Photo Studio', en: 'Photo Studio', it: 'Photo Studio' })}</button>
         <button type="button" onClick={onPrev} disabled={!onPrev} aria-label={tr(language, { ro: 'Anterior', en: 'Previous', it: 'Precedente' })}><ChevronLeft /></button>
         <button type="button" onClick={onNext} disabled={!onNext} aria-label={tr(language, { ro: 'Următor', en: 'Next', it: 'Successivo' })}><ChevronRight /></button>
         <button type="button" onClick={() => setZoom(zoom - 1)} disabled={failed || zoom === 0} aria-label={tr(language, { ro: 'Micșorează', en: 'Zoom out', it: 'Riduci zoom' })}><ZoomOut /></button>

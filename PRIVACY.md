@@ -22,6 +22,7 @@ Network connections occur **only** when explicitly initiated by the user:
 2. **Live Radio Directory (`Live Radio` Tab)**: When the user opens the *Live Radio* tab or searches for radio stations, Sapira queries the public, community-run open-source [Radio Browser API](https://www.radio-browser.info/) to list station streams.
 3. **External Platform URLs (`yt-dlp`)**: When the user explicitly pastes a web video/audio URL (e.g., YouTube, SoundCloud, Twitch, Vimeo) and clicks *Play*, Sapira invokes the user's locally installed [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) utility to resolve the media stream directly from that platform.
 4. **Online Synchronized Lyrics (`LRCLIB`)**: Disabled by default (`autoFetchOnlineLyrics: false`). Only when the user clicks *Search Lyrics Online* or explicitly enables automatic online lyrics in *Settings*, Sapira sends track metadata (title, artist, album, duration) to the public open-source [LRCLIB API](https://lrclib.net/) to retrieve `.lrc` lyrics.
+5. **Jamendo Catalog (`Jamendo` Tab)**: When the user opens the configured Jamendo tab, Sapira sends the locally configured Client ID and catalog query parameters, including any search text and selected filters, to [Jamendo](https://www.jamendo.com/). Track and cover requests go directly to Jamendo. Tracks added from the catalog are queued for the current session.
 
 When interacting with any of the optional third-party endpoints above, standard HTTP request metadata (such as your IP address) is visible to the respective service under its own privacy terms.
 

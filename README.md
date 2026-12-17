@@ -50,6 +50,7 @@ npm run dev
 ```
 
 Optional system tools (auto-detected if installed in `PATH` or Homebrew/WinGet):
+- Desktop image viewing and editing support common formats plus TIFF, PSD/PSB composites, HEIC/HEIF, TGA, JPEG 2000 and camera RAW. Sapira uses macOS Image I/O or an available FFmpeg or ImageMagick decoder for these formats. On Windows and Linux, RAW may require ImageMagick on PATH with a RAW delegate. Camera support depends on the decoder. Editing exports a separate PNG, JPEG or WebP copy.
 - `ffmpeg` & `ffprobe` — enables AC3/DTS/AVI/WMV remuxing, embedded MKV subtitles, and video chapters.
 - `yt-dlp` — enables direct playback of YouTube, SoundCloud, Twitch, Vimeo, and Bandcamp URLs.
 

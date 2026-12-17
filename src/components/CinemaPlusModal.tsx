@@ -1,6 +1,27 @@
-import { useMemo, useRef, useState } from 'react';
-import { Captions, Film, ListOrdered, Mic, Repeat, Scissors, Search, Trash2, Upload, X } from 'lucide-react';
-import type { ProbedChapter, SubtitleCue, VideoAdjustments } from '../types/media';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Captions,
+  Check,
+  Download,
+  Film,
+  Globe,
+  KeyRound,
+  ListOrdered,
+  Loader2,
+  Mic,
+  Repeat,
+  Scissors,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import type {
+  OnlineSubtitleResult,
+  ProbedChapter,
+  SubtitleCue,
+  VideoAdjustments,
+} from '../types/media';
 import {
   captionColorHex,
   captionFontFamily,
@@ -51,6 +72,9 @@ interface CinemaPlusModalProps {
     values: Pick<VideoAdjustments, 'brightness' | 'contrast' | 'saturation'>
   ) => void;
   onLoadPrimarySubtitle: () => void;
+  onSetPrimarySubtitle?: (cues: SubtitleCue[], name: string) => void;
+  activeMediaName?: string | null;
+  activeMediaPath?: string | null;
   onPrimaryOffsetChange: (offset: number) => void;
   onSetSecondarySubtitle: (cues: SubtitleCue[], name: string | null) => void;
   onSecondaryOffsetChange: (offset: number) => void;
@@ -60,7 +84,29 @@ interface CinemaPlusModalProps {
   onLoopCue: (start: number, end: number) => void;
 }
 
-type CinemaTab = 'subtitles' | 'picture' | 'chapters' | 'dialogue';
+type CinemaTab = 'subtitles' | 'online' | 'picture' | 'chapters' | 'dialogue';
+
+const ONLINE_SUB_LANGS = [
+  { code: 'ro', label: 'RO' },
+  { code: 'en', label: 'EN' },
+  { code: 'it', label: 'IT' },
+  { code: 'fr', label: 'FR' },
+  { code: 'es', label: 'ES' },
+  { code: 'de', label: 'DE' },
+];
+
+function quickCleanTitle(name: string): string {
+  return name
+    .replace(/\.[a-z0-9]{2,4}$/i, '')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/[._]+/g, ' ')
+    .replace(
+      /\b(2160p|1080p|720p|480p|4k|uhd|hdr10?|bluray|bdrip|web-?dl|webrip|hdtv|remux|x264|x265|hevc|av1|aac|ac3|dts|10bit)\b.*$/i,
+      ''
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 export function CinemaPlusModal({
   open,
@@ -97,6 +143,9 @@ export function CinemaPlusModal({
   onChangeSettings,
   onApplyPicturePreset,
   onLoadPrimarySubtitle,
+  onSetPrimarySubtitle,
+  activeMediaName,
+  activeMediaPath,
   onPrimaryOffsetChange,
   onSetSecondarySubtitle,
   onSecondaryOffsetChange,
@@ -111,6 +160,154 @@ export function CinemaPlusModal({
   const [searchTrack, setSearchTrack] = useState<'primary' | 'secondary'>('primary');
   const [syncPickedCue, setSyncPickedCue] = useState<SubtitleCue | null>(null);
   const secondSubInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Online Subtitles state
+  const [onlineQuery, setOnlineQuery] = useState('');
+  const [onlineLang, setOnlineLang] = useState<string>(language);
+  const [onlineResults, setOnlineResults] = useState<OnlineSubtitleResult[]>([]);
+  const [onlineLoading, setOnlineLoading] = useState(false);
+  const [onlineSearched, setOnlineSearched] = useState(false);
+  const [onlineHash, setOnlineHash] = useState<string | null>(null);
+  const [onlineWarnings, setOnlineWarnings] = useState<string[]>([]);
+  const [onlineMessage, setOnlineMessage] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+  const [saveAlongside, setSaveAlongside] = useState(true);
+  const [showApiKeyBox, setShowApiKeyBox] = useState(false);
+  const [osApiKey, setOsApiKey] = useState('');
+  const [hasOsApiKey, setHasOsApiKey] = useState(false);
+  const [apiKeySaved, setApiKeySaved] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (activeMediaName) {
+      setOnlineQuery((prev) => (prev ? prev : quickCleanTitle(activeMediaName)));
+    }
+    setOnlineLang(language);
+    if (window.sapira?.getOnlineSubtitlesConfig) {
+      void window.sapira.getOnlineSubtitlesConfig().then((cfg) => {
+        const key = cfg?.openSubtitlesApiKey || '';
+        setOsApiKey(key);
+        setHasOsApiKey(Boolean(key));
+      });
+    }
+  }, [open, activeMediaName, language]);
+
+  const handleOnlineSearch = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!window.sapira?.searchOnlineSubtitles) return;
+    const q = onlineQuery.trim();
+    if (!q && !activeMediaPath) return;
+    setOnlineLoading(true);
+    setOnlineMessage(null);
+    setOnlineWarnings([]);
+    try {
+      const res = await window.sapira.searchOnlineSubtitles({
+        query: q,
+        filePath: activeMediaPath || undefined,
+        language: onlineLang,
+      });
+      setOnlineResults(res.results || []);
+      setOnlineHash(res.movieHash || null);
+      setHasOsApiKey(Boolean(res.hasOpenSubtitlesKey));
+      setOnlineWarnings(res.warnings || []);
+      setOnlineSearched(true);
+    } catch {
+      setOnlineMessage({
+        text: tr(language, {
+          ro: 'Nu am putut interoga serverele de subtitrări.',
+          en: 'Could not reach subtitle servers.',
+          it: 'Impossibile contattare i server sottotitoli.',
+        }),
+        isError: true,
+      });
+    } finally {
+      setOnlineLoading(false);
+    }
+  };
+
+  const handleDownloadOnlineSub = async (
+    item: OnlineSubtitleResult,
+    target: 'primary' | 'secondary'
+  ) => {
+    if (!window.sapira?.downloadOnlineSubtitle) return;
+    const key = `${item.provider}:${item.id}:${target}`;
+    setDownloadingKey(key);
+    setOnlineMessage(null);
+    try {
+      const res = await window.sapira.downloadOnlineSubtitle({
+        provider: item.provider,
+        id: item.id,
+        fileId: item.fileId,
+        language: item.language || onlineLang,
+        videoPath: activeMediaPath || undefined,
+        saveAlongside: saveAlongside && Boolean(activeMediaPath),
+      });
+      if (!res.ok || !res.content) {
+        setOnlineMessage({
+          text:
+            res.error ||
+            tr(language, {
+              ro: 'Descărcarea subtitrării a eșuat.',
+              en: 'Subtitle download failed.',
+              it: 'Download del sottotitolo non riuscito.',
+            }),
+          isError: true,
+        });
+        return;
+      }
+      const cues = parseSubtitles(res.content);
+      if (cues.length === 0) {
+        setOnlineMessage({
+          text: tr(language, {
+            ro: 'Fișierul descărcat nu conține linii valide de subtitrare.',
+            en: 'Downloaded file has no valid subtitle cues.',
+            it: 'Il file scaricato non contiene sottotitoli validi.',
+          }),
+          isError: true,
+        });
+        return;
+      }
+      const subName = res.name || `${item.release || item.title}.srt`;
+      if (target === 'secondary') {
+        onSetSecondarySubtitle(cues, subName);
+      } else if (onSetPrimarySubtitle) {
+        onSetPrimarySubtitle(cues, subName);
+      }
+      setOnlineMessage({
+        text: res.savedPath
+          ? tr(language, {
+              ro: `Încărcat (${cues.length} linii) și salvat lângă film.`,
+              en: `Loaded (${cues.length} lines) and saved alongside video.`,
+              it: `Caricato (${cues.length} righe) e salvato accanto al video.`,
+            })
+          : tr(language, {
+              ro: `Subtitrare încărcată (${cues.length} linii).`,
+              en: `Subtitle loaded (${cues.length} lines).`,
+              it: `Sottotitolo caricato (${cues.length} righe).`,
+            }),
+      });
+    } catch {
+      setOnlineMessage({
+        text: tr(language, {
+          ro: 'Eroare la descărcare.',
+          en: 'Download error.',
+          it: 'Errore durante il download.',
+        }),
+        isError: true,
+      });
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
+
+  const handleSaveApiKey = async () => {
+    if (!window.sapira?.saveOnlineSubtitlesConfig) return;
+    const saved = await window.sapira.saveOnlineSubtitlesConfig({ openSubtitlesApiKey: osApiKey });
+    setOsApiKey(saved.openSubtitlesApiKey);
+    setHasOsApiKey(Boolean(saved.openSubtitlesApiKey));
+    setApiKeySaved(true);
+    setTimeout(() => setApiKeySaved(false), 1800);
+  };
 
   const searchResults = useMemo(() => {
     const cues = searchTrack === 'secondary' ? secondaryCues : primaryCues;
@@ -205,6 +402,18 @@ export function CinemaPlusModal({
               <Captions size={13} />
               <span>{tr(language, { ro: 'Subtitrări', en: 'Subtitles', it: 'Sottotitoli' })}</span>
             </button>
+            {Boolean(window.sapira?.searchOnlineSubtitles) && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'online'}
+                className={`cinema-tab-btn ${tab === 'online' ? 'is-active' : ''}`}
+                onClick={() => setTab('online')}
+              >
+                <Globe size={13} />
+                <span>{tr(language, { ro: 'Online', en: 'Online', it: 'Online' })}</span>
+              </button>
+            )}
             <button
               type="button"
               role="tab"
@@ -830,6 +1039,297 @@ export function CinemaPlusModal({
                       </button>
                     </div>
                   ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {tab === 'online' && (
+            <>
+              <form
+                onSubmit={handleOnlineSearch}
+                style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}
+              >
+                <input
+                  type="text"
+                  className="stream-input"
+                  style={{ flex: 1, minWidth: 200 }}
+                  value={onlineQuery}
+                  onChange={(e) => setOnlineQuery(e.target.value)}
+                  placeholder={tr(language, {
+                    ro: 'Titlu film sau serial (ex: Dune Part Two, Breaking Bad S01E01)…',
+                    en: 'Movie or series title (e.g. Dune Part Two, Breaking Bad S01E01)…',
+                    it: 'Titolo film o serie (es. Dune Parte Due, Breaking Bad S01E01)…',
+                  })}
+                />
+                <button
+                  type="submit"
+                  className="drawer-chip-btn accent"
+                  disabled={onlineLoading}
+                  style={{ padding: '7px 14px' }}
+                >
+                  {onlineLoading ? <Loader2 size={13} className="spin" /> : <Search size={13} />}
+                  {tr(language, { ro: 'Caută', en: 'Search', it: 'Cerca' })}
+                </button>
+              </form>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                  {ONLINE_SUB_LANGS.map((l) => (
+                    <button
+                      key={l.code}
+                      type="button"
+                      className={`drawer-chip-btn ${onlineLang === l.code ? 'accent' : ''}`}
+                      style={{ padding: '4px 9px', fontSize: 11 }}
+                      onClick={() => setOnlineLang(l.code)}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  {activeMediaPath && (
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        fontSize: 11.5,
+                        color: 'var(--text-secondary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={saveAlongside}
+                        onChange={(e) => setSaveAlongside(e.target.checked)}
+                      />
+                      {tr(language, {
+                        ro: 'Salvează .srt lângă film',
+                        en: 'Save .srt next to video',
+                        it: 'Salva .srt accanto al video',
+                      })}
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    className={`drawer-chip-btn ${hasOsApiKey ? 'accent' : ''}`}
+                    style={{ padding: '4px 9px', fontSize: 11 }}
+                    onClick={() => setShowApiKeyBox((v) => !v)}
+                  >
+                    <KeyRound size={11} />
+                    OpenSubtitles {hasOsApiKey ? '✓' : 'API'}
+                  </button>
+                </div>
+              </div>
+
+              {showApiKeyBox && (
+                <div
+                  className="playlist-card"
+                  style={{
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    gap: 8,
+                    padding: '10px 12px',
+                  }}
+                >
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                    {tr(language, {
+                      ro: 'Podnapisi merge fără cont. Opțional, poți adăuga o cheie gratuită OpenSubtitles.com pentru potrivire exactă după hash-ul fișierului video.',
+                      en: 'Podnapisi works out of the box. Optionally add a free OpenSubtitles.com API key for exact video-hash matching.',
+                      it: 'Podnapisi funziona subito. Facoltativamente aggiungi una chiave gratuita OpenSubtitles.com per il matching esatto via hash.',
+                    })}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      type="password"
+                      className="stream-input"
+                      style={{ flex: 1 }}
+                      value={osApiKey}
+                      onChange={(e) => setOsApiKey(e.target.value)}
+                      placeholder="OpenSubtitles.com Api-Key..."
+                    />
+                    <button
+                      type="button"
+                      className="drawer-chip-btn accent"
+                      onClick={() => void handleSaveApiKey()}
+                    >
+                      {apiKeySaved ? <Check size={12} /> : null}
+                      {apiKeySaved
+                        ? tr(language, { ro: 'Salvat', en: 'Saved', it: 'Salvato' })
+                        : tr(language, { ro: 'Salvează', en: 'Save', it: 'Salva' })}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {onlineHash && (
+                <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+                  OSDB Hash: <code>{onlineHash}</code>
+                </div>
+              )}
+
+              {onlineWarnings.map((w, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    fontSize: 11.5,
+                    color: '#f59e0b',
+                    background: 'rgba(245, 158, 11, 0.08)',
+                    border: '1px solid rgba(245, 158, 11, 0.25)',
+                    borderRadius: 8,
+                    padding: '6px 10px',
+                  }}
+                >
+                  {w}
+                </div>
+              ))}
+
+              {onlineMessage && (
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: onlineMessage.isError ? '#f87171' : '#34d399',
+                    background: onlineMessage.isError
+                      ? 'rgba(248, 113, 113, 0.09)'
+                      : 'rgba(52, 211, 153, 0.09)',
+                    border: `1px solid ${
+                      onlineMessage.isError
+                        ? 'rgba(248, 113, 113, 0.28)'
+                        : 'rgba(52, 211, 153, 0.28)'
+                    }`,
+                    borderRadius: 8,
+                    padding: '7px 10px',
+                  }}
+                >
+                  {onlineMessage.text}
+                </div>
+              )}
+
+              {onlineResults.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {onlineResults.map((item) => {
+                    const key1 = `${item.provider}:${item.id}:primary`;
+                    const key2 = `${item.provider}:${item.id}:secondary`;
+                    return (
+                      <div
+                        key={`${item.provider}-${item.id}`}
+                        className="playlist-card"
+                        style={{ padding: '8px 11px', gap: 10 }}
+                      >
+                        <div className="playlist-card-info" style={{ minWidth: 0 }}>
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <span
+                              className="queue-item-meta"
+                              style={{
+                                color:
+                                  item.provider === 'opensubtitles' ? '#38bdf8' : 'var(--accent)',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {item.provider === 'opensubtitles' ? 'OpenSubtitles' : 'Podnapisi'}
+                            </span>
+                            <span className="queue-item-meta">{item.language.toUpperCase()}</span>
+                            {item.hashMatch && (
+                              <span
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  padding: '1px 6px',
+                                  borderRadius: 99,
+                                  background: 'rgba(52, 211, 153, 0.16)',
+                                  color: '#34d399',
+                                }}
+                              >
+                                HASH MATCH
+                              </span>
+                            )}
+                            {item.downloads > 0 && (
+                              <span className="queue-item-meta">
+                                ↓ {item.downloads.toLocaleString()}
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className="queue-item-name"
+                            style={{
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                            title={item.release || item.title}
+                          >
+                            {item.release || item.title}
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            className="drawer-chip-btn accent"
+                            disabled={downloadingKey !== null}
+                            onClick={() => void handleDownloadOnlineSub(item, 'primary')}
+                          >
+                            {downloadingKey === key1 ? (
+                              <Loader2 size={11} className="spin" />
+                            ) : (
+                              <Download size={11} />
+                            )}
+                            {tr(language, { ro: 'Principal', en: 'Primary', it: 'Principale' })}
+                          </button>
+                          <button
+                            type="button"
+                            className="drawer-chip-btn"
+                            disabled={downloadingKey !== null}
+                            onClick={() => void handleDownloadOnlineSub(item, 'secondary')}
+                            title={tr(language, {
+                              ro: 'Încarcă ca a doua subtitrare (bilingv)',
+                              en: 'Load as second subtitle (bilingual)',
+                              it: 'Carica come secondo sottotitolo',
+                            })}
+                          >
+                            {downloadingKey === key2 ? (
+                              <Loader2 size={11} className="spin" />
+                            ) : (
+                              <span>2</span>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : onlineSearched && !onlineLoading ? (
+                <div className="empty-panel" style={{ padding: '24px 12px' }}>
+                  {tr(language, {
+                    ro: 'Nu am găsit subtitrări pentru această căutare. Încearcă un titlu mai scurt sau altă limbă.',
+                    en: 'No subtitles found for this query. Try a shorter title or another language.',
+                    it: 'Nessun sottotitolo trovato. Prova un titolo più breve o un’altra lingua.',
+                  })}
+                </div>
+              ) : (
+                <div className="empty-panel" style={{ padding: '22px 12px' }}>
+                  {tr(language, {
+                    ro: 'Apasă „Caută” pentru a găsi subtitrări online (Podnapisi fără cont + OpenSubtitles cu hash exact).',
+                    en: 'Press “Search” to find online subtitles (Podnapisi out of the box + OpenSubtitles with exact hash).',
+                    it: 'Premi “Cerca” per trovare sottotitoli online (Podnapisi subito + OpenSubtitles con hash esatto).',
+                  })}
                 </div>
               )}
             </>

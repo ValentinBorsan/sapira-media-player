@@ -43,6 +43,10 @@ export const PLUGIN_ID_VIDEO_STATS_HUD = 'org.sapira.desktop-video-hud';
 export const PLUGIN_ID_PPTX_FONT_LOADER = 'org.sapira.desktop-font-loader';
 export const PLUGIN_ID_VOICE_MEMO = 'org.sapira.desktop-voice-memo';
 export const PLUGIN_ID_PRISMATIC_DOCK = 'org.sapira.prismatic-dock';
+export const PLUGIN_ID_VIDEO_RECORDER = 'org.sapira.video-recorder';
+export const PLUGIN_ID_YOUTUBE_STREAM = 'org.sapira.youtube-stream';
+export const PLUGIN_ID_HOLOCORE_ART = 'org.sapira.holocore-art';
+export const PLUGIN_ID_OWL_ART = 'org.sapira.owl-art';
 
 export type PrismaticDockStyle = 'capsule' | 'blade' | 'retro';
 
@@ -275,6 +279,66 @@ export const BUILTIN_PLUGINS: SapiraPluginManifest[] = [
     },
     license: 'MIT',
   },
+  {
+    id: PLUGIN_ID_VIDEO_RECORDER,
+    name: 'Video Recorder Studio',
+    version: '1.0.0',
+    author: 'Sapira Official',
+    kind: 'source',
+    builtIn: true,
+    permissions: ['ui:panel', 'playback:play', 'queue:write'],
+    description: {
+      ro: 'Înregistrează video din cameră + microfon, captură de ecran sau clip din fișierul video local aflat în redare, cu pauză/reluare, export .webm și redare instant.',
+      en: 'Record video from webcam + microphone, screen capture, or a clip from the active local video, with pause/resume, .webm export, and instant playback.',
+      it: 'Registra video da webcam + microfono, cattura schermo o clip dal video locale in riproduzione, con pausa/ripresa, export .webm e riproduzione istantanea.',
+    },
+    license: 'MIT',
+  },
+  {
+    id: PLUGIN_ID_YOUTUBE_STREAM,
+    name: 'YouTube Live & Stream Studio',
+    version: '1.0.0',
+    author: 'Sapira Official',
+    kind: 'source',
+    builtIn: true,
+    permissions: ['ui:panel', 'playback:play'],
+    description: {
+      ro: 'Redă orice stream live sau clip YouTube prin player-ul oficial privacy-enhanced (youtube-nocookie.com), cu favorite salvate local.',
+      en: 'Play any YouTube live stream or video via the official privacy-enhanced embed player (youtube-nocookie.com), with local bookmarks.',
+      it: 'Riproduci qualsiasi diretta o video YouTube tramite il player ufficiale privacy-enhanced (youtube-nocookie.com), con preferiti locali.',
+    },
+    license: 'MIT',
+  },
+  {
+    id: PLUGIN_ID_HOLOCORE_ART,
+    name: 'HoloCore 2099 Artwork',
+    version: '1.0.0',
+    author: 'Sapira Official',
+    kind: 'visualizer',
+    builtIn: true,
+    permissions: ['audio:fft', 'stage:visualizer'],
+    description: {
+      ro: 'Artwork holografic futurist pe scena audio: reactor cuantic hexagonal, 3 inele giroscopice orbitale, spectru laser radial pe 48 de raze și telemetrie live HUD.',
+      en: 'Futuristic holographic stage artwork: hexagonal quantum core reactor, 3 orbital gyroscope rings, 48-beam radial laser FFT spectrum, and live HUD telemetry.',
+      it: 'Artwork olografico futuristico sulla scena audio: reattore quantico esagonale, 3 anelli giroscopici orbitali, spettro laser radiale a 48 raggi e telemetria HUD live.',
+    },
+    license: 'MIT',
+  },
+  {
+    id: PLUGIN_ID_OWL_ART,
+    name: 'Sapphire Owl Artwork',
+    version: '1.0.0',
+    author: 'Sapira Official',
+    kind: 'visualizer',
+    builtIn: true,
+    permissions: ['audio:fft', 'stage:visualizer'],
+    description: {
+      ro: 'Artwork animat 60fps cu Bufnița de Safir: aripi acustice reactive pe medii și bass, halou radial cu 48 de raze FFT, particule nocturne și clipit natural.',
+      en: '60fps animated Sapphire Owl artwork: audio-reactive acoustic wings, 48-ray radial FFT soundwave halo, drifting starlight dust, and natural eye blink.',
+      it: 'Artwork animato 60fps con il Gufo di Zaffiro: ali acustiche reattive ai bassi e medi, alone FFT radiale a 48 raggi, polvere stellare e battito naturale.',
+    },
+    license: 'MIT',
+  },
 ];
 
 const PLUGIN_STATE_KEY = 'sapira.plugins.enabled.v1';
@@ -292,6 +356,10 @@ export function loadEnabledPluginMap(): Record<string, boolean> {
     [PLUGIN_ID_PPTX_FONT_LOADER]: false,
     [PLUGIN_ID_VOICE_MEMO]: false,
     [PLUGIN_ID_PRISMATIC_DOCK]: false,
+    [PLUGIN_ID_VIDEO_RECORDER]: false,
+    [PLUGIN_ID_YOUTUBE_STREAM]: false,
+    [PLUGIN_ID_HOLOCORE_ART]: false,
+    [PLUGIN_ID_OWL_ART]: false,
   };
   try {
     const raw = localStorage.getItem(PLUGIN_STATE_KEY);

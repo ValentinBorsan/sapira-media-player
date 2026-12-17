@@ -1,5 +1,5 @@
 export type SapiraLanguage = 'ro' | 'en' | 'it';
-export type SapiraTheme = 'sapphire' | 'violet' | 'emerald' | 'amber' | 'monochrome' | 'ambient';
+export type SapiraTheme = 'sapphire' | 'violet' | 'emerald' | 'amber' | 'cybernova' | 'monochrome' | 'ambient';
 
 export interface ThemeMeta {
   id: SapiraTheme;
@@ -15,13 +15,13 @@ export interface ThemeMeta {
 export const SAPIRA_THEMES: ThemeMeta[] = [
   {
     id: 'sapphire',
-    labelRo: 'Safir & Perlă',
-    labelEn: 'Ice Sapphire',
-    labelIt: 'Zaffiro Ghiaccio',
-    swatch: 'linear-gradient(135deg, #f5d0fe 0%, #60a5fa 50%, #38bdf8 100%)',
-    colors: ['rgb(233, 213, 255)', 'rgb(147, 197, 253)', 'rgb(103, 232, 249)'],
-    rgbPrimary: [147, 197, 253],
-    rgbSecondary: [103, 232, 249],
+    labelRo: 'Sapira Signature',
+    labelEn: 'Sapira Signature',
+    labelIt: 'Sapira Signature',
+    swatch: 'linear-gradient(135deg, #e0f2fe 0%, #82c8ff 48%, #b4a7ff 100%)',
+    colors: ['rgb(224, 242, 254)', 'rgb(130, 200, 255)', 'rgb(180, 167, 255)'],
+    rgbPrimary: [130, 200, 255],
+    rgbSecondary: [180, 167, 255],
   },
   {
     id: 'violet',
@@ -52,6 +52,16 @@ export const SAPIRA_THEMES: ThemeMeta[] = [
     colors: ['rgb(253, 186, 116)', 'rgb(251, 191, 36)', 'rgb(254, 240, 138)'],
     rgbPrimary: [251, 191, 36],
     rgbSecondary: [253, 186, 116],
+  },
+  {
+    id: 'cybernova',
+    labelRo: 'CyberNova 2099',
+    labelEn: 'CyberNova 2099',
+    labelIt: 'CyberNova 2099',
+    swatch: 'linear-gradient(135deg, #00f5ff 0%, #7c3aed 50%, #ff2bd6 100%)',
+    colors: ['rgb(0, 245, 255)', 'rgb(139, 92, 246)', 'rgb(255, 43, 214)'],
+    rgbPrimary: [0, 245, 255],
+    rgbSecondary: [255, 43, 214],
   },
   {
     id: 'monochrome',

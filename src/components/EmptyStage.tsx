@@ -2,6 +2,7 @@ import { Disc3, FilePlus2, FolderOpen, History, ListMusic, Radio } from 'lucide-
 import type { RecentMediaEntry } from '../utils/recents';
 import { STRINGS, tr, type SapiraLanguage } from '../utils/i18n';
 import { PrismLogo } from './PrismLogo';
+import { SapiraOwlMark } from './SapiraOwlMark';
 
 export interface StoredRadioStation {
   name: string;
@@ -40,6 +41,9 @@ export function EmptyStage({
     <section className="empty-stage">
       {showTelemetry && <div className="hud-grid-bg" />}
       <div className="prism-aura" />
+      <div className="sapira-owl-watermark" aria-hidden="true">
+        <SapiraOwlMark size={280} animated={false} variant="watermark" />
+      </div>
 
       {showTelemetry && (
         <>
@@ -65,7 +69,10 @@ export function EmptyStage({
         </div>
 
         <div className="scene-copy">
-          <span className="scene-eyebrow">SAPIRA · DESKTOP STUDIO</span>
+          <span className="scene-eyebrow sapira-owl-badge">
+            <SapiraOwlMark size={21} animated />
+            <span>SAPIRA · DESKTOP STUDIO</span>
+          </span>
           <h1 className="editorial-title">
             {tr(language, {
               ro: 'Ce deschidem?',

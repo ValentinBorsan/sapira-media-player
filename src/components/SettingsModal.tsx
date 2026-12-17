@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { updateCopy } from './AppUpdate';
 import { Download, RotateCcw, Sliders, Trash2, Upload, X } from 'lucide-react';
 import type { AspectMode, SubtitleSize } from '../types/media';
-import { exportPortableBackupJson, importPortableBackupJson } from '../utils/backup';
+import {
+  claimQuickTransferCode,
+  createQuickTransferCode,
+  exportPortableBackupJson,
+  importPortableBackupJson,
+} from '../utils/backup';
 import {
   getThemeLabel,
   SAPIRA_THEMES,
@@ -41,6 +46,9 @@ export function SettingsModal({
   const [about, setAbout] = useState(false);
   const [version, setVersion] = useState<string>();
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [transferCodeOut, setTransferCodeOut] = useState<string | null>(null);
+  const [transferCodeIn, setTransferCodeIn] = useState('');
+  const [transferBusy, setTransferBusy] = useState(false);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -405,6 +413,112 @@ export function SettingsModal({
               >
                 <Upload size={13} />
                 Import JSON
+              </button>
+              <button
+                type="button"
+                className="drawer-chip-btn"
+                disabled={transferBusy}
+                onClick={async () => {
+                  setTransferBusy(true);
+                  setBackupMsg(null);
+                  const res = await createQuickTransferCode();
+                  setTransferBusy(false);
+                  if (res.ok && res.code) {
+                    setTransferCodeOut(res.code);
+                    setBackupMsg(
+                      tr(settings.language, {
+                        ro: 'Cod generat (valabil 10 min, o singură utilizare).',
+                        en: 'Transfer code created (valid 10 min, one-time use).',
+                        it: 'Codice generato (valido 10 min, uso singolo).',
+                      })
+                    );
+                  } else {
+                    setBackupMsg(res.error || 'Transfer indisponibil.');
+                  }
+                }}
+              >
+                {tr(settings.language, {
+                  ro: 'Cod 6 cifre → Web',
+                  en: '6-digit code → Web',
+                  it: 'Codice 6 cifre → Web',
+                })}
+              </button>
+            </div>
+
+            {transferCodeOut && (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: '8px 12px',
+                  borderRadius: 8,
+                  border: '1px dashed rgba(125, 211, 252, 0.45)',
+                  background: 'rgba(2, 6, 23, 0.5)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                  {tr(settings.language, {
+                    ro: 'Introdu codul în Sapira Web → Backup:',
+                    en: 'Enter this code in Sapira Web → Backup:',
+                    it: 'Inserisci il codice in Sapira Web → Backup:',
+                  })}
+                </span>
+                <strong
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 18,
+                    letterSpacing: '0.2em',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  {transferCodeOut.slice(0, 3)} {transferCodeOut.slice(3)}
+                </strong>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                className="stream-input"
+                style={{ flex: 1, fontFamily: 'var(--font-mono)', letterSpacing: '0.12em' }}
+                value={transferCodeIn}
+                onChange={(e) => setTransferCodeIn(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder={tr(settings.language, {
+                  ro: 'Cod 6 cifre din Sapira Web…',
+                  en: '6-digit code from Sapira Web…',
+                  it: 'Codice 6 cifre da Sapira Web…',
+                })}
+              />
+              <button
+                type="button"
+                className="drawer-chip-btn accent"
+                disabled={transferBusy || transferCodeIn.length !== 6}
+                onClick={async () => {
+                  setTransferBusy(true);
+                  setBackupMsg(null);
+                  const res = await claimQuickTransferCode(transferCodeIn);
+                  setTransferBusy(false);
+                  if (res.ok) {
+                    setTransferCodeIn('');
+                    setBackupMsg(
+                      tr(settings.language, {
+                        ro: 'Date transferate cu succes din Sapira Web!',
+                        en: 'Synced successfully from Sapira Web!',
+                        it: 'Sincronizzato con successo da Sapira Web!',
+                      })
+                    );
+                    onBackupImported?.(res);
+                  } else {
+                    setBackupMsg(res.error || 'Cod invalid sau expirat.');
+                  }
+                }}
+              >
+                {tr(settings.language, { ro: 'Importă cod', en: 'Claim code', it: 'Importa codice' })}
               </button>
             </div>
             {backupMsg && (

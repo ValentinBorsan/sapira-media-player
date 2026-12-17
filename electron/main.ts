@@ -4,10 +4,14 @@ import {
   SAMPLE_USER_PLUGIN_TEMPLATE,
   validateUserPluginRaw,
 } from './pluginGuard';
-import { checkAppUpdate, openAppUpdate } from './appUpdates';
+import { checkAppUpdate, downloadAndInstallAppUpdate, openAppUpdate } from './appUpdates';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import dns from 'node:dns/promises';
+import http from 'node:http';
+import https from 'node:https';
+import { isIP } from 'node:net';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { readAudioMetadata } from './audioMetadata';
@@ -16,13 +20,33 @@ import { browserImageTypes, convertedImageExtensions, imageExtensions } from './
 import {
   buildTranscodeStreamUrl,
   extractEmbeddedSubtitle,
+  getAdaptiveEngineCapabilities,
+  getCodecLibrarySnapshot,
   probeMediaFile,
   getFfmpegPath,
   isResolvedStream,
   registerResolvedStream,
   stopTranscodeEngine,
+  updateEngineConfig,
 } from './ffmpegEngine';
+import { initEngineConfigStore, type SapiraEngineConfig } from './sapiraCodecLibrary';
+import {
+  downloadOnlineSubtitle,
+  getOnlineSubtitlesConfig,
+  initOnlineSubtitlesStore,
+  saveOnlineSubtitlesConfig,
+  searchOnlineSubtitles,
+  type OnlineSubtitleProvider,
+} from './onlineSubtitles';
 import { findYtDlpPath, resolveExternalStream } from './streamResolver';
+import {
+  getTvRemoteSession,
+  setTvRemoteCommandHandler,
+  startTvRemoteServer,
+  stopTvRemoteServer,
+  updateTvRemoteState,
+  type TvRemoteState,
+} from './tvRemoteServer';
 
 const VIDEO_EXTENSIONS = new Set([
   '.mp4',
@@ -44,6 +68,13 @@ const VIDEO_EXTENSIONS = new Set([
   '.asf',
   '.divx',
   '.rmvb',
+  '.rm',
+  '.mxf',
+  '.dv',
+  '.f4v',
+  '.3g2',
+  '.m2v',
+  '.wtv',
 ]);
 
 const AUDIO_EXTENSIONS = new Set([
@@ -53,18 +84,36 @@ const AUDIO_EXTENSIONS = new Set([
   '.ogg',
   '.oga',
   '.m4a',
+  '.m4b',
   '.aac',
   '.opus',
   '.wma',
   '.aiff',
   '.aif',
+  '.aifc',
+  '.caf',
   '.alac',
   '.ape',
   '.wv',
   '.mka',
   '.ac3',
+  '.eac3',
   '.dts',
+  '.thd',
+  '.mlp',
   '.amr',
+  '.mp2',
+  '.m2a',
+  '.mpc',
+  '.spx',
+  '.tak',
+  '.tta',
+  '.dsf',
+  '.dff',
+  '.mod',
+  '.xm',
+  '.it',
+  '.s3m',
 ]);
 
 const SUBTITLE_EXTENSIONS = new Set(['.srt', '.vtt', '.ass', '.ssa', '.sub']);
@@ -625,6 +674,117 @@ function handleTrustedIpc<Args extends unknown[], Result>(
   });
 }
 
+function isPublicAddress(address: string): boolean {
+  const family = isIP(address);
+  if (family === 4) {
+    const octets = address.split('.').map(Number);
+    const [a, b, c] = octets;
+    return !(
+      a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && (b === 168 || (b === 0 && c === 0) || (b === 0 && c === 2) || (b === 88 && c === 99))) ||
+      (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+      (a === 203 && b === 0 && c === 113) ||
+      a === 255
+    );
+  }
+  if (family === 6) {
+    const normalized = address.toLowerCase();
+    // Only global unicast (2000::/3); excludes loopback, link-local, ULA,
+    // multicast and IPv4-mapped addresses. Special-use and documentation ranges
+    // within global unicast are denied as well.
+    const [firstHex, secondHex] = normalized.split(':');
+    const first = Number.parseInt(firstHex || '0', 16);
+    const second = Number.parseInt(secondHex || '0', 16);
+    const special2001 = first === 0x2001 && second <= 0x01ff;
+    const sixToFour = first === 0x2002;
+    const documentation = first === 0x2001 && second === 0x0db8;
+    return first >= 0x2000 && first <= 0x3fff && !special2001 && !sixToFour && !documentation;
+  }
+  return false;
+}
+
+async function fetchPublicPodcastUrl(url: URL, maxBytes: number): Promise<{
+  status: number;
+  location: string | null;
+  body: Buffer;
+}> {
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw new Error('Unsupported podcast URL');
+  }
+  const hostname = url.hostname.replace(/^\[|\]$/g, '');
+  const addresses = isIP(hostname)
+    ? [{ address: hostname, family: isIP(hostname) as 4 | 6 }]
+    : await dns.lookup(hostname, { all: true, verbatim: true });
+  if (addresses.length === 0 || addresses.some(({ address }) => !isPublicAddress(address))) {
+    throw new Error('Private network URLs are not allowed');
+  }
+  const selected = addresses[0];
+  const pinnedLookup = (
+    _host: string,
+    options: unknown,
+    callback: (...args: unknown[]) => void
+  ) => {
+    const wantsAll =
+      typeof options === 'object' && options !== null && Boolean((options as { all?: boolean }).all);
+    if (wantsAll) {
+      callback(null, addresses);
+    } else {
+      callback(null, selected.address, selected.family);
+    }
+  };
+  const transport = url.protocol === 'https:' ? https : http;
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const req = transport.request({
+      protocol: url.protocol,
+      hostname,
+      port: url.port || undefined,
+      method: 'GET',
+      path: `${url.pathname}${url.search}`,
+      headers: {
+        'User-Agent': `SapiraMediaPlayer/${app.getVersion()} (Podcast RSS)`,
+        Accept: 'application/rss+xml, application/xml, text/xml, application/atom+xml, */*',
+      },
+      lookup: pinnedLookup as never,
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      let total = 0;
+      res.on('data', (chunk: Buffer | string) => {
+        const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        total += data.length;
+        if (total > maxBytes) {
+          settled = true;
+          res.destroy();
+          reject(new Error('Podcast feed exceeds maximum allowed size'));
+          return;
+        }
+        chunks.push(data);
+      });
+      res.on('end', () => {
+        if (settled) return;
+        settled = true;
+        resolve({
+          status: res.statusCode || 0,
+          location: typeof res.headers.location === 'string' ? res.headers.location : null,
+          body: Buffer.concat(chunks),
+        });
+      });
+      res.on('error', (error) => {
+        if (!settled) { settled = true; reject(error); }
+      });
+    });
+    req.setTimeout(20000, () => req.destroy(new Error('Request timed out')));
+    req.on('error', (error) => {
+      if (!settled) { settled = true; reject(error); }
+    });
+    req.end();
+  });
+}
+
 function createWindow() {
   const isMac = process.platform === 'darwin';
 
@@ -742,6 +902,13 @@ function registerIpcHandlers() {
   handleTrustedIpc('app:version', () => app.getVersion());
   handleTrustedIpc('update:check', checkAppUpdate);
   handleTrustedIpc('update:open', openAppUpdate);
+  handleTrustedIpc('update:install', async () => {
+    return downloadAndInstallAppUpdate((ev) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('update:progress', ev);
+      }
+    });
+  });
   const videoExtsNoDot = Array.from(VIDEO_EXTENSIONS).map((e) => e.slice(1));
   const imageExtsNoDot = IMAGE_EXTENSIONS.map((ext) => ext.slice(1));
   const audioExtsNoDot = Array.from(AUDIO_EXTENSIONS).map((e) => e.slice(1));
@@ -983,8 +1150,9 @@ function registerIpcHandlers() {
   handleTrustedIpc('media:readAudioMetadata', async (_event, filePath: string) => {
     if (typeof filePath !== 'string' || !filePath) return {};
     const resolved = path.resolve(filePath);
-    if (getMediaKind(resolved) !== 'audio') return {};
-    return readAudioMetadata(resolved);
+    const authorized = getMediaKind(resolved) === 'audio' ? authorizedMediaPath(resolved) : null;
+    if (!authorized) return {};
+    return readAudioMetadata(authorized);
   });
 
   handleTrustedIpc('media:probe', async (_event, filePath: string) => {
@@ -1003,6 +1171,59 @@ function registerIpcHandlers() {
     return probeMediaFile(authorized);
   });
 
+  handleTrustedIpc('media:getEngineCapabilities', () => {
+    return getAdaptiveEngineCapabilities();
+  });
+
+  handleTrustedIpc('media:getCodecLibrary', () => {
+    return getCodecLibrarySnapshot();
+  });
+
+  handleTrustedIpc('media:setEngineConfig', (_event, patch: Partial<SapiraEngineConfig>) => {
+    if (!patch || typeof patch !== 'object') return getCodecLibrarySnapshot();
+    // Executable paths may only come from the native file picker below.
+    if (patch.customFfmpegPath !== undefined && patch.customFfmpegPath !== null) {
+      const { customFfmpegPath: _ignored, ...safePatch } = patch;
+      return updateEngineConfig(safePatch);
+    }
+    return updateEngineConfig(patch);
+  });
+
+  handleTrustedIpc('media:pickCustomFfmpeg', async () => {
+    const res = await dialog.showOpenDialog({
+      title: 'Select Custom FFmpeg Binary / Codec Pack',
+      properties: ['openFile'],
+    });
+    if (res.canceled || res.filePaths.length === 0) return null;
+    const chosen = res.filePaths[0];
+    return updateEngineConfig({ customFfmpegPath: chosen });
+  });
+
+  handleTrustedIpc('remote:start', async () => {
+    setTvRemoteCommandHandler((action) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('remote:command', action);
+      }
+    });
+    return startTvRemoteServer();
+  });
+
+  handleTrustedIpc('remote:stop', () => {
+    stopTvRemoteServer();
+    return true;
+  });
+
+  handleTrustedIpc('remote:status', () => {
+    return getTvRemoteSession();
+  });
+
+  handleTrustedIpc('remote:updateState', (_event, next: Partial<TvRemoteState>) => {
+    if (next && typeof next === 'object') {
+      updateTvRemoteState(next);
+    }
+    return true;
+  });
+
   handleTrustedIpc(
     'media:getTranscodeUrl',
     async (
@@ -1013,6 +1234,12 @@ function registerIpcHandlers() {
         startSeconds?: number;
         audioTrackIndex?: number;
         copyVideo?: boolean;
+        losslessAudio?: boolean;
+        cinemaDownmix?: boolean;
+        targetBitrateKbps?: number;
+        targetSampleRate?: number;
+        hdrFormat?: string;
+        isHdr?: boolean;
       }
     ) => {
       if (!params || typeof params.filePath !== 'string' || !params.filePath) return '';
@@ -1039,11 +1266,37 @@ function registerIpcHandlers() {
     try { return fs.lstatSync(filePath).isFile(); } catch { return false; }
   };
 
-  const readSubtitleSafe = (filePath: string) => {
+  const decodeSubtitleBuffer = (buf: Buffer, preferredLang?: string): string => {
+    // UTF-16 LE / BE BOM
+    if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) {
+      return new TextDecoder('utf-16le').decode(buf.subarray(2));
+    }
+    if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+      return new TextDecoder('utf-16be').decode(buf.subarray(2));
+    }
+    // UTF-8 BOM
+    if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+      return buf.subarray(3).toString('utf-8');
+    }
+    // Strict UTF-8 check; fallback to Windows-1250 (RO/CE) or Windows-1252 (IT/WE) for legacy .srt files
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch {
+      const legacyEncoding = preferredLang === 'ro' ? 'windows-1250' : 'windows-1252';
+      try {
+        return new TextDecoder(legacyEncoding).decode(buf);
+      } catch {
+        return buf.toString('latin1');
+      }
+    }
+  };
+
+  const readSubtitleSafe = (filePath: string, preferredLang?: string) => {
     const ext = path.extname(filePath).toLowerCase();
     if (!SUBTITLE_EXTENSIONS.has(ext)) return null;
     try {
-      const content = fs.readFileSync(filePath, 'utf-8');
+      const buf = fs.readFileSync(filePath);
+      const content = decodeSubtitleBuffer(buf, preferredLang);
       return {
         path: filePath,
         name: path.basename(filePath),
@@ -1061,35 +1314,125 @@ function registerIpcHandlers() {
       filters: [{ name: 'Subtitles', extensions: ['srt', 'vtt', 'ass', 'ssa', 'sub'] }],
     });
     if (result.canceled || result.filePaths.length === 0) return null;
-    return readSubtitleSafe(result.filePaths[0]);
+    return readSubtitleSafe(result.filePaths[0], 'ro');
   });
 
-  handleTrustedIpc('subtitle:findForVideo', async (_event, videoPath: string) => {
-    if (typeof videoPath !== 'string' || !authorizedMediaPath(videoPath)) return null;
-    try {
-      const resolved = path.resolve(videoPath);
-      const dir = path.dirname(resolved);
-      const base = path.basename(resolved, path.extname(resolved)).toLowerCase();
-      const entries = fs.readdirSync(dir);
+  handleTrustedIpc(
+    'subtitle:findForVideo',
+    async (_event, payload: string | { videoPath: string; preferredLang?: string }) => {
+      const videoPath = typeof payload === 'string' ? payload : payload?.videoPath;
+      const preferredLang = (typeof payload === 'string' ? undefined : payload?.preferredLang)?.toLowerCase();
+      if (typeof videoPath !== 'string' || !authorizedMediaPath(videoPath)) return null;
+      try {
+        const resolved = path.resolve(videoPath);
+        const dir = path.dirname(resolved);
+        const base = path.basename(resolved, path.extname(resolved)).toLowerCase();
 
-      for (const ext of ['.srt', '.vtt', '.ass', '.ssa', '.sub']) {
-        const exact = entries.find((e) => e.toLowerCase() === `${base}${ext}`);
-        if (exact && isRegularSidecar(path.join(dir, exact))) return readSubtitleSafe(path.join(dir, exact));
+        const langTokens: Record<string, string[]> = {
+          ro: ['.ro.', '.rum.', '.ron.', 'romanian', 'romana', '_ro.', '-ro.'],
+          it: ['.it.', '.ita.', 'italian', 'italiano', '_it.', '-it.'],
+          en: ['.en.', '.eng.', 'english', '_en.', '-en.'],
+        };
+        const prefTokens = (preferredLang && langTokens[preferredLang]) || [];
+
+        const candidates: Array<{ fullPath: string; score: number }> = [];
+        const scanDirs = [
+          { dirPath: dir, bonus: 30 },
+          { dirPath: path.join(dir, 'Subs'), bonus: 15 },
+          { dirPath: path.join(dir, 'Subtitles'), bonus: 15 },
+          { dirPath: path.join(dir, 'Sub'), bonus: 12 },
+          { dirPath: path.join(dir, 'Subs', path.basename(resolved, path.extname(resolved))), bonus: 18 },
+        ];
+
+        for (const { dirPath, bonus } of scanDirs) {
+          if (!fs.existsSync(dirPath)) continue;
+          let entries: string[] = [];
+          try {
+            entries = fs.readdirSync(dirPath);
+          } catch {
+            continue;
+          }
+          for (const entry of entries) {
+            const lower = entry.toLowerCase();
+            const ext = path.extname(lower);
+            if (!SUBTITLE_EXTENSIONS.has(ext)) continue;
+            const fullPath = path.join(dirPath, entry);
+            if (!isRegularSidecar(fullPath)) continue;
+
+            const stem = path.basename(lower, ext);
+            const isExact = stem === base;
+            const startsWithBase = lower.startsWith(`${base}.`) || lower.startsWith(`${base}_`) || lower.startsWith(`${base}-`);
+            const inSubFolder = dirPath !== dir;
+            if (!isExact && !startsWithBase && !inSubFolder) continue;
+
+            let score = bonus;
+            if (isExact) score += 50;
+            else if (startsWithBase) score += 35;
+            if (ext === '.srt' || ext === '.vtt') score += 6;
+            if (prefTokens.some((tok) => lower.includes(tok))) score += 45;
+
+            candidates.push({ fullPath, score });
+          }
+        }
+
+        if (candidates.length === 0) return null;
+        candidates.sort((a, b) => b.score - a.score);
+        return readSubtitleSafe(candidates[0].fullPath, preferredLang);
+      } catch {
+        return null;
       }
-
-      const langMatch = entries.find((e) => {
-        const lower = e.toLowerCase();
-        return (
-          lower.startsWith(`${base}.`) &&
-          SUBTITLE_EXTENSIONS.has(path.extname(lower))
-        );
-      });
-      if (langMatch && isRegularSidecar(path.join(dir, langMatch))) return readSubtitleSafe(path.join(dir, langMatch));
-      return null;
-    } catch {
-      return null;
     }
-  });
+  );
+
+  handleTrustedIpc(
+    'subtitles:onlineSearch',
+    async (
+      _event,
+      payload: { query?: string; filePath?: string; language?: string }
+    ) => {
+      const safeFilePath =
+        payload?.filePath && authorizedMediaPath(payload.filePath) ? payload.filePath : undefined;
+      return searchOnlineSubtitles({
+        query: typeof payload?.query === 'string' ? payload.query : '',
+        filePath: safeFilePath,
+        language: typeof payload?.language === 'string' ? payload.language : 'ro',
+      });
+    }
+  );
+
+  handleTrustedIpc(
+    'subtitles:onlineDownload',
+    async (
+      _event,
+      payload: {
+        provider: OnlineSubtitleProvider;
+        id: string;
+        fileId?: number;
+        language?: string;
+        videoPath?: string;
+        saveAlongside?: boolean;
+      }
+    ) => {
+      const safeVideoPath =
+        payload?.videoPath && authorizedMediaPath(payload.videoPath) ? payload.videoPath : undefined;
+      return downloadOnlineSubtitle({
+        provider: payload.provider,
+        id: String(payload.id || ''),
+        fileId: typeof payload.fileId === 'number' ? payload.fileId : undefined,
+        language: typeof payload.language === 'string' ? payload.language : 'ro',
+        videoPath: safeVideoPath,
+        saveAlongside: Boolean(payload.saveAlongside && safeVideoPath),
+      });
+    }
+  );
+
+  handleTrustedIpc('subtitles:getConfig', () => getOnlineSubtitlesConfig());
+
+  handleTrustedIpc(
+    'subtitles:saveConfig',
+    (_event, patch: { openSubtitlesApiKey?: string }) =>
+      saveOnlineSubtitlesConfig(patch || {})
+  );
 
   const readLyricsSafe = (filePath: string) => {
     const ext = path.extname(filePath).toLowerCase();
@@ -1277,20 +1620,6 @@ function registerIpcHandlers() {
   });
 
   handleTrustedIpc('podcast:fetchFeed', async (_event, feedUrl: string) => {
-    const isBlockedHost = (hostname: string): boolean => {
-      const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-      return (
-        !host ||
-        host === 'localhost' ||
-        host === '0.0.0.0' ||
-        host === '::1' ||
-        host === '::' ||
-        host.endsWith('.local') ||
-        host.endsWith('.internal') ||
-        /^127\.|^10\.|^192\.168\.|^169\.254\.|^0\.|^172\.(1[6-9]|2\d|3[01])\.|^fc|^fd|^fe80|^::ffff:/i.test(host)
-      );
-    };
-
     if (typeof feedUrl !== 'string' || !/^https?:\/\//i.test(feedUrl.trim())) {
       return { ok: false, error: 'Invalid feed URL' };
     }
@@ -1300,25 +1629,12 @@ function registerIpcHandlers() {
     } catch {
       return { ok: false, error: 'Invalid feed URL' };
     }
-    if (isBlockedHost(currentUrl.hostname)) {
-      return { ok: false, error: 'Private network URLs are not allowed' };
-    }
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
     try {
-      let res: Response | null = null;
+      let res: Awaited<ReturnType<typeof fetchPublicPodcastUrl>> | null = null;
       for (let hop = 0; hop < 5; hop++) {
-        res = await fetch(currentUrl.toString(), {
-          signal: controller.signal,
-          redirect: 'manual',
-          headers: {
-            'User-Agent': `SapiraMediaPlayer/${app.getVersion()} (Podcast RSS)`,
-            Accept: 'application/rss+xml, application/xml, text/xml, application/atom+xml, */*',
-          },
-        });
+        res = await fetchPublicPodcastUrl(currentUrl, 4 * 1024 * 1024);
         if (res.status >= 300 && res.status < 400) {
-          const loc = res.headers.get('location');
+          const loc = res.location;
           if (!loc) return { ok: false, error: `HTTP ${res.status}` };
           let nextUrl: URL;
           try {
@@ -1326,7 +1642,7 @@ function registerIpcHandlers() {
           } catch {
             return { ok: false, error: 'Invalid redirect URL' };
           }
-          if (!/^https?:$/i.test(nextUrl.protocol) || isBlockedHost(nextUrl.hostname)) {
+          if (!/^https?:$/i.test(nextUrl.protocol)) {
             return { ok: false, error: 'Blocked redirect target' };
           }
           currentUrl = nextUrl;
@@ -1334,35 +1650,52 @@ function registerIpcHandlers() {
         }
         break;
       }
-      if (!res || !res.ok) {
+      if (!res || res.status < 200 || res.status >= 300) {
         return { ok: false, error: `HTTP ${res?.status ?? 0}` };
       }
-      const reader = res.body?.getReader();
-      if (!reader) {
-        const text = await res.text();
-        return { ok: true, xml: text.slice(0, 4 * 1024 * 1024) };
-      }
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-      const maxBytes = 4 * 1024 * 1024;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          total += value.byteLength;
-          if (total > maxBytes) {
-            await reader.cancel().catch(() => {});
-            break;
-          }
-          chunks.push(value);
-        }
-      }
-      const merged = Buffer.concat(chunks);
-      return { ok: true, xml: merged.toString('utf8') };
+      return { ok: true, xml: res.body.toString('utf8') };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Fetch failed' };
-    } finally {
-      clearTimeout(timer);
+    }
+  });
+
+  handleTrustedIpc('ebook:fetchEpub', async (_event, epubUrl: string) => {
+    if (typeof epubUrl !== 'string' || !/^https:\/\//i.test(epubUrl.trim())) {
+      return { ok: false, error: 'Invalid EPUB URL' };
+    }
+    let currentUrl: URL;
+    try {
+      currentUrl = new URL(epubUrl.trim());
+    } catch {
+      return { ok: false, error: 'Invalid EPUB URL' };
+    }
+    try {
+      let res: Awaited<ReturnType<typeof fetchPublicPodcastUrl>> | null = null;
+      for (let hop = 0; hop < 5; hop++) {
+        res = await fetchPublicPodcastUrl(currentUrl, 30 * 1024 * 1024);
+        if (res.status >= 300 && res.status < 400) {
+          const loc = res.location;
+          if (!loc) return { ok: false, error: `HTTP ${res.status}` };
+          let nextUrl: URL;
+          try {
+            nextUrl = new URL(loc, currentUrl);
+          } catch {
+            return { ok: false, error: 'Invalid redirect URL' };
+          }
+          if (!/^https?:$/i.test(nextUrl.protocol)) {
+            return { ok: false, error: 'Blocked redirect target' };
+          }
+          currentUrl = nextUrl;
+          continue;
+        }
+        break;
+      }
+      if (!res || res.status < 200 || res.status >= 300) {
+        return { ok: false, error: `HTTP ${res?.status ?? 0}` };
+      }
+      return { ok: true, data: new Uint8Array(res.body) };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Download failed' };
     }
   });
 
@@ -1600,22 +1933,39 @@ app.whenReady().then(() => {
     pendingOpenPaths.push(...initialCliPaths);
   }
 
-  // Ensure YouTube CDN (googlevideo.com) requests from file:// receive expected Referer/Origin headers
+  // Ensure YouTube Embed & CDN requests from Electron (file:// / localhost) send a valid HTTPS Referer (prevents Error 153)
   session.defaultSession.webRequest.onBeforeSendHeaders(
-    { urls: ['*://*.googlevideo.com/*'] },
+    {
+      urls: [
+        '*://*.googlevideo.com/*',
+        '*://*.youtube-nocookie.com/embed/*',
+        '*://*.youtube.com/embed/*',
+      ],
+    },
     (details, callback) => {
       const requestHeaders = { ...details.requestHeaders };
-      if (!requestHeaders.Referer && !requestHeaders.referer) {
-        requestHeaders.Referer = 'https://www.youtube.com/';
-      }
-      if (!requestHeaders.Origin && !requestHeaders.origin) {
-        requestHeaders.Origin = 'https://www.youtube.com';
+      const isEmbed = /youtube(?:-nocookie)?\.com\/embed\//i.test(details.url);
+      if (isEmbed) {
+        const ref = requestHeaders.Referer || requestHeaders.referer || '';
+        if (!ref || ref.startsWith('file://') || ref.includes('localhost') || ref.includes('127.0.0.1')) {
+          delete requestHeaders.referer;
+          requestHeaders.Referer = 'https://sapiraplayer.com/';
+        }
+      } else {
+        if (!requestHeaders.Referer && !requestHeaders.referer) {
+          requestHeaders.Referer = 'https://www.youtube.com/';
+        }
+        if (!requestHeaders.Origin && !requestHeaders.origin) {
+          requestHeaders.Origin = 'https://www.youtube.com';
+        }
       }
       callback({ requestHeaders });
     }
   );
 
   setupApplicationMenu();
+  initEngineConfigStore(app.getPath('userData'));
+  initOnlineSubtitlesStore(app.getPath('userData'));
   approvalsReady = restoreMediaApprovals();
   registerMediaProtocol();
   registerIpcHandlers();
@@ -1630,9 +1980,11 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   stopTranscodeEngine();
+  stopTvRemoteServer();
 });
 
 app.on('window-all-closed', () => {
   stopTranscodeEngine();
+  stopTvRemoteServer();
   app.quit();
 });

@@ -13,6 +13,7 @@ import { MiniPlayer } from './components/MiniPlayer';
 import { PlayerControls } from './components/PlayerControls';
 import { SapiraLogo } from './components/SapiraLogo';
 import type { StreamLaunchOptions } from './components/StreamModal';
+import { SAPIRA_THEMES } from './utils/i18n';
 import { TitleBar } from './components/TitleBar';
 
 const AudioStage = lazy(() => import('./components/AudioStage').then((m) => ({ default: m.AudioStage })));
@@ -20,7 +21,9 @@ const ImageStage = lazy(() => import('./components/ImageStage').then((m) => ({ d
 const QueueDrawer = lazy(() => import('./components/QueueDrawer').then((m) => ({ default: m.QueueDrawer })));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
 const CinemaCatalog = lazy(() => import('./components/CinemaCatalog').then((m) => ({ default: m.CinemaCatalog })));
-const JamendoStudio = lazy(() => import('./components/JamendoStudio').then((m) => ({ default: m.JamendoStudio })));
+const JamendoPanel = lazy(() => import('./components/JamendoPanel').then((m) => ({ default: m.JamendoPanel })));
+const OpenverseModal = lazy(() => import('./components/OpenverseModal').then((m) => ({ default: m.OpenverseModal })));
+const EbookModal = lazy(() => import('./components/EbookModal').then((m) => ({ default: m.EbookModal })));
 const StreamModal = lazy(() => import('./components/StreamModal').then((m) => ({ default: m.StreamModal })));
 const MediaInfoModal = lazy(() => import('./components/MediaInfoModal').then((m) => ({ default: m.MediaInfoModal })));
 const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
@@ -32,6 +35,10 @@ const PdfReaderModal = lazy(() => import('./components/PdfReaderModal').then((m)
 const PptxViewerModal = lazy(() => import('./components/PptxViewerModal').then((m) => ({ default: m.PptxViewerModal })));
 const EpubReaderModal = lazy(() => import('./components/EpubReaderModal').then((m) => ({ default: m.EpubReaderModal })));
 const VoiceMemoModal = lazy(() => import('./components/VoiceMemoModal').then((m) => ({ default: m.VoiceMemoModal })));
+const VideoRecorderModal = lazy(() => import('./components/VideoRecorderModal').then((m) => ({ default: m.VideoRecorderModal })));
+const YouTubeStreamModal = lazy(() => import('./components/YouTubeStreamModal').then((m) => ({ default: m.YouTubeStreamModal })));
+const BigScreenHub = lazy(() => import('./components/BigScreenHub').then((m) => ({ default: m.BigScreenHub })));
+const CodecLibraryModal = lazy(() => import('./components/CodecLibraryModal').then((m) => ({ default: m.CodecLibraryModal })));
 const LibraryModal = lazy(() => import('./components/LibraryModal').then((m) => ({ default: m.LibraryModal })));
 const PodcastModal = lazy(() => import('./components/PodcastModal').then((m) => ({ default: m.PodcastModal })));
 const PluginManagerModal = lazy(() => import('./components/PluginManagerModal').then((m) => ({ default: m.PluginManagerModal })));
@@ -57,6 +64,10 @@ import {
   PLUGIN_ID_VIDEO_STATS_HUD,
   PLUGIN_ID_PPTX_FONT_LOADER,
   PLUGIN_ID_VOICE_MEMO,
+  PLUGIN_ID_VIDEO_RECORDER,
+  PLUGIN_ID_YOUTUBE_STREAM,
+  PLUGIN_ID_HOLOCORE_ART,
+  PLUGIN_ID_OWL_ART,
   PLUGIN_ID_PRISMATIC_DOCK,
   PRISMATIC_DOCK_PALETTES,
   loadPrismaticDockConfig,
@@ -226,6 +237,11 @@ export function App() {
   const [epubSource, setEpubSource] = useState<EpubDocumentSource | null>(null);
   const epubInputRef = useRef<HTMLInputElement | null>(null);
   const [voiceMemoOpen, setVoiceMemoOpen] = useState(false);
+  const [videoRecorderOpen, setVideoRecorderOpen] = useState(false);
+  const [youTubeStreamOpen, setYouTubeStreamOpen] = useState(false);
+  const [bigScreenMode, setBigScreenMode] = useState(false);
+  const [bigScreenHubOpen, setBigScreenHubOpen] = useState(false);
+  const [codecLibraryOpen, setCodecLibraryOpen] = useState(false);
   const [jumpBack, setJumpBack] = useState<{ time: number; trackId: string } | null>(null);
   const jumpBackTimerRef = useRef<number | null>(null);
   const [lastStation, setLastStation] = useState<StoredRadioStation | null>(() => loadLastStation());
@@ -246,6 +262,8 @@ export function App() {
   const [podcastOpen, setPodcastOpen] = useState(false);
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const [audiobooksOpen, setAudiobooksOpen] = useState(false);
+  const [openverseOpen, setOpenverseOpen] = useState(false);
+  const [ebookCatalogOpen, setEbookCatalogOpen] = useState(false);
   const [enabledPlugins, setEnabledPlugins] = useState<Record<string, boolean>>(() =>
     loadEnabledPluginMap()
   );
@@ -979,6 +997,12 @@ export function App() {
           startSeconds: safeStart,
           audioTrackIndex: 0,
           copyVideo: probeRes.canCopyVideo,
+          losslessAudio: probeRes.useLosslessAudio,
+          cinemaDownmix: probeRes.cinemaDownmix,
+          targetBitrateKbps: probeRes.targetBitrateKbps,
+          targetSampleRate: probeRes.targetSampleRate,
+          hdrFormat: probeRes.hdrFormat,
+          isHdr: Boolean(probeRes.hdrFormat),
         });
         if (cancelled) return;
         setIsTranscoding(true);
@@ -996,22 +1020,39 @@ export function App() {
         el.play().catch(() => setIsPlaying(false));
       }
 
-      // 3. Subtitles (sidecar file priority, then embedded subtitle track!)
+      // 3. Auto-Subtitles (language-ranked sidecar in folder & Subs/ subfolders, then language-matched embedded track)
       if (currentTrack.kind === 'video' && settings.autoLoadSubtitles && window.sapira && !currentTrack.isRemote) {
-        const sidecar = await window.sapira.findSubtitleForVideo(currentTrack.path).catch(() => null);
+        const sidecar = await window.sapira
+          .findSubtitleForVideo(currentTrack.path, settings.language)
+          .catch(() => null);
         if (cancelled) return;
         if (sidecar) {
           applySubtitlePayload(sidecar.name, sidecar.content, true);
+          showOsd(`Auto-Sub: ${sidecar.name}`);
         } else if (probeRes && probeRes.subtitleTracks.length > 0) {
-          const firstSub = probeRes.subtitleTracks[0];
+          const langAliases: Record<string, string[]> = {
+            ro: ['ro', 'rum', 'ron', 'romanian', 'romana'],
+            it: ['it', 'ita', 'italian', 'italiano'],
+            en: ['en', 'eng', 'english'],
+          };
+          const wanted = langAliases[settings.language] || [];
+          const preferredSub =
+            probeRes.subtitleTracks.find((s) => {
+              const lang = (s.language || '').toLowerCase();
+              const title = (s.title || '').toLowerCase();
+              return wanted.some((w) => lang === w || title.includes(w));
+            }) || probeRes.subtitleTracks[0];
           const extracted = await window.sapira
-            .extractEmbeddedSubtitle(currentTrack.path, firstSub.trackIndex)
+            .extractEmbeddedSubtitle(currentTrack.path, preferredSub.trackIndex)
             .catch(() => null);
           if (!cancelled && extracted) {
             const label =
-              firstSub.title ||
-              (firstSub.language ? `Embedded (${firstSub.language.toUpperCase()})` : 'Embedded Track #1');
+              preferredSub.title ||
+              (preferredSub.language
+                ? `Embedded (${preferredSub.language.toUpperCase()})`
+                : `Embedded Track #${preferredSub.trackIndex + 1}`);
             applySubtitlePayload(label, extracted, true);
+            showOsd(`Auto-Sub: ${label}`);
           }
         }
       }
@@ -1085,6 +1126,55 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrack?.id, streamRetry]);
 
+  // Live Radio ICY "Now Playing" metadata via Sapira Hub (hybrid.sapiraplayer.com/hub)
+  useEffect(() => {
+    if (!currentTrack || !currentTrack.isRemote || currentTrack.remoteSource || !isPlaying) return;
+    const streamUrl = currentTrack.sourceUrl || currentTrack.url;
+    if (!streamUrl || !/^https?:\/\//i.test(streamUrl) || /\.m3u8(\?|$)/i.test(streamUrl)) return;
+
+    let cancelled = false;
+    let activeController: AbortController | null = null;
+
+    const pollNowPlaying = async () => {
+      try {
+        activeController?.abort();
+        activeController = new AbortController();
+        const res = await fetch(
+          `https://hybrid.sapiraplayer.com/hub/api/radio/now-playing?url=${encodeURIComponent(streamUrl)}`,
+          { signal: activeController.signal }
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { ok?: boolean; title?: string };
+        const raw = (data?.title || '').trim();
+        const isJunk = !raw || raw.length < 3 || /^[-–—\s.]+$/.test(raw) || /^(unknown|stream)$/i.test(raw);
+        if (cancelled) return;
+        setAudioMeta((prev) => {
+          const nextAlbum = isJunk ? undefined : `♪ ${raw}`;
+          if (prev.album === nextAlbum) return prev;
+          return {
+            ...prev,
+            title: prev.title || currentTrack.name,
+            artist: prev.artist || currentTrack.remoteArtist,
+            album: nextAlbum,
+          };
+        });
+      } catch {
+        // silent fallback if station has no ICY metadata or hub unreachable
+      }
+    };
+
+    void pollNowPlaying();
+    const intervalId = window.setInterval(() => {
+      void pollNowPlaying();
+    }, 20_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      activeController?.abort();
+    };
+  }, [currentTrack?.id, currentTrack?.isRemote, currentTrack?.remoteSource, currentTrack?.sourceUrl, currentTrack?.url, currentTrack?.name, currentTrack?.remoteArtist, isPlaying]);
+
   // Persist position before window closes
   useEffect(() => {
     const onBeforeUnload = () => {
@@ -1153,33 +1243,51 @@ export function App() {
     el.playbackRate = Math.max(0.25, Math.min(4, playbackRate * fxFactor));
   }, [playbackRate, audioLabState.studioFx]);
 
-  // Auto-hide HUD in video mode while playing
+  const hasBlockingOverlay = Boolean(
+    queueOpen ||
+      shortcutsOpen ||
+      settingsOpen ||
+      cinemaPlusOpen ||
+      audioLabOpen ||
+      codecLibraryOpen ||
+      openverseOpen ||
+      ebookCatalogOpen ||
+      mediaInfoOpen ||
+      commandPaletteOpen ||
+      streamModalOpen ||
+      libraryOpen ||
+      pluginsOpen ||
+      contextMenuPos ||
+      bigScreenMode
+  );
+
+  // Auto-hide HUD in video mode while playing, and always in fullscreen video mode after inactivity
   const bumpHud = useCallback(() => {
     setHudVisible(true);
     if (hudTimerRef.current) window.clearTimeout(hudTimerRef.current);
-    if (
-      isVideoMode &&
-      isPlaying &&
-      !queueOpen &&
-      !shortcutsOpen &&
-      !settingsOpen &&
+    const delayMs =
       settings.hudHideDelayMs > 0
-    ) {
+        ? settings.hudHideDelayMs
+        : isFullscreen
+          ? 3000
+          : 0;
+    const shouldAutoHide =
+      isVideoMode && !hasBlockingOverlay && delayMs > 0 && (isFullscreen || isPlaying);
+    if (shouldAutoHide) {
       hudTimerRef.current = window.setTimeout(() => {
         setHudVisible(false);
-      }, settings.hudHideDelayMs);
+      }, delayMs);
     }
-  }, [isVideoMode, isPlaying, queueOpen, shortcutsOpen, settingsOpen, settings.hudHideDelayMs]);
+  }, [isVideoMode, isFullscreen, isPlaying, hasBlockingOverlay, settings.hudHideDelayMs]);
 
   useEffect(() => {
-    if (
-      !isVideoMode ||
-      !isPlaying ||
-      queueOpen ||
-      shortcutsOpen ||
-      settingsOpen ||
-      settings.hudHideDelayMs === 0
-    ) {
+    const delayMs =
+      settings.hudHideDelayMs > 0
+        ? settings.hudHideDelayMs
+        : isFullscreen
+          ? 3000
+          : 0;
+    if (!isVideoMode || hasBlockingOverlay || delayMs === 0 || (!isFullscreen && !isPlaying)) {
       setHudVisible(true);
       if (hudTimerRef.current) window.clearTimeout(hudTimerRef.current);
       return;
@@ -1188,7 +1296,7 @@ export function App() {
     return () => {
       if (hudTimerRef.current) window.clearTimeout(hudTimerRef.current);
     };
-  }, [isVideoMode, isPlaying, queueOpen, shortcutsOpen, settingsOpen, settings.hudHideDelayMs, bumpHud]);
+  }, [isVideoMode, isFullscreen, isPlaying, hasBlockingOverlay, settings.hudHideDelayMs, bumpHud]);
 
   const togglePlay = useCallback(() => {
     const el = mediaRef.current;
@@ -1229,6 +1337,12 @@ export function App() {
         startSeconds: clamped,
         audioTrackIndex: audioIdx,
         copyVideo: canCopy,
+        losslessAudio: probe?.useLosslessAudio,
+        cinemaDownmix: probe?.cinemaDownmix,
+        targetBitrateKbps: probe?.targetBitrateKbps,
+        targetSampleRate: probe?.targetSampleRate,
+        hdrFormat: probe?.hdrFormat,
+        isHdr: Boolean(probe?.hdrFormat),
       });
 
       const latestEl = mediaRef.current;
@@ -1675,6 +1789,111 @@ export function App() {
       await document.exitFullscreen().catch(() => {});
     }
   }, []);
+
+  // Sync Sapira TV Remote (LAN QR phone controller) commands & live playback state
+  useEffect(() => {
+    const unsub = window.sapira?.onTvRemoteCommand?.((action) => {
+      if (action === 'togglePlay') togglePlay();
+      else if (action === 'prev') handlePrev();
+      else if (action === 'next') handleNext();
+      else if (action === 'seekBack') handleSeekRelative(-10);
+      else if (action === 'seekForward') handleSeekRelative(10);
+      else if (action === 'volDown') handleVolumeChange(Math.max(0, Math.round((volume - 0.08) * 100) / 100));
+      else if (action === 'volUp') handleVolumeChange(Math.min(1, Math.round((volume + 0.08) * 100) / 100));
+      else if (action === 'toggleMute') handleToggleMute();
+      else if (action === 'toggleFullscreen') void handleToggleFullscreen();
+      else if (action === 'toggleBigScreen') {
+        setBigScreenMode((prev) => {
+          const next = !prev;
+          setBigScreenHubOpen(next);
+          return next;
+        });
+      } else if (action === 'openRadio') {
+        setBigScreenHubOpen(false);
+        setStreamModalOpen('radio');
+      } else if (action === 'openJamendo') {
+        setBigScreenHubOpen(false);
+        openJamendo();
+      } else if (
+        action === 'navUp' ||
+        action === 'navDown' ||
+        action === 'navLeft' ||
+        action === 'navRight' ||
+        action === 'navSelect' ||
+        action === 'navBack'
+      ) {
+        const keyMap: Record<string, string> = {
+          navUp: 'ArrowUp',
+          navDown: 'ArrowDown',
+          navLeft: 'ArrowLeft',
+          navRight: 'ArrowRight',
+          navSelect: 'Enter',
+          navBack: 'Escape',
+        };
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { key: keyMap[action], bubbles: true, cancelable: true })
+        );
+      } else if (action === 'subDelayMinus') {
+        setSubtitleOffset((prev) => {
+          const next = Math.round((prev - 0.1) * 10) / 10;
+          showOsd(`Subtitles ${next >= 0 ? '+' : ''}${next.toFixed(1)}s`);
+          return next;
+        });
+      } else if (action === 'subDelayPlus') {
+        setSubtitleOffset((prev) => {
+          const next = Math.round((prev + 0.1) * 10) / 10;
+          showOsd(`Subtitles ${next >= 0 ? '+' : ''}${next.toFixed(1)}s`);
+          return next;
+        });
+      }
+    });
+    return () => {
+      unsub?.();
+    };
+  }, [
+    togglePlay,
+    handlePrev,
+    handleNext,
+    handleSeekRelative,
+    handleVolumeChange,
+    handleToggleMute,
+    handleToggleFullscreen,
+    openJamendo,
+    volume,
+    showOsd,
+  ]);
+
+  useEffect(() => {
+    void window.sapira?.updateTvRemoteState?.({
+      title: audioMeta.title || currentTrack?.name || 'Sapira Media Player',
+      subtitle: audioMeta.artist || probe?.engineReason || (bigScreenMode ? 'Big Screen TV Mode' : 'Sapira Desktop'),
+      isPlaying,
+      currentTime: Math.floor(currentTime),
+      duration: Math.floor(duration),
+      volume,
+      muted,
+      isFullscreen,
+      bigScreen: bigScreenMode,
+      subDelayMs: Math.round(subtitleOffset * 1000),
+      theme: settings.theme,
+      language: settings.language,
+    });
+  }, [
+    audioMeta.title,
+    audioMeta.artist,
+    currentTrack?.name,
+    probe?.engineReason,
+    isPlaying,
+    Math.floor(currentTime),
+    Math.floor(duration),
+    volume,
+    muted,
+    isFullscreen,
+    bigScreenMode,
+    subtitleOffset,
+    settings.theme,
+    settings.language,
+  ]);
 
   const handleToggleAlwaysOnTop = useCallback(async () => {
     if (!window.sapira) return;
@@ -2484,7 +2703,13 @@ export function App() {
       }
 
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (document.querySelector('dialog.local-editor[open]') || pdfOpen || pptxOpen || epubOpen || voiceMemoOpen) return;
+      if (e.key === 'F10') {
+        e.preventDefault();
+        setBigScreenMode(true);
+        setBigScreenHubOpen((prev) => !prev);
+        return;
+      }
+      if (document.querySelector('dialog.local-editor[open]') || pdfOpen || pptxOpen || epubOpen || voiceMemoOpen || videoRecorderOpen || youTubeStreamOpen || bigScreenHubOpen || codecLibraryOpen) return;
 
       if (currentTrack?.kind === 'image' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault();
@@ -2654,14 +2879,14 @@ export function App() {
         case 'G':
           if (isVideoMode && subtitleCues.length > 0) {
             e.preventDefault();
-            handleSubtitleOffsetStep(-0.5);
+            handleSubtitleOffsetStep(e.shiftKey ? -0.5 : -0.1);
           }
           break;
         case 'h':
         case 'H':
           if (isVideoMode && subtitleCues.length > 0) {
             e.preventDefault();
-            handleSubtitleOffsetStep(0.5);
+            handleSubtitleOffsetStep(e.shiftKey ? 0.5 : 0.1);
           }
           break;
         case 'b':
@@ -2942,7 +3167,7 @@ export function App() {
     ? {
         filter: `brightness(${videoFx.brightness}%) contrast(${videoFx.contrast}%) saturate(${videoFx.saturation}%)`,
         transform: `translate(${panX}px, ${panY}px) rotate(${videoFx.rotation}deg) scale(${(videoFx.zoom * rotScale * mirrorX).toFixed(3)}, ${(videoFx.zoom * rotScale * flipYScale).toFixed(3)})`,
-        cursor: videoFx.zoom > 1 ? 'grab' : undefined,
+        cursor: !effectiveHudVisible ? 'none' : videoFx.zoom > 1 ? 'grab' : undefined,
       }
     : undefined;
 
@@ -2956,12 +3181,15 @@ export function App() {
       className={[
         'sapira-shell',
         !effectiveHudVisible ? 'cursor-hidden' : '',
+        isFullscreen && isVideoMode && !effectiveHudVisible ? 'fullscreen-clean' : '',
         isQueueDocked ? 'has-pinned-queue' : '',
       ]
         .filter(Boolean)
         .join(' ')}
       data-theme={settings.theme}
+      data-big-screen={bigScreenMode ? 'true' : undefined}
       onMouseMove={bumpHud}
+      onPointerDown={bumpHud}
       onContextMenu={(e) => {
         const target = e.target as HTMLElement | null;
         if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
@@ -3183,6 +3411,18 @@ export function App() {
           onOpenVoiceMemo={
             enabledPlugins[PLUGIN_ID_VOICE_MEMO] === true ? () => setVoiceMemoOpen(true) : undefined
           }
+          onOpenVideoRecorder={
+            enabledPlugins[PLUGIN_ID_VIDEO_RECORDER] === true ? () => setVideoRecorderOpen(true) : undefined
+          }
+          onOpenYouTubeStream={
+            enabledPlugins[PLUGIN_ID_YOUTUBE_STREAM] === true ? () => setYouTubeStreamOpen(true) : undefined
+          }
+          onOpenBigScreen={() => {
+            setBigScreenMode(true);
+            setBigScreenHubOpen(true);
+          }}
+          bigScreenActive={bigScreenMode}
+          onOpenCodecLibrary={window.sapira?.getCodecLibrary ? () => setCodecLibraryOpen(true) : undefined}
           onOpenCinemaPlus={() => setCinemaPlusOpen(true)}
           onOpenClips={() => setMomentsModal({ open: true, tab: 'clips' })}
           onOpenBackup={() => setSettingsOpen(true)}
@@ -3212,6 +3452,11 @@ export function App() {
           zoom={videoFx.zoom}
           rotation={videoFx.rotation}
           nightVoiceBoost={audioLabState.nightMode}
+          engineRoute={
+            currentTrack?.isHls
+              ? 'HLS Adaptive Live'
+              : probe?.engineReason || (isTranscoding ? 'Adaptive Transcode' : 'Direct Play')
+          }
         />
 
         <video
@@ -3466,6 +3711,12 @@ export function App() {
                   startSeconds: 0,
                   audioTrackIndex: selectedAudioTrack,
                   copyVideo: false,
+                  losslessAudio: p.useLosslessAudio,
+                  cinemaDownmix: p.cinemaDownmix,
+                  targetBitrateKbps: p.targetBitrateKbps,
+                  targetSampleRate: p.targetSampleRate,
+                  hdrFormat: p.hdrFormat,
+                  isHdr: Boolean(p.hdrFormat),
                 });
                 const el = mediaRef.current;
                 if (el && streamUrl && activeTrackIdRef.current === errTrackId) {
@@ -3609,6 +3860,8 @@ export function App() {
               analogVuEnabled={enabledPlugins[PLUGIN_ID_ANALOG_VU] !== false}
               spectrumRackEnabled={enabledPlugins[PLUGIN_ID_SPECTRUM_RACK] === true}
               masteringMeterEnabled={enabledPlugins[PLUGIN_ID_MASTERING_METER] === true}
+              holoCoreEnabled={enabledPlugins[PLUGIN_ID_HOLOCORE_ART] === true}
+              owlArtEnabled={enabledPlugins[PLUGIN_ID_OWL_ART] === true}
               mediaRef={mediaRef}
               transcodeOffset={isTranscoding ? transcodeOffset : 0}
               duration={duration}
@@ -3808,6 +4061,33 @@ export function App() {
         isPlaying={isPlaying}
         miniMode={miniMode}
         alwaysOnTop={alwaysOnTop}
+        language={settings.language}
+        theme={settings.theme}
+        onChangeLanguage={(lang) => {
+          setSettings((prev) => {
+            const next = { ...prev, language: lang };
+            saveSettings(next);
+            return next;
+          });
+          showOsd(lang === 'ro' ? 'Limbă: Română' : lang === 'it' ? 'Lingua: Italiano' : 'Language: English');
+        }}
+        onChangeTheme={(nextTheme) => {
+          setSettings((prev) => {
+            const next = { ...prev, theme: nextTheme };
+            saveSettings(next);
+            return next;
+          });
+          const meta = SAPIRA_THEMES.find((t) => t.id === nextTheme);
+          if (meta) {
+            showOsd(
+              settings.language === 'ro'
+                ? `Temă: ${meta.labelRo}`
+                : settings.language === 'it'
+                  ? `Tema: ${meta.labelIt}`
+                  : `Theme: ${meta.labelEn}`
+            );
+          }
+        }}
         onClose={() => setContextMenuPos(null)}
         onOpenFiles={handleOpenFiles}
         onOpenFolder={handleOpenFolder}
@@ -3852,7 +4132,14 @@ export function App() {
               savePrismaticDockConfig(next);
             }}
             onTogglePlugin={handleTogglePlugin}
-            onOpenLibriVox={() => setAudiobooksOpen(true)}
+            onOpenBuiltinSource={(panel) => {
+              if (panel === 'audiobooks') setAudiobooksOpen(true);
+              if (panel === 'youtube-stream') setYouTubeStreamOpen(true);
+              if (panel === 'radio') setStreamModalOpen('radio');
+              if (panel === 'jamendo') openJamendo();
+              if (panel === 'openverse') setOpenverseOpen(true);
+              if (panel === 'ebooks') setEbookCatalogOpen(true);
+            }}
             onPlayUserPluginAudio={(payload) => {
               handleOpenStreamSubmit({
                 url: payload.url,
@@ -3860,7 +4147,7 @@ export function App() {
                 kind: 'audio',
                 artist: payload.artist,
                 duration: payload.duration,
-                source: 'podcast',
+                source: payload.source,
               });
             }}
             onApplyUserPluginTheme={(plugin) => {
@@ -4023,23 +4310,65 @@ export function App() {
           />
         )}
 
-        {jamendoMounted && (
-          <JamendoStudio
-            open={streamModalOpen === 'jamendo'}
-            language={settings.language}
-            queue={queue}
-            currentIndex={currentIndex}
-            mediaRef={mediaRef}
-            repeat={repeatMode}
-            shuffle={shuffle}
-            buildTrack={buildStreamTrack}
-            addTracks={(tracks) => appendTracks(tracks, false)}
-            select={setCurrentIndex}
-            previous={handlePrev}
-            next={handleNext}
-            toast={showOsd}
-            close={() => setStreamModalOpen(false)}
-          />
+        {jamendoMounted && streamModalOpen === 'jamendo' && (
+          <div className="modal-backdrop" onClick={() => setStreamModalOpen(false)}>
+            <section
+              className="settings-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Jamendo"
+              style={{ width: 'min(760px, 100%)', maxHeight: 'min(88vh, 820px)', overflow: 'auto' }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="shortcuts-header">
+                <h2>Jamendo</h2>
+                <button type="button" className="icon-btn" onClick={() => setStreamModalOpen(false)} aria-label="Close">×</button>
+              </div>
+              <Suspense fallback={null}>
+                <JamendoPanel
+                  language={settings.language}
+                  activeStreamUrl={currentTrack?.remoteSource === 'jamendo' ? currentTrack.url : null}
+                  queuedJamendoUrls={new Set(queue.filter((track) => track.remoteSource === 'jamendo').map((track) => track.url))}
+                  onPlay={handleOpenStreamSubmit}
+                  onQueue={(items, playFirst) => {
+                    const tracks = items.map(buildStreamTrack).filter((track): track is MediaTrack => Boolean(track));
+                    if (tracks.length === 0) return;
+                    if (playFirst) {
+                      handleOpenStreamSubmit(items[0]);
+                      appendTracks(tracks.slice(1), false);
+                    } else {
+                      appendTracks(tracks, false);
+                    }
+                  }}
+                />
+              </Suspense>
+            </section>
+          </div>
+        )}
+
+        {openverseOpen && (
+          <Suspense fallback={null}>
+            <OpenverseModal
+              open={openverseOpen}
+              language={settings.language}
+              onClose={() => setOpenverseOpen(false)}
+              onPlay={handleOpenStreamSubmit}
+            />
+          </Suspense>
+        )}
+
+        {ebookCatalogOpen && (
+          <Suspense fallback={null}>
+            <EbookModal
+              open={ebookCatalogOpen}
+              language={settings.language}
+              onClose={() => setEbookCatalogOpen(false)}
+              onOpenEpub={(source) => {
+                setEpubSource(source);
+                setEpubOpen(true);
+              }}
+            />
+          </Suspense>
         )}
 
         {streamModalOpen && streamModalOpen !== 'jamendo' && (
@@ -4206,6 +4535,15 @@ export function App() {
               setVideoFx((prev) => ({ ...prev, ...vals }));
             }}
             onLoadPrimarySubtitle={handleLoadSubtitle}
+            activeMediaName={currentTrack?.name ?? null}
+            activeMediaPath={currentTrack && !currentTrack.isRemote ? currentTrack.path : null}
+            onSetPrimarySubtitle={(cues, name) => {
+              setSubtitleCues(cues);
+              setSubtitleName(name);
+              setSubtitleOffset(0);
+              setSubtitlesEnabled(true);
+              showOsd(`Subtitrare: ${name}`);
+            }}
             onPrimaryOffsetChange={setSubtitleOffset}
             onSetSecondarySubtitle={(cues, name) => {
               setSecondarySubtitleCues(cues);
@@ -4372,6 +4710,10 @@ export function App() {
             open={epubOpen}
             source={epubSource}
             language={settings.language}
+            onOpenCatalog={() => {
+              setEpubOpen(false);
+              setEbookCatalogOpen(true);
+            }}
             onOpenAnother={async () => {
               if (window.sapira?.openEpub) {
                 const picked = await window.sapira.openEpub();
@@ -4410,6 +4752,83 @@ export function App() {
               setVoiceMemoOpen(false);
             }}
             onClose={() => setVoiceMemoOpen(false)}
+          />
+        )}
+
+        {videoRecorderOpen && (
+          <VideoRecorderModal
+            open={videoRecorderOpen}
+            language={settings.language}
+            activeVideoElement={mediaRef.current instanceof HTMLVideoElement ? mediaRef.current : null}
+            canCaptureActiveVideo={Boolean(isVideoMode && currentTrack && !currentTrack.isRemote)}
+            onAddClipToQueue={(blob, name) => {
+              const url = URL.createObjectURL(blob);
+              const track: MediaTrack = {
+                id: `vrec_${Date.now().toString(36)}`,
+                name,
+                ext: '.webm',
+                path: url,
+                url,
+                kind: 'video',
+                size: blob.size,
+                isObjectUrl: true,
+              };
+              appendTracks([track], true);
+            }}
+            onClose={() => setVideoRecorderOpen(false)}
+          />
+        )}
+
+        {youTubeStreamOpen && (
+          <YouTubeStreamModal
+            open={youTubeStreamOpen}
+            language={settings.language}
+            onPauseMainPlayer={() => {
+              if (mediaRef.current && !mediaRef.current.paused) {
+                mediaRef.current.pause();
+              }
+            }}
+            onClose={() => setYouTubeStreamOpen(false)}
+          />
+        )}
+
+        {bigScreenHubOpen && (
+          <BigScreenHub
+            open={bigScreenHubOpen}
+            language={settings.language}
+            currentTrackTitle={audioMeta.title || currentTrack?.name || null}
+            isPlaying={isPlaying}
+            isFullscreen={isFullscreen}
+            queueCount={queue.length}
+            recents={recents}
+            onTogglePlay={togglePlay}
+            onOpenFiles={handleOpenFiles}
+            onOpenLibrary={() => setLibraryOpen(true)}
+            onOpenRadio={() => setStreamModalOpen('radio')}
+            onOpenCinema={() => setCinemaCatalogOpen(true)}
+            onOpenPodcast={() => setPodcastOpen(true)}
+            onOpenQueue={handleToggleQueueDrawer}
+            onCycleTheme={() => {
+              const idx = SAPIRA_THEMES.findIndex((t) => t.id === settings.theme);
+              const next = SAPIRA_THEMES[(idx + 1) % SAPIRA_THEMES.length];
+              if (next) handleSettingChange('theme', next.id);
+            }}
+            onToggleFullscreen={handleToggleFullscreen}
+            onOpenRecent={(entry) => {
+              void handlePlayRecent(entry);
+            }}
+            onExitBigScreen={() => {
+              setBigScreenMode(false);
+              setBigScreenHubOpen(false);
+            }}
+            onCloseHub={() => setBigScreenHubOpen(false)}
+          />
+        )}
+        {codecLibraryOpen && (
+          <CodecLibraryModal
+            open={codecLibraryOpen}
+            language={settings.language}
+            onClose={() => setCodecLibraryOpen(false)}
           />
         )}
       </Suspense>

@@ -14,12 +14,14 @@ import { paintStageArtwork, type StageArtwork } from '../utils/stageArtwork';
 import { paintAnalogVuStage } from '../plugins/analogVuPlugin';
 import { paintSpectrumRackStage } from '../plugins/spectrumRackPlugin';
 import { paintMasteringMeterStage } from '../plugins/masteringMeterPlugin';
+import { paintHoloCoreStage } from '../plugins/holoCorePlugin';
+import { paintOwlArtStage } from '../plugins/owlArtPlugin';
 
 export type StageDeckMode = 'prism' | 'vinyl' | 'cassette' | 'reel' | 'cd' | 'aurora'
-  | StageArtwork | 'analog-vu' | 'spectrum-rack' | 'mastering-meter' | 'cover';
+  | StageArtwork | 'analog-vu' | 'spectrum-rack' | 'mastering-meter' | 'holocore' | 'owl' | 'cover';
 
 const DECK_MODES: StageDeckMode[] = [
-  'prism', 'vinyl', 'cassette', 'reel', 'cd', 'aurora', 'rock', 'funk', 'dance', 'glass', 'analog-vu', 'spectrum-rack', 'mastering-meter', 'cover',
+  'prism', 'vinyl', 'cassette', 'reel', 'cd', 'aurora', 'rock', 'funk', 'dance', 'glass', 'analog-vu', 'spectrum-rack', 'mastering-meter', 'holocore', 'owl', 'cover',
 ];
 const DECK_STORAGE_KEY = 'sapira.desktop.stageDeck';
 const RPM_STORAGE_KEY = 'sapira.desktop.vinylRpm';
@@ -38,6 +40,8 @@ interface AudioStageProps {
   analogVuEnabled?: boolean;
   spectrumRackEnabled?: boolean;
   masteringMeterEnabled?: boolean;
+  holoCoreEnabled?: boolean;
+  owlArtEnabled?: boolean;
   mediaRef?: React.RefObject<HTMLMediaElement | null>;
   transcodeOffset?: number;
   duration?: number;
@@ -87,6 +91,8 @@ export const AudioStage = memo(function AudioStage({
   analogVuEnabled = true,
   spectrumRackEnabled = false,
   masteringMeterEnabled = false,
+  holoCoreEnabled = false,
+  owlArtEnabled = false,
   mediaRef,
   transcodeOffset = 0,
   duration = 0,
@@ -136,6 +142,7 @@ export const AudioStage = memo(function AudioStage({
   const isLive = Boolean(track.isRemote) && !track.remoteSource;
   const isJamendo = track.remoteSource === 'jamendo';
   const isPodcast = track.remoteSource === 'podcast';
+  const isOpenverse = track.remoteSource === 'openverse';
   const livePropsRef = useRef({
     mediaRef,
     transcodeOffset,
@@ -313,17 +320,21 @@ export const AudioStage = memo(function AudioStage({
   const isAnalogVu = activeDeck === 'analog-vu' && analogVuEnabled;
   const isSpectrumRack = activeDeck === 'spectrum-rack' && spectrumRackEnabled;
   const isMasteringMeter = activeDeck === 'mastering-meter' && masteringMeterEnabled;
-  const isArtworkDeck = Boolean(animatedArtwork) || isAnalogVu || isSpectrumRack || isMasteringMeter || activeDeck === 'cover';
+  const isHoloCore = activeDeck === 'holocore' && holoCoreEnabled;
+  const isOwlArt = activeDeck === 'owl' && owlArtEnabled;
+  const isArtworkDeck = Boolean(animatedArtwork) || isAnalogVu || isSpectrumRack || isMasteringMeter || isHoloCore || isOwlArt || activeDeck === 'cover';
 
   useEffect(() => {
     if (
       (!analogVuEnabled && activeDeck === 'analog-vu') ||
       (!spectrumRackEnabled && activeDeck === 'spectrum-rack') ||
-      (!masteringMeterEnabled && activeDeck === 'mastering-meter')
+      (!masteringMeterEnabled && activeDeck === 'mastering-meter') ||
+      (!holoCoreEnabled && activeDeck === 'holocore') ||
+      (!owlArtEnabled && activeDeck === 'owl')
     ) {
       setActiveDeck('prism');
     }
-  }, [analogVuEnabled, spectrumRackEnabled, masteringMeterEnabled, activeDeck]);
+  }, [analogVuEnabled, spectrumRackEnabled, masteringMeterEnabled, holoCoreEnabled, owlArtEnabled, activeDeck]);
   const handleCoverError = () => setUnavailableCover(originalCover);
 
   const cycleGenCover = useCallback((e: React.MouseEvent) => {
@@ -496,8 +507,8 @@ export const AudioStage = memo(function AudioStage({
       const st = physicsStateRef.current;
       const w = aCanvas.width;
       const h = aCanvas.height;
-      const acx = w * 0.5 + st.tiltY * w * 0.01;
-      const acy = h * 0.44 - st.tiltX * h * 0.01;
+      const acx = w * 0.5;
+      const acy = h * 0.44;
       const minDim = Math.min(w, h);
 
       st.auroraPhase += dt * (isPlaying ? 1 + bands.bass * 1.6 : 0.22);
@@ -659,12 +670,7 @@ export const AudioStage = memo(function AudioStage({
       const st = physicsStateRef.current;
       const lp = livePropsRef.current;
 
-      // Smooth 3D magnetic cursor tilt
-      st.tiltX += (st.targetTiltX - st.tiltX) * 0.14;
-      st.tiltY += (st.targetTiltY - st.tiltY) * 0.14;
       if (artWrapRef.current) {
-        artWrapRef.current.style.setProperty('--tilt-x', `${st.tiltX.toFixed(2)}deg`);
-        artWrapRef.current.style.setProperty('--tilt-y', `${st.tiltY.toFixed(2)}deg`);
         artWrapRef.current.style.setProperty('--glare-x', `${st.glareX.toFixed(1)}%`);
         artWrapRef.current.style.setProperty('--glare-y', `${st.glareY.toFixed(1)}%`);
       }
@@ -701,7 +707,7 @@ export const AudioStage = memo(function AudioStage({
       bass += (rawBass - bass) * 0.18;
       const bands = { sub, bass: rawBass, lowMid, highMid, treble };
       const artworkCanvas = artworkCanvasRef.current;
-      if ((animatedArtwork || isAnalogVu || isSpectrumRack || isMasteringMeter) && artworkCanvas && (!paintedArtwork || (isPlaying && !reducedArtworkMotion.matches))) {
+      if ((animatedArtwork || isAnalogVu || isSpectrumRack || isMasteringMeter || isHoloCore || isOwlArt) && artworkCanvas && (!paintedArtwork || (isPlaying && !reducedArtworkMotion.matches))) {
         const moving = isPlaying && !reducedArtworkMotion.matches;
         const measured = moving && Boolean(analyser) && !lp.muted;
         const simulated = moving && !measured && hasSpectrum && !lp.muted && lp.volume > 0;
@@ -740,6 +746,25 @@ export const AudioStage = memo(function AudioStage({
             mid: midVal,
             treble: trebleVal,
             accent: themeSpec.swatch,
+          });
+        } else if (isHoloCore) {
+          paintHoloCoreStage(artworkCanvas, {
+            time: animTime,
+            moving,
+            kick: measured || simulated ? artworkBass : 0,
+            mid: midVal,
+            treble: trebleVal,
+            accent: themeSpec.swatch,
+          });
+        } else if (isOwlArt) {
+          paintOwlArtStage(artworkCanvas, {
+            time: animTime,
+            moving,
+            kick: measured || simulated ? artworkBass : 0,
+            mid: midVal,
+            treble: trebleVal,
+            accent: themeSpec.swatch,
+            spectrum: hasSpectrum ? data : undefined,
           });
         } else if (animatedArtwork) {
           paintStageArtwork(artworkCanvas, animatedArtwork, {
@@ -1004,13 +1029,9 @@ export const AudioStage = memo(function AudioStage({
         }
       }
 
-      const hasTilt =
-        Math.abs(st.tiltX - st.targetTiltX) > 0.05 || Math.abs(st.tiltY - st.targetTiltY) > 0.05;
-
       if (
         isPlaying ||
         deckAnimating ||
-        hasTilt ||
         bass > 0.004 ||
         maxSmooth > 0.045 ||
         shock > 0.03 ||
@@ -1024,22 +1045,18 @@ export const AudioStage = memo(function AudioStage({
     return () => cancelAnimationFrame(raf);
   }, [analyser, isPlaying, showVisualizer, theme, activeDeck, vinylRpm, animatedArtwork]);
 
-  // 3D Magnetic Tilt & Platter/Tape Drag Scrubbing
+  // Specular glare & Platter/Tape Drag Scrubbing (no 3D parallax tilt)
   const handleArtMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const el = artWrapRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
     const ny = (e.clientY - rect.top) / Math.max(1, rect.height);
-    physicsStateRef.current.targetTiltX = (0.5 - ny) * 11;
-    physicsStateRef.current.targetTiltY = (nx - 0.5) * 11;
     physicsStateRef.current.glareX = Math.max(5, Math.min(95, nx * 100));
     physicsStateRef.current.glareY = Math.max(5, Math.min(95, ny * 100));
   }, []);
 
   const handleArtMouseLeave = useCallback(() => {
-    physicsStateRef.current.targetTiltX = 0;
-    physicsStateRef.current.targetTiltY = 0;
     physicsStateRef.current.glareX = 50;
     physicsStateRef.current.glareY = 35;
   }, []);
@@ -1241,15 +1258,12 @@ export const AudioStage = memo(function AudioStage({
             </svg>
             <span>{tStr.deckAurora}</span>
           </button>
+          <span className="stage-art-divider" aria-hidden="true" />
           {([
             ['rock', 'Rock'],
             ['funk', 'Funk'],
             ['dance', 'Dance'],
             ['glass', 'Liquid Glass'],
-            ...(analogVuEnabled ? ([['analog-vu', 'Analog VU']] as const) : []),
-            ...(spectrumRackEnabled ? ([['spectrum-rack', 'Spectrum Rack']] as const) : []),
-            ...(masteringMeterEnabled ? ([['mastering-meter', 'Mastering Suite']] as const) : []),
-            ['cover', language === 'ro' ? 'Copertă' : language === 'it' ? 'Copertina' : 'Cover'],
           ] as const).map(([deck, label]) => (
             <button
               key={deck}
@@ -1263,6 +1277,42 @@ export const AudioStage = memo(function AudioStage({
               <span>{label}</span>
             </button>
           ))}
+          {(analogVuEnabled || spectrumRackEnabled || masteringMeterEnabled || holoCoreEnabled || owlArtEnabled) && (
+            <>
+              <span className="stage-art-divider" aria-hidden="true" />
+              {([
+                ...(analogVuEnabled ? ([['analog-vu', 'Analog VU']] as const) : []),
+                ...(spectrumRackEnabled ? ([['spectrum-rack', 'Spectrum Rack']] as const) : []),
+                ...(masteringMeterEnabled ? ([['mastering-meter', 'Mastering Suite']] as const) : []),
+                ...(holoCoreEnabled ? ([['holocore', 'HoloCore 2099']] as const) : []),
+                ...(owlArtEnabled ? ([['owl', 'Sapphire Owl']] as const) : []),
+              ] as const).map(([deck, label]) => (
+                <button
+                  key={deck}
+                  type="button"
+                  data-deck={deck}
+                  className={`stage-art-tab is-plugin-tab ${activeDeck === deck ? 'is-active' : ''}`}
+                  aria-pressed={activeDeck === deck}
+                  title={`${label} (G)`}
+                  onClick={() => selectDeck(deck)}
+                >
+                  <span className="stage-plugin-dot" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </>
+          )}
+          <span className="stage-art-divider" aria-hidden="true" />
+          <button
+            type="button"
+            data-deck="cover"
+            className={`stage-art-tab ${activeDeck === 'cover' ? 'is-active' : ''}`}
+            aria-pressed={activeDeck === 'cover'}
+            title={`${language === 'ro' ? 'Copertă' : language === 'it' ? 'Copertina' : 'Cover'} (G)`}
+            onClick={() => selectDeck('cover')}
+          >
+            <span>{language === 'ro' ? 'Copertă' : language === 'it' ? 'Copertina' : 'Cover'}</span>
+          </button>
         </div>
 
         <div className="stage-sub-actions">
@@ -1318,7 +1368,7 @@ export const AudioStage = memo(function AudioStage({
             {isPlaying ? tStr.signalActive : tStr.signalStandby}
           </span>
           <span className="hud-telemetry top-right">
-            {isLive ? 'LIVE STREAM' : isJamendo ? 'JAMENDO · CC' : isPodcast ? 'PODCAST' : tStr.audioCore}
+            {isLive ? 'LIVE STREAM' : isJamendo ? 'JAMENDO · CC' : isOpenverse ? 'OPENVERSE · CC' : isPodcast ? 'PODCAST' : tStr.audioCore}
           </span>
         </>
       )}
@@ -1346,7 +1396,7 @@ export const AudioStage = memo(function AudioStage({
                 className="desktop-artwork-frame"
                 data-artwork={activeDeck}
               >
-                {(animatedArtwork || isAnalogVu || isSpectrumRack || isMasteringMeter) ? (
+                {(animatedArtwork || isAnalogVu || isSpectrumRack || isMasteringMeter || isHoloCore || isOwlArt) ? (
                   <canvas ref={artworkCanvasRef} className="desktop-artwork-image"
                     width={640} height={640} aria-hidden="true" />
                 ) : effectiveCoverUrl ? (
@@ -1697,27 +1747,31 @@ export const AudioStage = memo(function AudioStage({
                   ? 'RADIO / STREAM'
                   : isJamendo
                     ? 'JAMENDO STREAM'
+                    : isOpenverse
+                      ? 'OPENVERSE AUDIO'
                     : isPodcast
                       ? 'PODCAST EPISODE'
                       : 'LOSSLESS ENGINE'}
               </span>
               {track.size > 0 && <span>{formatFileSize(track.size)}</span>}
             </div>
-            {isJamendo && (
+            {(isJamendo || isOpenverse) && (
               <span className="audio-jamendo-attr">
                 {track.remoteLicenseUrl && (
                   <a href={track.remoteLicenseUrl} target="_blank" rel="noopener noreferrer">
-                    CC {track.remoteLicenseType || ''}
+                    {isOpenverse ? track.remoteLicenseType : `CC ${track.remoteLicenseType || ''}`}
                   </a>
                 )}
                 {track.remotePageUrl && (
                   <a href={track.remotePageUrl} target="_blank" rel="noopener noreferrer">
-                    {language === 'ro' ? 'Pe Jamendo' : language === 'it' ? 'Su Jamendo' : 'On Jamendo'}
+                    {isOpenverse
+                      ? language === 'ro' ? 'Sursa originală' : language === 'it' ? 'Fonte originale' : 'Original source'
+                      : language === 'ro' ? 'Pe Jamendo' : language === 'it' ? 'Su Jamendo' : 'On Jamendo'}
                   </a>
                 )}
               </span>
             )}
-            {track.isRemote && onOpenStream && (
+            {track.isRemote && !isOpenverse && onOpenStream && (
               <button type="button" className="stage-inline-btn" onClick={onOpenStream}>
                 {isJamendo
                   ? language === 'ro'

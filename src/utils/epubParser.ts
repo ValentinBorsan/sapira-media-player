@@ -10,6 +10,7 @@ export interface EpubChapter {
 export interface ParsedEpub {
   title: string;
   author: string;
+  coverUrl?: string;
   chapters: EpubChapter[];
   dispose: () => void;
 }
@@ -216,6 +217,23 @@ export async function parseEpubBuffer(input: Uint8Array | ArrayBuffer, fallbackT
     if (id && href) manifest.set(id, { href, mediaType, properties });
   }
 
+  // Locate cover image from OPF manifest (EPUB3 properties="cover-image" or EPUB2 <meta name="cover">)
+  let coverBlobUrl: string | undefined;
+  let coverItem = Array.from(manifest.values()).find((m) =>
+    /\bcover-image\b/i.test(m.properties)
+  );
+  if (!coverItem) {
+    const coverMeta = byLocal(opfDoc, 'meta').find(
+      (el) => (el.getAttribute('name') || '').toLowerCase() === 'cover'
+    );
+    const coverId = coverMeta?.getAttribute('content') || '';
+    if (coverId) coverItem = manifest.get(coverId);
+  }
+  if (coverItem && /^image\//i.test(coverItem.mediaType)) {
+    const coverPath = resolveRelPath(opfDir, coverItem.href);
+    coverBlobUrl = (await getBlobUrl(coverPath)) || undefined;
+  }
+
   // Optional TOC labels from NCX
   const tocLabels = new Map<string, string>();
   const ncxItem = Array.from(manifest.values()).find((m) => m.mediaType.includes('ncx') || /\.ncx$/i.test(m.href));
@@ -253,6 +271,26 @@ export async function parseEpubBuffer(input: Uint8Array | ArrayBuffer, fallbackT
     const body = parsedDoc.body;
     if (!body) continue;
 
+    // Convert SVG-wrapped cover/illustration images (<svg><image xlink:href="..."/></svg>) into safe <img> before stripping <svg>
+    const svgs = Array.from(body.querySelectorAll('svg'));
+    for (const svg of svgs) {
+      const svgImg = svg.querySelector('image');
+      const rawHref =
+        svgImg?.getAttribute('xlink:href') ||
+        svgImg?.getAttribute('href') ||
+        svgImg?.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ||
+        '';
+      if (rawHref && !/^https?:|^data:|^javascript:|^vbscript:/i.test(rawHref.trim())) {
+        const imgEl = parsedDoc.createElement('img');
+        imgEl.setAttribute('src', rawHref.trim());
+        imgEl.setAttribute('alt', title);
+        imgEl.setAttribute('class', 'epub-cover-img');
+        svg.replaceWith(imgEl);
+      } else {
+        svg.remove();
+      }
+    }
+
     // Strict XSS & external-resource sanitization
     body
       .querySelectorAll('script, style, iframe, object, embed, form, link, meta, base, noscript, template, svg, math, audio, video, source, canvas')
@@ -269,8 +307,45 @@ export async function parseEpubBuffer(input: Uint8Array | ArrayBuffer, fallbackT
       }
       const imgPath = resolveRelPath(chDir, srcAttr);
       const blobUrl = await getBlobUrl(imgPath);
-      if (blobUrl) img.setAttribute('src', blobUrl);
-      else img.removeAttribute('src');
+      if (blobUrl) {
+        img.setAttribute('src', blobUrl);
+        const cls = (img.getAttribute('class') || '').toLowerCase();
+        const parentCls = (img.parentElement?.getAttribute('class') || '').toLowerCase();
+        const alt = (img.getAttribute('alt') || '').trim();
+        const nextText = (img.nextSibling?.textContent || '').trimStart();
+        const parentText = (img.parentElement?.textContent || '').trim();
+        const isDropcap =
+          /\b(dropcap|drop-cap|initial|lettrine|firstletter|first-letter|cap)\b/i.test(`${cls} ${parentCls}`) ||
+          (alt.length === 1 && /[a-zA-ZĂÂÎȘȚăâîșț]/.test(alt) && nextText.length > 0 && parentText.length > 10);
+        if (isDropcap && alt.length === 1) {
+          // Replace decorative letter image with real text so words read correctly in every theme
+          const letter = parsedDoc.createElement('span');
+          letter.setAttribute('class', 'epub-dropcap-letter');
+          letter.textContent = alt;
+          img.replaceWith(letter);
+          continue;
+        }
+        if (isDropcap) {
+          img.setAttribute('class', 'epub-dropcap');
+          const parent = img.parentElement;
+          if (
+            parent &&
+            parent.tagName === 'DIV' &&
+            parent.children.length === 1 &&
+            parentText.length === 0 &&
+            parent.nextElementSibling?.tagName === 'P'
+          ) {
+            parent.nextElementSibling.prepend(img);
+            parent.remove();
+          }
+        } else if (/\bcover\b/i.test(`${cls} ${parentCls}`) || /\bcover\b/i.test(imgPath)) {
+          img.setAttribute('class', 'epub-cover-img');
+        } else if (parentText.length > 0 && img.parentElement && ['P', 'SPAN', 'DIV'].includes(img.parentElement.tagName)) {
+          img.setAttribute('class', 'epub-inline-img');
+        }
+      } else {
+        img.removeAttribute('src');
+      }
     }
 
     body.querySelectorAll('*').forEach((el) => {
@@ -302,7 +377,12 @@ export async function parseEpubBuffer(input: Uint8Array | ArrayBuffer, fallbackT
       parsedDoc.title?.trim() ||
       `Chapter ${chapters.length + 1}`;
 
-    const cleanHtml = body.innerHTML.trim();
+    let cleanHtml = body.innerHTML.trim();
+    const isCoverChapter =
+      /cover/i.test(chPath) || /cover/i.test(heading) || /cover/i.test(idref);
+    if (isCoverChapter && coverBlobUrl && !/<img\b/i.test(cleanHtml)) {
+      cleanHtml = `<div class="epub-cover-wrap"><img class="epub-cover-img" src="${coverBlobUrl}" alt="${title.replace(/"/g, '&quot;')}" /></div>`;
+    }
     if (!cleanHtml) continue;
 
     chapters.push({
@@ -316,6 +396,7 @@ export async function parseEpubBuffer(input: Uint8Array | ArrayBuffer, fallbackT
   return {
     title,
     author,
+    coverUrl: coverBlobUrl,
     chapters,
     dispose: () => {
       for (const u of blobUrls) {

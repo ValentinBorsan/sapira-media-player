@@ -42,7 +42,9 @@ function safeParse<T>(raw: string | null, fallback: T): T {
   }
 }
 
-export function exportPortableBackupJson(): void {
+const HUB_TRANSFER_BASE = 'https://hybrid.sapiraplayer.com/hub/api/transfer';
+
+export function buildPortableBackupPayload(): SapiraPortableBackup {
   const settings = loadSettings();
   const scalars: Record<string, string> = {
     'sapira.web.theme': settings.theme,
@@ -65,7 +67,7 @@ export function exportPortableBackupJson(): void {
   }
 
   const resumeObj = safeParse<Record<string, unknown>>(localStorage.getItem(RESUME_DESKTOP_KEY), {});
-  const payload: SapiraPortableBackup = {
+  return {
     schema: 'sapira-sync-v1',
     updatedAt: Date.now(),
     scalars,
@@ -80,7 +82,10 @@ export function exportPortableBackupJson(): void {
       lastStation: safeParse<unknown>(localStorage.getItem(LAST_STATION_KEY), null),
     },
   };
+}
 
+export function exportPortableBackupJson(): void {
+  const payload = buildPortableBackupPayload();
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -89,6 +94,54 @@ export function exportPortableBackupJson(): void {
   a.download = `sapira-backup-${stamp}.json`;
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export async function createQuickTransferCode(): Promise<{
+  ok: boolean;
+  code?: string;
+  error?: string;
+}> {
+  try {
+    const payload = buildPortableBackupPayload();
+    const res = await fetch(`${HUB_TRANSFER_BASE}/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as { ok?: boolean; code?: string; error?: string };
+    if (!res.ok || !data?.ok || !data.code) {
+      return { ok: false, error: data?.error || 'Nu am putut genera codul.' };
+    }
+    return { ok: true, code: data.code };
+  } catch {
+    return { ok: false, error: 'Serverul de transfer nu a răspuns.' };
+  }
+}
+
+export async function claimQuickTransferCode(rawCode: string): Promise<{
+  ok: boolean;
+  theme?: SapiraTheme;
+  language?: SapiraLanguage;
+  error?: string;
+}> {
+  const code = rawCode.replace(/\D/g, '');
+  if (code.length !== 6) {
+    return { ok: false, error: 'Introdu un cod din 6 cifre.' };
+  }
+  try {
+    const res = await fetch(`${HUB_TRANSFER_BASE}/claim?code=${encodeURIComponent(code)}`);
+    const data = (await res.json()) as { ok?: boolean; payload?: unknown; error?: string };
+    if (!res.ok || !data?.ok || !data.payload) {
+      return { ok: false, error: data?.error || 'Cod expirat sau inexistent.' };
+    }
+    const applied = importPortableBackupJson(JSON.stringify(data.payload));
+    if (!applied.ok) {
+      return { ok: false, error: 'Datele primite nu sunt valide.' };
+    }
+    return applied;
+  } catch {
+    return { ok: false, error: 'Serverul de transfer nu a răspuns.' };
+  }
 }
 
 export function importPortableBackupJson(rawText: string): {
@@ -108,7 +161,7 @@ export function importPortableBackupJson(rawText: string): {
       const th = parsed.scalars['sapira.web.theme'] as SapiraTheme | undefined;
       if (
         th &&
-        ['sapphire', 'violet', 'emerald', 'amber', 'monochrome', 'ambient'].includes(th)
+        ['sapphire', 'violet', 'emerald', 'amber', 'cybernova', 'monochrome', 'ambient'].includes(th)
       ) {
         nextTheme = th;
       }

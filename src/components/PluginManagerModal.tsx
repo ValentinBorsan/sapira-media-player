@@ -20,13 +20,16 @@ import { tr, type SapiraLanguage } from '../utils/i18n';
 import {
   describePermission,
   getPluginEntries,
-  PLUGIN_ID_LIBRIVOX,
   PLUGIN_ID_PRISMATIC_DOCK,
   PRISMATIC_DOCK_PALETTES,
   type PrismaticDockConfig,
   type PrismaticDockStyle,
 } from '../utils/plugins';
-import { fetchAndParsePodcastFeed } from '../utils/podcasts';
+import {
+  AUDIO_SOURCE_ADAPTERS,
+  BUILTIN_SOURCE_PLUGINS,
+  type BuiltinSourcePanel,
+} from '../plugins/sourceRegistry';
 
 interface PluginManagerModalProps {
   open: boolean;
@@ -35,12 +38,13 @@ interface PluginManagerModalProps {
   prismaticDockConfig?: PrismaticDockConfig;
   onChangePrismaticDock?: (next: PrismaticDockConfig) => void;
   onTogglePlugin: (pluginId: string) => void;
-  onOpenLibriVox: () => void;
+  onOpenBuiltinSource: (panel: BuiltinSourcePanel) => void;
   onPlayUserPluginAudio: (payload: {
     url: string;
     title: string;
     artist?: string;
     duration?: number;
+    source?: 'podcast' | 'jamendo' | 'openverse';
   }) => void;
   onApplyUserPluginTheme: (plugin: UserPluginManifest) => void;
   onClose: () => void;
@@ -53,7 +57,7 @@ export function PluginManagerModal({
   prismaticDockConfig,
   onChangePrismaticDock,
   onTogglePlugin,
-  onOpenLibriVox,
+  onOpenBuiltinSource,
   onPlayUserPluginAudio,
   onApplyUserPluginTheme,
   onClose,
@@ -150,24 +154,11 @@ export function PluginManagerModal({
 
   const handlePlayFeed = useCallback(
     async (plugin: UserPluginManifest, item: UserPluginFeedItem) => {
-      if (item.kind === 'stream') {
-        onPlayUserPluginAudio({
-          url: item.url,
-          title: item.title,
-          artist: item.author || plugin.name,
-        });
-        onClose();
-        return;
-      }
       setBusyFeedUrl(item.url);
       setBanner(null);
       try {
-        const parsed = await fetchAndParsePodcastFeed(item.url, {
-          title: item.title,
-          author: item.author || plugin.name,
-        });
-        const first = parsed.episodes[0];
-        if (!first) {
+        const playbackItem = await AUDIO_SOURCE_ADAPTERS.userFeed.resolve(plugin, item);
+        if (!playbackItem) {
           setBanner({
             type: 'error',
             text: tr(language, {
@@ -178,12 +169,7 @@ export function PluginManagerModal({
           });
           return;
         }
-        onPlayUserPluginAudio({
-          url: first.audioUrl,
-          title: first.title,
-          artist: parsed.show.title || item.title,
-          duration: first.durationSec > 0 ? first.durationSec : undefined,
-        });
+        onPlayUserPluginAudio(playbackItem);
         onClose();
       } catch {
         setBanner({
@@ -215,7 +201,12 @@ export function PluginManagerModal({
       : filterKind === 'all'
         ? builtInEntries
         : builtInEntries.filter((e) => e.manifest.kind === filterKind);
-  const visibleUser = filterKind === 'all' || filterKind === 'user' ? userPlugins : [];
+  const visibleUser =
+    filterKind === 'all' || filterKind === 'user'
+      ? userPlugins
+      : filterKind === 'source'
+        ? userPlugins.filter((plugin) => plugin.kind === 'source')
+        : [];
 
   return (
     <div className="modal-backdrop" onClick={onClose} onKeyDown={(e) => e.stopPropagation()}>
@@ -330,107 +321,125 @@ export function PluginManagerModal({
         )}
 
         <div className="plugins-grid-scroll">
+          {(filterKind === 'all' || filterKind === 'source') && (
+            <section className="codec-panel-group">
+              <div className="vrec-clips-title">
+                {tr(language, { ro: 'Surse media', en: 'Media Sources', it: 'Sorgenti media' })}
+              </div>
+              <div className="plugin-feeds-list">
+                {BUILTIN_SOURCE_PLUGINS
+                  .filter((source) => !source.pluginId || enabledMap[source.pluginId] !== false)
+                  .map((source) => (
+                    <div className="plugin-feed-row" key={source.id}>
+                      <div className="plugin-feed-meta">
+                        <strong>{source.name[language]}</strong>
+                        <span>{source.description[language]}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="library-btn primary"
+                        onClick={() => {
+                          onClose();
+                          onOpenBuiltinSource(source.panel);
+                        }}
+                      >
+                        <ExternalLink size={12} />
+                        <span>{tr(language, { ro: 'Deschide', en: 'Open', it: 'Apri' })}</span>
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </section>
+          )}
+
           {/* Official Built-in Plugins */}
           {visibleBuiltIn.map(({ manifest, enabled }) => (
-            <article key={manifest.id} className={`plugin-card ${enabled ? 'is-enabled' : ''}`}>
-              <div className="plugin-card-head">
-                <div className="plugin-icon-box">
-                  {manifest.kind === 'visualizer' ? (
-                    <Gauge size={18} />
-                  ) : manifest.kind === 'theme' ? (
-                    <Palette size={18} />
-                  ) : (
-                    <BookOpen size={18} />
-                  )}
-                </div>
-                <div className="plugin-head-meta">
-                  <div className="plugin-title-row">
-                    <strong>{manifest.name}</strong>
-                    <span className="library-ext-tag">v{manifest.version}</span>
-                  </div>
-                  <div className="plugin-sub-badges">
-                    <span className="library-status-pill">{manifest.license}</span>
-                    {manifest.author.includes('Desktop') && (
-                      <span className="plugin-desktop-pill">Desktop</span>
+              <article key={manifest.id} className={`plugin-card ${enabled ? 'is-enabled' : ''}`}>
+                <div className="plugin-card-head">
+                  <div className="plugin-icon-box">
+                    {manifest.kind === 'visualizer' ? (
+                      <Gauge size={18} />
+                    ) : manifest.kind === 'theme' ? (
+                      <Palette size={18} />
+                    ) : (
+                      <BookOpen size={18} />
                     )}
                   </div>
-                </div>
-                <div className="plugin-actions">
-                  <button
-                    type="button"
-                    className={`audiolab-power-btn ${enabled ? 'is-on' : ''}`}
-                    onClick={() => onTogglePlugin(manifest.id)}
-                  >
-                    <span>
-                      {enabled
-                        ? tr(language, { ro: 'ACTIV', en: 'ON', it: 'ATTIVO' })
-                        : tr(language, { ro: 'OPRIT', en: 'OFF', it: 'SPENTO' })}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              <p className="plugin-desc">{manifest.description[language]}</p>
-
-              {manifest.id === PLUGIN_ID_PRISMATIC_DOCK && enabled && prismaticDockConfig && onChangePrismaticDock && (
-                <div className="prismatic-picker">
-                  <div className="prismatic-swatches">
-                    {PRISMATIC_DOCK_PALETTES.map((pal) => (
-                      <button
-                        key={pal.id}
-                        type="button"
-                        className={`prismatic-swatch ${prismaticDockConfig.paletteId === pal.id ? 'is-active' : ''}`}
-                        style={{ background: `linear-gradient(135deg, ${pal.c1}, ${pal.c2})` }}
-                        title={pal.label}
-                        onClick={() => onChangePrismaticDock({ ...prismaticDockConfig, paletteId: pal.id })}
-                      />
-                    ))}
+                  <div className="plugin-head-meta">
+                    <div className="plugin-title-row">
+                      <strong>{manifest.name}</strong>
+                      <span className="library-ext-tag">v{manifest.version}</span>
+                    </div>
+                    <div className="plugin-sub-badges">
+                      <span className="library-status-pill">{manifest.license}</span>
+                      {manifest.author.includes('Desktop') && (
+                        <span className="plugin-desktop-pill">Desktop</span>
+                      )}
+                    </div>
                   </div>
-                  <div className="prismatic-styles">
-                    {(
-                      [
-                        ['capsule', 'Capsule Glow'],
-                        ['blade', 'Blade Neon'],
-                        ['retro', 'Retro Tape'],
-                      ] as Array<[PrismaticDockStyle, string]>
-                    ).map(([st, lbl]) => (
-                      <button
-                        key={st}
-                        type="button"
-                        className={`prismatic-style-pill ${prismaticDockConfig.style === st ? 'is-active' : ''}`}
-                        onClick={() => onChangePrismaticDock({ ...prismaticDockConfig, style: st })}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
+                  <div className="plugin-actions">
+                    <button
+                      type="button"
+                      className={`audiolab-power-btn ${enabled ? 'is-on' : ''}`}
+                      onClick={() => onTogglePlugin(manifest.id)}
+                    >
+                      <span>
+                        {enabled
+                          ? tr(language, { ro: 'ACTIV', en: 'ON', it: 'ATTIVO' })
+                          : tr(language, { ro: 'OPRIT', en: 'OFF', it: 'SPENTO' })}
+                      </span>
+                    </button>
                   </div>
                 </div>
-              )}
 
-              <div className="plugin-card-foot">
-                <div className="plugin-perms">
-                  <ShieldCheck size={12} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                  {manifest.permissions.map((perm) => (
-                    <span key={perm} className="plugin-perm-pill">
-                      {describePermission(perm, language)}
-                    </span>
-                  ))}
-                </div>
-                {manifest.id === PLUGIN_ID_LIBRIVOX && enabled && (
-                  <button
-                    type="button"
-                    className="library-btn primary"
-                    onClick={() => {
-                      onClose();
-                      onOpenLibriVox();
-                    }}
-                  >
-                    <ExternalLink size={12} />
-                    <span>{tr(language, { ro: 'Deschide', en: 'Open', it: 'Apri' })}</span>
-                  </button>
+                <p className="plugin-desc">{manifest.description[language]}</p>
+
+                {manifest.id === PLUGIN_ID_PRISMATIC_DOCK && enabled && prismaticDockConfig && onChangePrismaticDock && (
+                  <div className="prismatic-picker">
+                    <div className="prismatic-swatches">
+                      {PRISMATIC_DOCK_PALETTES.map((pal) => (
+                        <button
+                          key={pal.id}
+                          type="button"
+                          className={`prismatic-swatch ${prismaticDockConfig.paletteId === pal.id ? 'is-active' : ''}`}
+                          style={{ background: `linear-gradient(135deg, ${pal.c1}, ${pal.c2})` }}
+                          title={pal.label}
+                          onClick={() => onChangePrismaticDock({ ...prismaticDockConfig, paletteId: pal.id })}
+                        />
+                      ))}
+                    </div>
+                    <div className="prismatic-styles">
+                      {(
+                        [
+                          ['capsule', 'Capsule Glow'],
+                          ['blade', 'Blade Neon'],
+                          ['retro', 'Retro Tape'],
+                        ] as Array<[PrismaticDockStyle, string]>
+                      ).map(([st, lbl]) => (
+                        <button
+                          key={st}
+                          type="button"
+                          className={`prismatic-style-pill ${prismaticDockConfig.style === st ? 'is-active' : ''}`}
+                          onClick={() => onChangePrismaticDock({ ...prismaticDockConfig, style: st })}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
-              </div>
-            </article>
+
+                <div className="plugin-card-foot">
+                  <div className="plugin-perms">
+                    <ShieldCheck size={12} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                    {manifest.permissions.map((perm) => (
+                      <span key={perm} className="plugin-perm-pill">
+                        {describePermission(perm, language)}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </article>
           ))}
 
           {/* User-Installed Verified Plugins */}
@@ -524,15 +533,26 @@ export function PluginManagerModal({
           })}
         </div>
 
-        <div className="plugins-footer">
-          <ShieldCheck size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-          <span>
-            {tr(language, {
-              ro: 'Toate pluginurile sunt declarative (fără execuție de cod arbitrar) și blocate automat dacă încalcă drepturile de autor, DRM sau politica anti-piraterie.',
-              en: 'All plugins are declarative (no arbitrary code execution) and automatically blocked if they violate copyright, DRM, or anti-piracy policy.',
-              it: 'Tutti i plugin sono dichiarativi (nessuna esecuzione di codice) e bloccati automaticamente in caso di violazione del copyright o DRM.',
-            })}
+        <div className="plugins-footer" style={{ justifyContent: 'space-between' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+            <ShieldCheck size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+            <span>
+              {tr(language, {
+                ro: 'Pluginuri declarative .json, fără cod executabil.',
+                en: 'Declarative .json plugins, no arbitrary code execution.',
+                it: 'Plugin dichiarativi .json, nessuna esecuzione di codice.',
+              })}
+            </span>
           </span>
+          <a
+            href={`https://sapiraplayer.com/${language}/guide/#plugins`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="library-btn"
+            style={{ textDecoration: 'none' }}
+          >
+            {tr(language, { ro: 'Ghid ↗', en: 'Guide ↗', it: 'Guida ↗' })}
+          </a>
         </div>
       </div>
     </div>
