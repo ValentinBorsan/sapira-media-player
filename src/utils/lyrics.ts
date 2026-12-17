@@ -94,6 +94,43 @@ export async function fetchOnlineLyrics(params: {
   const cleanTitle = cleanTrackQuery(params.title);
   if (!cleanTitle) return null;
 
+  // 0. Try Sapira Hub 7-day cached lyrics endpoint first
+  try {
+    const hubQ = new URLSearchParams({ track: cleanTitle });
+    if (params.artist) hubQ.set('artist', params.artist);
+    if (params.album) hubQ.set('album', params.album);
+    if (params.duration && Number.isFinite(params.duration) && params.duration > 0) {
+      hubQ.set('duration', String(Math.round(params.duration)));
+    }
+    const hubRes = await fetch(`https://hybrid.sapiraplayer.com/hub/api/meta/lyrics?${hubQ.toString()}`);
+    if (hubRes.ok) {
+      const data = (await hubRes.json()) as {
+        ok?: boolean;
+        syncedLyrics?: string;
+        plainLyrics?: string;
+        trackName?: string;
+        artistName?: string;
+      };
+      if (data?.ok) {
+        if (data.syncedLyrics) {
+          const parsed = parseLrc(data.syncedLyrics);
+          if (parsed.lines.length > 0) {
+            return { ...parsed, sourceLabel: `${data.artistName || params.artist || ''} — ${data.trackName || cleanTitle}`.replace(/^\s*—\s*/, '') };
+          }
+        }
+        if (data.plainLyrics) {
+          const parsed = parseLrc(data.plainLyrics);
+          if (parsed.lines.length > 0) {
+            return { ...parsed, sourceLabel: `${data.artistName || params.artist || ''} — ${data.trackName || cleanTitle}`.replace(/^\s*—\s*/, '') };
+          }
+        }
+        return null;
+      }
+    }
+  } catch {
+    // fall back to direct LRCLIB below
+  }
+
   try {
     // 1. Exact match if artist is known
     if (params.artist) {

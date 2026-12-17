@@ -316,7 +316,7 @@
   }
   function release(v){v.pause();v.removeAttribute('src');v.load();}
   async function videoClip(file,signal){
-    const url=URL.createObjectURL(file);urls.add(url);
+    const url=file.sapiraUrl||URL.createObjectURL(file);if(!file.sapiraUrl)urls.add(url);
     const v=await videoElement(url,signal);
     try{
       if(!Number.isFinite(v.duration)||!v.videoWidth)throw Error('duration');

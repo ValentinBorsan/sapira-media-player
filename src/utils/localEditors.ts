@@ -1,5 +1,5 @@
-import '../../sapira-website/public/player/local-editors.js';
 import '../../sapira-website/public/player/local-editors.css';
+import localEditorsScriptUrl from '../../sapira-website/public/player/local-editors.js?url';
 import type { AbLoopState, MediaTrack } from '../types/media';
 import type { SapiraLanguage } from './i18n';
 
@@ -17,9 +17,30 @@ interface EditorHost {
   media: Pick<HTMLMediaElement, 'pause'>;
 }
 
+interface EditorFile extends File {
+  sapiraUrl: string;
+  sapiraKind: 'audio' | 'video';
+}
+
+interface EditorCore {
+  media: HTMLMediaElement;
+  getFiles: () => EditorFile[];
+  getCurrent: () => number;
+  getLanguage: () => SapiraLanguage;
+  getLoop: () => AbLoopState;
+  isPhoto: () => false;
+  getFileFormat: (file: EditorFile) => { kind: 'audio' | 'video' };
+}
+
+interface SapiraLocalEditorApi {
+  open: () => Promise<void>;
+  label: (kind: 'audio' | 'video') => string;
+}
+
 declare global {
   interface Window {
-    createSapiraLocalEditors: (host: EditorHost) => { open: () => Promise<void> };
+    __sapiraCore?: EditorCore;
+    sapiraEditors?: SapiraLocalEditorApi;
   }
 }
 
@@ -50,8 +71,44 @@ export function canEditLocalTrack(track: MediaTrack | null | undefined): boolean
   return /^(blob:|sapira-media:|file:)/.test(track.url);
 }
 
-let editors: ReturnType<Window['createSapiraLocalEditors']> | undefined;
-let activeHost: EditorHost;
+let activeHost: EditorHost | undefined;
+let activeEditorFile: EditorFile | undefined;
+let editorScriptPromise: Promise<void> | undefined;
+
+function makeEditorFile(source: EditorSource, size: number): EditorFile {
+  const file = new Blob([], { type: source.kind === 'video' ? 'video/mp4' : 'audio/mpeg' }) as EditorFile;
+  Object.defineProperties(file, {
+    name: { value: source.name, enumerable: true },
+    size: { get: () => size, enumerable: true },
+    sapiraUrl: { value: source.url },
+    sapiraKind: { value: source.kind },
+    arrayBuffer: {
+      value: async () => {
+        const response = await fetch(source.url);
+        if (!response.ok) throw new Error('Unable to read media file');
+        return response.arrayBuffer();
+      },
+    },
+  });
+  return file;
+}
+
+function loadEditorScript(): Promise<void> {
+  if (window.sapiraEditors) return Promise.resolve();
+  if (editorScriptPromise) return editorScriptPromise;
+  editorScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = localEditorsScriptUrl;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      editorScriptPromise = undefined;
+      reject(new Error('Audio editor could not be loaded'));
+    };
+    document.head.append(script);
+  });
+  return editorScriptPromise;
+}
 
 export async function openLocalEditor(
   track: MediaTrack,
@@ -100,16 +157,18 @@ export async function openLocalEditor(
     getLoop: () => loop,
     media,
   };
-
-  if (!editors && typeof window.createSapiraLocalEditors === 'function') {
-    editors = window.createSapiraLocalEditors({
-      getSource: () => activeHost.getSource(),
-      getLanguage: () => activeHost.getLanguage(),
-      getLoop: () => activeHost.getLoop(),
-      media: { pause: () => activeHost.media.pause() },
-    });
-  }
-  if (!editors) return;
+  activeEditorFile = makeEditorFile(activeHost.getSource(), track.size);
+  window.__sapiraCore = {
+    media,
+    getFiles: () => (activeEditorFile ? [activeEditorFile] : []),
+    getCurrent: () => 0,
+    getLanguage: () => activeHost?.getLanguage() ?? language,
+    getLoop: () => activeHost?.getLoop() ?? loop,
+    isPhoto: () => false,
+    getFileFormat: (file) => ({ kind: file.sapiraKind }),
+  };
+  await loadEditorScript();
+  if (!window.sapiraEditors) throw new Error('Audio editor is unavailable');
 
   // Ensure dialog inherits active Aurora Glass theme variables
   const shell = document.querySelector<HTMLElement>('.sapira-shell');
@@ -118,5 +177,5 @@ export async function openLocalEditor(
     shell.appendChild(dlg);
   }
 
-  return editors.open();
+  return window.sapiraEditors.open();
 }

@@ -1,21 +1,27 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   Captions,
+  Check,
+  ChevronDown,
+  ChevronRight,
   FilePlus2,
   FolderOpen,
   Globe,
   HelpCircle,
   Info,
+  Languages,
   ListMusic,
   Maximize2,
   Minimize2,
+  Palette,
   Pause,
   Pin,
   Play,
   Puzzle,
   Settings,
 } from 'lucide-react';
+import { SAPIRA_THEMES, tr, type SapiraLanguage, type SapiraTheme } from '../utils/i18n';
 
 interface ContextMenuProps {
   position: { x: number; y: number } | null;
@@ -24,6 +30,10 @@ interface ContextMenuProps {
   isPlaying: boolean;
   miniMode: boolean;
   alwaysOnTop: boolean;
+  language: SapiraLanguage;
+  theme: SapiraTheme;
+  onChangeLanguage: (lang: SapiraLanguage) => void;
+  onChangeTheme: (theme: SapiraTheme) => void;
   onClose: () => void;
   onOpenFiles: () => void;
   onOpenFolder: () => void;
@@ -41,6 +51,8 @@ interface ContextMenuProps {
   onOpenShortcuts: () => void;
 }
 
+const LANG_OPTIONS: SapiraLanguage[] = ['ro', 'en', 'it'];
+
 export function ContextMenu({
   position,
   hasTrack,
@@ -48,6 +60,10 @@ export function ContextMenu({
   isPlaying,
   miniMode,
   alwaysOnTop,
+  language,
+  theme,
+  onChangeLanguage,
+  onChangeTheme,
   onClose,
   onOpenFiles,
   onOpenFolder,
@@ -65,9 +81,13 @@ export function ContextMenu({
   onOpenShortcuts,
 }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const [themesExpanded, setThemesExpanded] = useState(false);
 
   useEffect(() => {
-    if (!position) return;
+    if (!position) {
+      setThemesExpanded(false);
+      return;
+    }
     const handlePointerDown = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         onClose();
@@ -86,37 +106,48 @@ export function ContextMenu({
 
   if (!position) return null;
 
-  const menuWidth = 236;
-  const approxHeight = hasTrack ? (isVideoMode ? 448 : 358) : 258;
+  const menuWidth = 248;
+  const baseHeight = hasTrack ? (isVideoMode ? 520 : 430) : 330;
+  const approxHeight = themesExpanded ? baseHeight + 210 : baseHeight;
   const left = Math.min(position.x, Math.max(8, window.innerWidth - menuWidth - 8));
-  const top = Math.min(position.y, Math.max(8, window.innerHeight - approxHeight - 8));
+  const top = Math.min(position.y, Math.max(8, window.innerHeight - Math.min(approxHeight, window.innerHeight - 16) - 8));
 
   const run = (fn: () => void) => {
     onClose();
     fn();
   };
 
+  const activeThemeMeta = SAPIRA_THEMES.find((t) => t.id === theme) ?? SAPIRA_THEMES[0];
+  const themeLabel = (t: (typeof SAPIRA_THEMES)[number]) =>
+    language === 'ro' ? t.labelRo : language === 'it' ? t.labelIt : t.labelEn;
+
   return (
     <div
       ref={menuRef}
       className="context-menu"
-      style={{ left, top }}
+      style={{ left, top, width: menuWidth, maxHeight: 'calc(100vh - 16px)', overflowY: 'auto' }}
       role="menu"
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
     >
       <button className="context-item" onClick={() => run(onOpenFiles)}>
         <FilePlus2 size={14} />
-        <span className="context-label">Open Media…</span>
+        <span className="context-label">
+          {tr(language, { ro: 'Deschide fișiere…', en: 'Open Media…', it: 'Apri file…' })}
+        </span>
         <kbd>O</kbd>
       </button>
       <button className="context-item" onClick={() => run(onOpenFolder)}>
         <FolderOpen size={14} />
-        <span className="context-label">Open Folder…</span>
+        <span className="context-label">
+          {tr(language, { ro: 'Deschide folder…', en: 'Open Folder…', it: 'Apri cartella…' })}
+        </span>
       </button>
       <button className="context-item" onClick={() => run(onOpenStream)}>
         <Globe size={14} />
-        <span className="context-label">Open Network Stream…</span>
+        <span className="context-label">
+          {tr(language, { ro: 'Radio & Stream URL…', en: 'Open Network Stream…', it: 'Apri stream di rete…' })}
+        </span>
         <kbd>U</kbd>
       </button>
 
@@ -125,7 +156,11 @@ export function ContextMenu({
           <div className="context-divider" />
           <button className="context-item" onClick={() => run(onTogglePlay)}>
             {isPlaying ? <Pause size={14} /> : <Play size={14} />}
-            <span className="context-label">{isPlaying ? 'Pause' : 'Play'}</span>
+            <span className="context-label">
+              {isPlaying
+                ? tr(language, { ro: 'Pauză', en: 'Pause', it: 'Pausa' })
+                : tr(language, { ro: 'Redă', en: 'Play', it: 'Riproduci' })}
+            </span>
             <kbd>Space</kbd>
           </button>
 
@@ -133,17 +168,23 @@ export function ContextMenu({
             <>
               <button className="context-item" onClick={() => run(onLoadSubtitle)}>
                 <Captions size={14} />
-                <span className="context-label">Load Subtitles…</span>
+                <span className="context-label">
+                  {tr(language, { ro: 'Încarcă subtitrare…', en: 'Load Subtitles…', it: 'Carica sottotitoli…' })}
+                </span>
                 <kbd>C</kbd>
               </button>
               <button className="context-item" onClick={() => run(onCycleAspect)}>
                 <Maximize2 size={14} />
-                <span className="context-label">Cycle Aspect Ratio</span>
+                <span className="context-label">
+                  {tr(language, { ro: 'Schimbă raport aspect', en: 'Cycle Aspect Ratio', it: 'Cambia proporzioni' })}
+                </span>
                 <kbd>A</kbd>
               </button>
               <button className="context-item" onClick={() => run(onScreenshot)}>
                 <Camera size={14} />
-                <span className="context-label">Screenshot Frame</span>
+                <span className="context-label">
+                  {tr(language, { ro: 'Captură cadru', en: 'Screenshot Frame', it: 'Cattura fotogramma' })}
+                </span>
                 <kbd>S</kbd>
               </button>
             </>
@@ -151,13 +192,19 @@ export function ContextMenu({
 
           <button className="context-item" onClick={() => run(onOpenMediaInfo)}>
             <Info size={14} />
-            <span className="context-label">Codec & Media Info</span>
+            <span className="context-label">
+              {tr(language, { ro: 'Codec & Informații Media', en: 'Codec & Media Info', it: 'Codec & Info Media' })}
+            </span>
             <kbd>⌘I</kbd>
           </button>
 
           <button className="context-item" onClick={() => run(onToggleMiniMode)}>
             <Minimize2 size={14} />
-            <span className="context-label">{miniMode ? 'Exit Mini-Player' : 'Mini-Player'}</span>
+            <span className="context-label">
+              {miniMode
+                ? tr(language, { ro: 'Ieși din Mini-Player', en: 'Exit Mini-Player', it: 'Esci da Mini-Player' })
+                : 'Mini-Player'}
+            </span>
             <kbd>W</kbd>
           </button>
 
@@ -165,7 +212,9 @@ export function ContextMenu({
             <button className="context-item" onClick={() => run(onToggleAlwaysOnTop)}>
               <Pin size={14} />
               <span className="context-label">
-                {alwaysOnTop ? 'Unpin from Top' : 'Always on Top'}
+                {alwaysOnTop
+                  ? tr(language, { ro: 'Anulează mereu deasupra', en: 'Unpin from Top', it: 'Sblocca in primo piano' })
+                  : tr(language, { ro: 'Mereu deasupra', en: 'Always on Top', it: 'Sempre in primo piano' })}
               </span>
               <kbd>T</kbd>
             </button>
@@ -173,7 +222,9 @@ export function ContextMenu({
 
           <button className="context-item" onClick={() => run(onToggleQueue)}>
             <ListMusic size={14} />
-            <span className="context-label">Library & Playlists</span>
+            <span className="context-label">
+              {tr(language, { ro: 'Coadă & Playlist-uri', en: 'Queue & Playlists', it: 'Coda & Playlist' })}
+            </span>
             <kbd>Q</kbd>
           </button>
         </>
@@ -181,22 +232,87 @@ export function ContextMenu({
 
       <div className="context-divider" />
 
+      <div className="context-lang-row">
+        <Languages size={14} />
+        <span className="context-label">
+          {tr(language, { ro: 'Limbă', en: 'Language', it: 'Lingua' })}
+        </span>
+        <div className="context-lang-pills">
+          {LANG_OPTIONS.map((code) => (
+            <button
+              key={code}
+              type="button"
+              className={`context-lang-pill ${language === code ? 'is-active' : ''}`}
+              onClick={() => onChangeLanguage(code)}
+            >
+              {code.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        className="context-item"
+        aria-expanded={themesExpanded}
+        onClick={() => setThemesExpanded((v) => !v)}
+      >
+        <Palette size={14} />
+        <span className="context-label">
+          {tr(language, { ro: 'Temă', en: 'Theme', it: 'Tema' })}
+        </span>
+        <span
+          className="context-theme-dot"
+          style={{ background: activeThemeMeta.swatch }}
+          aria-hidden="true"
+        />
+        {themesExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+      </button>
+
+      {themesExpanded && (
+        <div className="context-theme-list">
+          {SAPIRA_THEMES.map((t) => {
+            const active = t.id === theme;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className={`context-theme-item ${active ? 'is-active' : ''}`}
+                onClick={() => onChangeTheme(t.id)}
+              >
+                <span className="context-theme-dot" style={{ background: t.swatch }} aria-hidden="true" />
+                <span className="context-label">{themeLabel(t)}</span>
+                {active && <Check size={12} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="context-divider" />
+
       {onOpenPlugins && (
         <button className="context-item" onClick={() => run(onOpenPlugins)}>
           <Puzzle size={14} />
-          <span className="context-label">Plugins…</span>
+          <span className="context-label">
+            {tr(language, { ro: 'Plugin-uri…', en: 'Plugins…', it: 'Plugin…' })}
+          </span>
         </button>
       )}
 
       <button className="context-item accent" onClick={() => run(onOpenSettings)}>
         <Settings size={14} />
-        <span className="context-label">Settings…</span>
+        <span className="context-label">
+          {tr(language, { ro: 'Setări…', en: 'Settings…', it: 'Impostazioni…' })}
+        </span>
         <kbd>,</kbd>
       </button>
 
       <button className="context-item" onClick={() => run(onOpenShortcuts)}>
         <HelpCircle size={14} />
-        <span className="context-label">Keyboard Shortcuts</span>
+        <span className="context-label">
+          {tr(language, { ro: 'Scurtături tastatură', en: 'Keyboard Shortcuts', it: 'Scorciatoie tastiera' })}
+        </span>
         <kbd>?</kbd>
       </button>
     </div>

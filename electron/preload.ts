@@ -44,6 +44,15 @@ const sapiraApi = {
   getAppVersion: () => ipcRenderer.invoke('app:version'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   openUpdate: () => ipcRenderer.invoke('update:open'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdateProgress: (callback: (ev: Record<string, unknown>) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: Record<string, unknown>) =>
+      callback(payload);
+    ipcRenderer.on('update:progress', listener);
+    return () => {
+      ipcRenderer.removeListener('update:progress', listener);
+    };
+  },
   openFiles: (): Promise<ScannedMediaFile[]> => ipcRenderer.invoke('dialog:openFiles'),
   openFolder: (): Promise<ScannedFolder | null> => ipcRenderer.invoke('dialog:openFolder'),
   openLibraryFiles: (): Promise<{
@@ -77,12 +86,23 @@ const sapiraApi = {
   toMediaUrl: (filePath: string): string =>
     `sapira-media://local/?path=${encodeURIComponent(filePath)}`,
   probeMedia: (filePath: string) => ipcRenderer.invoke('media:probe', filePath),
+  getEngineCapabilities: () => ipcRenderer.invoke('media:getEngineCapabilities'),
+  getCodecLibrary: () => ipcRenderer.invoke('media:getCodecLibrary'),
+  setEngineConfig: (patch: Record<string, unknown>) =>
+    ipcRenderer.invoke('media:setEngineConfig', patch),
+  pickCustomFfmpeg: () => ipcRenderer.invoke('media:pickCustomFfmpeg'),
   getTranscodeUrl: (params: {
     filePath: string;
     kind: 'video' | 'audio';
     startSeconds?: number;
     audioTrackIndex?: number;
     copyVideo?: boolean;
+    losslessAudio?: boolean;
+    cinemaDownmix?: boolean;
+    targetBitrateKbps?: number;
+    targetSampleRate?: number;
+    hdrFormat?: string;
+    isHdr?: boolean;
   }): Promise<string> => ipcRenderer.invoke('media:getTranscodeUrl', params),
   extractEmbeddedSubtitle: (
     filePath: string,
@@ -99,8 +119,21 @@ const sapiraApi = {
     ipcRenderer.invoke('media:readAudioMetadata', filePath),
   openSubtitle: (): Promise<SubtitleFilePayload | null> =>
     ipcRenderer.invoke('dialog:openSubtitle'),
-  findSubtitleForVideo: (videoPath: string): Promise<SubtitleFilePayload | null> =>
-    ipcRenderer.invoke('subtitle:findForVideo', videoPath),
+  findSubtitleForVideo: (videoPath: string, preferredLang?: string): Promise<SubtitleFilePayload | null> =>
+    ipcRenderer.invoke('subtitle:findForVideo', { videoPath, preferredLang }),
+  searchOnlineSubtitles: (payload: { query: string; filePath?: string; language: string }) =>
+    ipcRenderer.invoke('subtitles:onlineSearch', payload),
+  downloadOnlineSubtitle: (payload: {
+    provider: 'podnapisi' | 'opensubtitles';
+    id: string;
+    fileId?: number;
+    language: string;
+    videoPath?: string;
+    saveAlongside?: boolean;
+  }) => ipcRenderer.invoke('subtitles:onlineDownload', payload),
+  getOnlineSubtitlesConfig: () => ipcRenderer.invoke('subtitles:getConfig'),
+  saveOnlineSubtitlesConfig: (patch: { openSubtitlesApiKey?: string }) =>
+    ipcRenderer.invoke('subtitles:saveConfig', patch),
   openLyrics: (): Promise<SubtitleFilePayload | null> =>
     ipcRenderer.invoke('dialog:openLyrics'),
   openPdf: (): Promise<{ path: string; name: string; data: Uint8Array } | null> =>
@@ -113,6 +146,8 @@ const sapiraApi = {
     ipcRenderer.invoke('pdf:readApproved', pdfPath),
   fetchPodcastFeed: (feedUrl: string): Promise<{ ok: boolean; xml?: string; error?: string }> =>
     ipcRenderer.invoke('podcast:fetchFeed', feedUrl),
+  fetchEpub: (epubUrl: string): Promise<{ ok: boolean; data?: Uint8Array; error?: string }> =>
+    ipcRenderer.invoke('ebook:fetchEpub', epubUrl),
   listUserPlugins: () => ipcRenderer.invoke('plugins:list'),
   installUserPlugin: () => ipcRenderer.invoke('plugins:install'),
   uninstallUserPlugin: (pluginId: string): Promise<boolean> =>
@@ -148,6 +183,18 @@ const sapiraApi = {
     ipcRenderer.on('window:fullscreenChanged', listener);
     return () => {
       ipcRenderer.removeListener('window:fullscreenChanged', listener);
+    };
+  },
+  startTvRemote: () => ipcRenderer.invoke('remote:start'),
+  stopTvRemote: () => ipcRenderer.invoke('remote:stop'),
+  getTvRemoteStatus: () => ipcRenderer.invoke('remote:status'),
+  updateTvRemoteState: (state: Record<string, unknown>) =>
+    ipcRenderer.invoke('remote:updateState', state),
+  onTvRemoteCommand: (callback: (action: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, action: string) => callback(action);
+    ipcRenderer.on('remote:command', listener);
+    return () => {
+      ipcRenderer.removeListener('remote:command', listener);
     };
   },
   onOpenFiles: (callback: (items: ScannedMediaFile[]) => void) => {

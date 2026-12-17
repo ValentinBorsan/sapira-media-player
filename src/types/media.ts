@@ -11,11 +11,68 @@ export interface AudioMetadata {
   coverDataUrl?: string;
 }
 
+export type AdaptivePipelineMode =
+  | 'direct'
+  | 'remux'
+  | 'hw-transcode'
+  | 'sw-transcode'
+  | 'lossless-audio';
+
+export interface SapiraEngineConfig {
+  videoCodec: string;
+  audioCodec: string;
+  profile: 'auto' | 'studio' | 'eco';
+  hdrTonemap: boolean;
+  cinemaDownmix: boolean;
+  customFfmpegPath: string | null;
+}
+
+export interface CodecLibraryEntry {
+  id: string;
+  name: string;
+  kind: 'video' | 'audio';
+  tier: 'adaptive' | 'gpu' | 'cpu' | 'lossless' | 'lossy';
+  available: boolean;
+  note: string;
+}
+
+export interface CodecLibrarySnapshot {
+  ffmpegPath: string | null;
+  config: SapiraEngineConfig;
+  videoCodecs: CodecLibraryEntry[];
+  audioCodecs: CodecLibraryEntry[];
+}
+
+export interface TvRemoteSessionInfo {
+  running: boolean;
+  url: string;
+  host: string;
+  port: number;
+  qrDataUrl: string;
+}
+
+export interface AdaptiveEngineCapabilities {
+  engineName: 'Sapira Adaptive Engine';
+  engineVersion: string;
+  ffmpegAvailable: boolean;
+  platform: string;
+  preferredVideoEncoder: string;
+  preferredEncoderLabel: string;
+  availableHwEncoders: string[];
+  hwDecodeAccel?: string | null;
+  nativeHevcSupported: boolean;
+  hdrTonemapSupported?: boolean;
+  flacEncoderAvailable: boolean;
+  cinemaDownmixAvailable?: boolean;
+}
+
 export interface ProbedAudioTrack {
   trackIndex: number;
   streamIndex: number;
   codec: string;
   channels: number;
+  sampleRate?: number;
+  bitDepth?: number;
   language?: string;
   title?: string;
 }
@@ -53,11 +110,22 @@ export interface MediaProbeResult {
   width?: number;
   height?: number;
   fps?: number;
+  hdrFormat?: 'HDR10' | 'HLG' | '10-bit';
+  hiResBadge?: string;
   audioTracks: ProbedAudioTrack[];
   subtitleTracks: ProbedSubtitleTrack[];
   chapters: ProbedChapter[];
   needsTranscode: boolean;
   canCopyVideo: boolean;
+  useLosslessAudio?: boolean;
+  cinemaDownmix?: boolean;
+  targetBitrateKbps?: number;
+  targetSampleRate?: number;
+  pipelineMode?: AdaptivePipelineMode;
+  videoReason?: string;
+  audioReason?: string;
+  engineReason?: string;
+  encoderLabel?: string;
 }
 
 export interface AbLoopState {
@@ -99,6 +167,35 @@ export interface SubtitleFilePayload {
   content: string;
 }
 
+export interface OnlineSubtitleResult {
+  id: string;
+  provider: 'podnapisi' | 'opensubtitles';
+  title: string;
+  release: string;
+  language: string;
+  downloads: number;
+  hashMatch: boolean;
+  fileId?: number;
+  downloadUrl?: string;
+}
+
+export interface OnlineSubtitleSearchResponse {
+  ok: boolean;
+  query: string;
+  movieHash: string | null;
+  hasOpenSubtitlesKey: boolean;
+  results: OnlineSubtitleResult[];
+  warnings: string[];
+}
+
+export interface OnlineSubtitleDownloadResponse {
+  ok: boolean;
+  name?: string;
+  content?: string;
+  savedPath?: string;
+  error?: string;
+}
+
 export interface ScannedFolder {
   path: string;
   name: string;
@@ -134,7 +231,7 @@ export interface MediaTrack {
   remoteFallbacks?: string[];
   remoteCountry?: string;
   /** On-demand catalog source (finite tracks, not live radio). */
-  remoteSource?: 'jamendo' | 'podcast';
+  remoteSource?: 'jamendo' | 'podcast' | 'openverse';
   remoteLicenseUrl?: string;
   remoteLicenseType?: string;
   remotePageUrl?: string;
@@ -163,6 +260,10 @@ export interface SapiraBridge {
   getAppVersion: () => Promise<string>;
   checkUpdate: () => Promise<import('../../electron/appUpdates').UpdateStatus>;
   openUpdate: () => Promise<void>;
+  installUpdate?: () => Promise<{ ok: boolean; error?: string }>;
+  onUpdateProgress?: (
+    callback: (ev: import('../../electron/appUpdates').UpdateProgressEvent) => void
+  ) => () => void;
   openFiles: () => Promise<ScannedMediaFile[]>;
   openFolder: () => Promise<ScannedFolder | null>;
   openLibraryFiles: () => Promise<ScannedLibraryBatch>;
@@ -181,12 +282,22 @@ export interface SapiraBridge {
   inspectDroppedMedia: () => Promise<ScannedMediaFile[]>;
   toMediaUrl: (filePath: string) => string;
   probeMedia: (filePath: string) => Promise<MediaProbeResult>;
+  getEngineCapabilities?: () => Promise<AdaptiveEngineCapabilities>;
+  getCodecLibrary?: () => Promise<CodecLibrarySnapshot>;
+  setEngineConfig?: (patch: Partial<SapiraEngineConfig>) => Promise<CodecLibrarySnapshot>;
+  pickCustomFfmpeg?: () => Promise<CodecLibrarySnapshot | null>;
   getTranscodeUrl: (params: {
     filePath: string;
     kind: MediaKind;
     startSeconds?: number;
     audioTrackIndex?: number;
     copyVideo?: boolean;
+    losslessAudio?: boolean;
+    cinemaDownmix?: boolean;
+    targetBitrateKbps?: number;
+    targetSampleRate?: number;
+    hdrFormat?: string;
+    isHdr?: boolean;
   }) => Promise<string>;
   extractEmbeddedSubtitle: (
     filePath: string,
@@ -200,13 +311,31 @@ export interface SapiraBridge {
   isMiniMode: () => Promise<boolean>;
   readAudioMetadata: (filePath: string) => Promise<AudioMetadata>;
   openSubtitle: () => Promise<SubtitleFilePayload | null>;
-  findSubtitleForVideo: (videoPath: string) => Promise<SubtitleFilePayload | null>;
+  findSubtitleForVideo: (videoPath: string, preferredLang?: string) => Promise<SubtitleFilePayload | null>;
+  searchOnlineSubtitles?: (payload: {
+    query: string;
+    filePath?: string;
+    language: string;
+  }) => Promise<OnlineSubtitleSearchResponse>;
+  downloadOnlineSubtitle?: (payload: {
+    provider: 'podnapisi' | 'opensubtitles';
+    id: string;
+    fileId?: number;
+    language: string;
+    videoPath?: string;
+    saveAlongside?: boolean;
+  }) => Promise<OnlineSubtitleDownloadResponse>;
+  getOnlineSubtitlesConfig?: () => Promise<{ openSubtitlesApiKey: string }>;
+  saveOnlineSubtitlesConfig?: (patch: {
+    openSubtitlesApiKey?: string;
+  }) => Promise<{ openSubtitlesApiKey: string }>;
   openLyrics: () => Promise<SubtitleFilePayload | null>;
   openPdf: () => Promise<{ path: string; name: string; data: Uint8Array } | null>;
   openPptx?: () => Promise<{ path: string; name: string; data: Uint8Array } | null>;
   openEpub?: () => Promise<{ path: string; name: string; data: Uint8Array } | null>;
   readApprovedPdf: (pdfPath: string) => Promise<{ path: string; name: string; data: Uint8Array } | null>;
   fetchPodcastFeed: (feedUrl: string) => Promise<{ ok: boolean; xml?: string; error?: string }>;
+  fetchEpub?: (epubUrl: string) => Promise<{ ok: boolean; data?: Uint8Array; error?: string }>;
   listUserPlugins: () => Promise<import('../../electron/pluginGuard').UserPluginManifest[]>;
   installUserPlugin: () => Promise<
     import('../../electron/pluginGuard').PluginValidationResult & { canceled?: boolean }
@@ -236,6 +365,11 @@ export interface SapiraBridge {
     preferAudio?: boolean
   ) => Promise<ResolvedExternalStream>;
   onFullscreenChange: (callback: (isFullscreen: boolean) => void) => () => void;
+  startTvRemote?: () => Promise<TvRemoteSessionInfo | { error: string }>;
+  stopTvRemote?: () => Promise<boolean>;
+  getTvRemoteStatus?: () => Promise<TvRemoteSessionInfo | null>;
+  updateTvRemoteState?: (state: Record<string, unknown>) => Promise<boolean>;
+  onTvRemoteCommand?: (callback: (action: string) => void) => () => void;
   onOpenFiles: (callback: (items: ScannedMediaFile[]) => void) => () => void;
 }
 

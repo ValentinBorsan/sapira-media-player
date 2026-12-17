@@ -164,7 +164,7 @@ export function createTrackFromStreamUrl(
     duration?: number;
     fallbacks?: string[];
     country?: string;
-    source?: 'jamendo' | 'podcast';
+    source?: 'jamendo' | 'podcast' | 'openverse';
     licenseUrl?: string;
     licenseType?: string;
     pageUrl?: string;

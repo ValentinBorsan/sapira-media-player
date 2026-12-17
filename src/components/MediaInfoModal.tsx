@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Cpu, X } from 'lucide-react';
-import type { MediaProbeResult, MediaTrack } from '../types/media';
+import type { AdaptiveEngineCapabilities, MediaProbeResult, MediaTrack } from '../types/media';
 import { formatFileSize, formatTime } from '../utils/format';
 
 interface MediaInfoModalProps {
@@ -19,23 +20,61 @@ export function MediaInfoModal({
   duration,
   onClose,
 }: MediaInfoModalProps) {
+  const [caps, setCaps] = useState<AdaptiveEngineCapabilities | null>(null);
+
+  useEffect(() => {
+    if (!open || !window.sapira?.getEngineCapabilities) return;
+    let active = true;
+    void window.sapira
+      .getEngineCapabilities()
+      .then((res) => {
+        if (active && res) setCaps(res);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
   if (!open || !track) return null;
 
   const engineLabel = track.isHls
-    ? 'HLS Adaptive Stream (hls.js)'
+    ? 'Sapira Adaptive Engine · HLS Live (hls.js)'
     : track.isRemote
-      ? 'Direct HTTP Stream'
-      : isTranscoding
-        ? probe?.canCopyVideo
-          ? 'FFmpeg Lossless Video Remux + AAC'
-          : 'FFmpeg Universal Transcode'
-        : 'Direct Hardware Stream (Range 206)';
+      ? 'Sapira Adaptive Engine · Direct HTTP Stream'
+      : probe?.engineReason
+        ? `Sapira Adaptive Engine · ${probe.engineReason}`
+        : isTranscoding
+          ? probe?.canCopyVideo
+            ? 'Sapira Adaptive Engine · Zero-Copy Remux + AAC'
+            : 'Sapira Adaptive Engine · Adaptive Transcode'
+          : 'Sapira Adaptive Engine · Direct Play (Range 206)';
 
   const rows: Array<{ label: string; value: string }> = [
     { label: 'Title', value: track.name },
     { label: 'Format', value: `${track.ext} (${probe?.formatName || track.kind.toUpperCase()})` },
-    { label: 'Playback Engine', value: engineLabel },
+    { label: 'Adaptive Engine', value: engineLabel },
   ];
+
+  if (probe?.videoReason) {
+    rows.push({ label: 'Video Engine', value: probe.videoReason });
+  }
+  if (probe?.audioReason) {
+    rows.push({
+      label: 'Audio Engine',
+      value: `${probe.audioReason}${probe.hiResBadge ? ` · ${probe.hiResBadge}` : ''}`,
+    });
+  }
+  if (caps) {
+    const capNotes = [caps.preferredEncoderLabel];
+    if (caps.hwDecodeAccel) capNotes.push(`HW Decode: ${caps.hwDecodeAccel.toUpperCase()}`);
+    if (caps.nativeHevcSupported) capNotes.push('Native HEVC');
+    if (caps.hdrTonemapSupported) capNotes.push('HDR→SDR Hable');
+    rows.push({
+      label: 'Engine Capabilities',
+      value: capNotes.join(' · '),
+    });
+  }
 
   if (duration > 0 || (probe?.duration ?? 0) > 0) {
     rows.push({ label: 'Duration', value: formatTime(duration || probe?.duration || 0) });
@@ -46,7 +85,7 @@ export function MediaInfoModal({
   if (probe?.width && probe?.height) {
     rows.push({
       label: 'Resolution',
-      value: `${probe.width} × ${probe.height}${probe.fps ? ` @ ${probe.fps} fps` : ''}`,
+      value: `${probe.width} × ${probe.height}${probe.fps ? ` @ ${probe.fps} fps` : ''}${probe.hdrFormat ? ` · ${probe.hdrFormat}` : ''}`,
     });
   }
   if (probe?.videoCodec) {
@@ -54,9 +93,11 @@ export function MediaInfoModal({
   }
   if (probe && probe.audioTracks.length > 0) {
     const a = probe.audioTracks[0];
+    const sr = a.sampleRate ? ` · ${(a.sampleRate / 1000).toFixed(1)} kHz` : '';
+    const bd = a.bitDepth ? ` · ${a.bitDepth}-bit` : '';
     rows.push({
       label: 'Audio Streams',
-      value: `${probe.audioTracks.length} (${a.codec.toUpperCase()} · ${a.channels}ch)`,
+      value: `${probe.audioTracks.length} (${a.codec.toUpperCase()} · ${a.channels}ch${sr}${bd})`,
     });
   }
   if (probe && probe.subtitleTracks.length > 0) {

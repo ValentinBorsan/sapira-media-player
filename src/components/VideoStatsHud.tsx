@@ -10,6 +10,7 @@ interface VideoStatsHudProps {
   zoom: number;
   rotation: number;
   nightVoiceBoost: boolean;
+  engineRoute?: string;
 }
 
 interface LiveStats {
@@ -31,6 +32,7 @@ export function VideoStatsHud({
   zoom,
   rotation,
   nightVoiceBoost,
+  engineRoute,
 }: VideoStatsHudProps) {
   const [stats, setStats] = useState<LiveStats>({
     width: 0,
@@ -88,11 +90,17 @@ export function VideoStatsHud({
   return (
     <aside className="video-stats-hud" aria-label="Video Stats HUD">
       <div className="vsh-head">
-        <span>SAPIRA · VIDEO STATS HUD</span>
+        <span>SAPIRA ADAPTIVE ENGINE · HUD</span>
         {nightVoiceBoost && <span className="vsh-badge">NIGHT DRC</span>}
       </div>
       <div className="vsh-file" title={trackName}>{trackName}</div>
       <div className="vsh-grid">
+        {engineRoute ? (
+          <>
+            <span>Engine Route</span>
+            <strong>{engineRoute}</strong>
+          </>
+        ) : null}
         <span>Resolution</span>
         <strong>{stats.width > 0 ? `${stats.width}×${stats.height} (${aspect}:1)` : '—'}</strong>
         <span>Playback FPS</span>

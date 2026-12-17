@@ -18,9 +18,9 @@ import {
   type JamendoTrack,
   loadJamendoPrefs,
   saveJamendoPrefs,
-  searchJamendoTracks,
 } from '../utils/jamendo';
 import type { StreamLaunchOptions } from './StreamModal';
+import { AUDIO_SOURCE_ADAPTERS } from '../plugins/sourceRegistry';
 
 interface JamendoPanelProps {
   language: SapiraLanguage;
@@ -46,18 +46,7 @@ const TAG_LABELS: Record<string, { ro: string; en: string; it: string }> = {
 };
 
 export function jamendoTrackToLaunch(track: JamendoTrack): StreamLaunchOptions {
-  return {
-    url: track.audioUrl,
-    title: track.name,
-    kind: 'audio',
-    artist: [track.artist, track.album].filter(Boolean).join(' · ') || 'Jamendo',
-    coverUrl: track.artworkUrl || track.imageUrl,
-    duration: track.duration || undefined,
-    source: 'jamendo',
-    licenseUrl: track.license?.url,
-    licenseType: track.license?.type,
-    pageUrl: track.pageUrl,
-  };
+  return AUDIO_SOURCE_ADAPTERS.jamendo.toPlaybackItem(track);
 }
 
 export function JamendoPanel({ language, activeStreamUrl, queuedJamendoUrls, onPlay, onQueue }: JamendoPanelProps) {
@@ -99,7 +88,7 @@ export function JamendoPanel({ language, activeStreamUrl, queuedJamendoUrls, onP
     const controller = new AbortController();
     setStatus('loading');
     setTracks([]);
-    searchJamendoTracks({ clientId, query, tag, order, mix, signal: controller.signal })
+    AUDIO_SOURCE_ADAPTERS.jamendo.search({ clientId, query, tag, order, mix, signal: controller.signal })
       .then((res) => {
         if (controller.signal.aborted) return;
         setTracks(res.tracks);
@@ -123,7 +112,7 @@ export function JamendoPanel({ language, activeStreamUrl, queuedJamendoUrls, onP
     moreControllerRef.current = controller;
     setLoadingMore(true);
     try {
-      const res = await searchJamendoTracks({
+      const res = await AUDIO_SOURCE_ADAPTERS.jamendo.search({
         clientId,
         query,
         tag,

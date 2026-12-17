@@ -63,6 +63,11 @@ interface TitleBarProps {
   onOpenPptxViewer?: () => void;
   onOpenEpubReader?: () => void;
   onOpenVoiceMemo?: () => void;
+  onOpenVideoRecorder?: () => void;
+  onOpenYouTubeStream?: () => void;
+  onOpenBigScreen?: () => void;
+  bigScreenActive?: boolean;
+  onOpenCodecLibrary?: () => void;
   onOpenPlugins?: () => void;
   onOpenAudiobooks?: () => void;
   onOpenAudioLab?: () => void;
@@ -115,6 +120,11 @@ export const TitleBar = memo(function TitleBar({
   onOpenPptxViewer,
   onOpenEpubReader,
   onOpenVoiceMemo,
+  onOpenVideoRecorder,
+  onOpenYouTubeStream,
+  onOpenBigScreen,
+  bigScreenActive = false,
+  onOpenCodecLibrary,
   onOpenPlugins,
   onOpenAudiobooks,
   onOpenAudioLab,
@@ -137,7 +147,7 @@ export const TitleBar = memo(function TitleBar({
   const studioRef = useRef<HTMLDivElement | null>(null);
 
   const isJamendoActive = currentTrack?.remoteSource === 'jamendo';
-  const isRadioActive = Boolean(currentTrack?.isRemote && currentTrack.kind === 'audio' && !isJamendoActive && !isPodcastActive);
+  const isRadioActive = Boolean(currentTrack?.isRemote && currentTrack.kind === 'audio' && !currentTrack.remoteSource && !isPodcastActive);
   const isMusicActive = Boolean(currentTrack && !currentTrack.isRemote && currentTrack.kind === 'audio');
 
   useEffect(() => {
@@ -329,41 +339,45 @@ export const TitleBar = memo(function TitleBar({
               <div className="header-dropdown" role="menu">
                 {studioView === 'main' ? (
                   <>
-                    <button
-                      type="button"
-                      className="header-dropdown-item"
-                      onClick={() => {
-                        setStudioOpen(false);
-                        onOpenFiles();
-                      }}
-                    >
-                      <span>{tr(language, { ro: 'Deschide fișiere', en: 'Open files', it: 'Apri file' })}</span>
-                      <small>O</small>
-                    </button>
-                    <button
-                      type="button"
-                      className="header-dropdown-item"
-                      onClick={() => {
-                        setStudioOpen(false);
-                        onOpenFolder();
-                      }}
-                    >
-                      <span>{tr(language, { ro: 'Deschide folder', en: 'Open folder', it: 'Apri cartella' })}</span>
-                      <FolderOpen size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="header-dropdown-item"
-                      onClick={() => {
-                        setStudioOpen(false);
-                        onOpenStream();
-                      }}
-                    >
-                      <span>{tr(language, { ro: 'Radio Live & Flux URL', en: 'Live Radio & Stream URL', it: 'Radio Live e URL' })}</span>
-                      <small>U</small>
-                    </button>
+                    <div className="studio-quick-grid">
+                      <button
+                        type="button"
+                        className="studio-quick-btn"
+                        onClick={() => {
+                          setStudioOpen(false);
+                          onOpenFiles();
+                        }}
+                      >
+                        <FilePlus2 size={14} />
+                        <span>{tr(language, { ro: 'Fișiere', en: 'Files', it: 'File' })}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="studio-quick-btn"
+                        onClick={() => {
+                          setStudioOpen(false);
+                          onOpenFolder();
+                        }}
+                      >
+                        <FolderOpen size={14} />
+                        <span>{tr(language, { ro: 'Folder', en: 'Folder', it: 'Cartella' })}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="studio-quick-btn"
+                        onClick={() => {
+                          setStudioOpen(false);
+                          onOpenStream();
+                        }}
+                      >
+                        <Sparkles size={14} />
+                        <span>URL / Radio</span>
+                      </button>
+                    </div>
 
-                    <div className="header-dropdown-sep" />
+                    <div className="studio-section-label">
+                      {tr(language, { ro: 'Studio & Cinema', en: 'Studio & Cinema', it: 'Studio e Cinema' })}
+                    </div>
 
                     {onOpenLocalEditor && (
                       <button
@@ -431,45 +445,90 @@ export const TitleBar = memo(function TitleBar({
                       </button>
                     )}
 
-                    {onOpenPdfReader && (
+                    {(onOpenPdfReader || onOpenPptxViewer || onOpenEpubReader) && (
+                      <>
+                        <div className="studio-section-label">
+                          {tr(language, { ro: 'Documente', en: 'Documents', it: 'Documenti' })}
+                        </div>
+                        <div className="studio-quick-grid">
+                          {onOpenPdfReader && (
+                            <button
+                              type="button"
+                              className="studio-quick-btn"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenPdfReader();
+                              }}
+                            >
+                              <FileText size={13} />
+                              <span>PDF</span>
+                            </button>
+                          )}
+                          {onOpenPptxViewer && (
+                            <button
+                              type="button"
+                              className="studio-quick-btn"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenPptxViewer();
+                              }}
+                            >
+                              <FileText size={13} />
+                              <span>PPTX</span>
+                            </button>
+                          )}
+                          {onOpenEpubReader && (
+                            <button
+                              type="button"
+                              className="studio-quick-btn"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenEpubReader();
+                              }}
+                            >
+                              <BookOpen size={13} />
+                              <span>EPUB</span>
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+
+                    <div className="studio-section-label">
+                      {tr(language, { ro: 'Extensii & Big Screen', en: 'Extensions & Big Screen', it: 'Estensioni e TV' })}
+                    </div>
+
+                    {onOpenBigScreen && (
                       <button
                         type="button"
-                        className="header-dropdown-item"
+                        className={`header-dropdown-item ${bigScreenActive ? 'is-accent' : ''}`}
                         onClick={() => {
                           setStudioOpen(false);
-                          onOpenPdfReader();
+                          onOpenBigScreen();
                         }}
                       >
-                        <span>{tr(language, { ro: 'Cititor PDF', en: 'PDF Reader', it: 'Lettore PDF' })}</span>
-                        <FileText size={14} />
+                        <span>
+                          {tr(language, {
+                            ro: bigScreenActive ? 'Big Screen TV (Activ)' : 'Mod Big Screen / TV',
+                            en: bigScreenActive ? 'Big Screen TV (Active)' : 'Big Screen / TV Mode',
+                            it: bigScreenActive ? 'Modalità TV (Attiva)' : 'Modalità Big Screen / TV',
+                          })}
+                        </span>
+                        <small>F10</small>
                       </button>
                     )}
 
-                    {onOpenPptxViewer && (
+                    {onOpenPlugins && (
                       <button
                         type="button"
                         className="header-dropdown-item"
                         onClick={() => {
                           setStudioOpen(false);
-                          onOpenPptxViewer();
+                          onOpenPlugins();
                         }}
                       >
-                        <span>{tr(language, { ro: 'Prezentare PowerPoint', en: 'PowerPoint (.pptx)', it: 'PowerPoint (.pptx)' })}</span>
-                        <FileText size={14} />
-                      </button>
-                    )}
-
-                    {onOpenEpubReader && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenEpubReader();
-                        }}
-                      >
-                        <span>{tr(language, { ro: 'Cititor E-Book (.epub)', en: 'EPUB Reader', it: 'Lettore EPUB' })}</span>
-                        <FileText size={14} />
+                        <span>{tr(language, { ro: 'Manager Pluginuri', en: 'Plugin Manager', it: 'Gestione Plugin' })}</span>
+                        <Puzzle size={14} />
                       </button>
                     )}
 
@@ -482,7 +541,35 @@ export const TitleBar = memo(function TitleBar({
                           onOpenVoiceMemo();
                         }}
                       >
-                        <span>{tr(language, { ro: 'Voice Memo Studio', en: 'Voice Memo Studio', it: 'Voice Memo Studio' })}</span>
+                        <span>Voice Memo Studio</span>
+                        <Sparkles size={14} />
+                      </button>
+                    )}
+
+                    {onOpenVideoRecorder && (
+                      <button
+                        type="button"
+                        className="header-dropdown-item"
+                        onClick={() => {
+                          setStudioOpen(false);
+                          onOpenVideoRecorder();
+                        }}
+                      >
+                        <span>Video Recorder Studio</span>
+                        <Sparkles size={14} />
+                      </button>
+                    )}
+
+                    {onOpenYouTubeStream && (
+                      <button
+                        type="button"
+                        className="header-dropdown-item"
+                        onClick={() => {
+                          setStudioOpen(false);
+                          onOpenYouTubeStream();
+                        }}
+                      >
+                        <span>YouTube Stream Studio</span>
                         <Sparkles size={14} />
                       </button>
                     )}
@@ -501,21 +588,23 @@ export const TitleBar = memo(function TitleBar({
                       </button>
                     )}
 
-                    {onOpenPlugins && (
+                    <div className="studio-section-label">
+                      {tr(language, { ro: 'Aspect & Sistem', en: 'Appearance & System', it: 'Aspetto e Sistema' })}
+                    </div>
+
+                    {onOpenCodecLibrary && (
                       <button
                         type="button"
                         className="header-dropdown-item"
                         onClick={() => {
                           setStudioOpen(false);
-                          onOpenPlugins();
+                          onOpenCodecLibrary();
                         }}
                       >
-                        <span>{tr(language, { ro: 'Pluginuri', en: 'Plugins', it: 'Plugin' })}</span>
-                        <Puzzle size={14} />
+                        <span>{tr(language, { ro: 'Codec Library & Engine', en: 'Codec Library & Engine', it: 'Libreria Codec & Engine' })}</span>
+                        <SlidersHorizontal size={14} />
                       </button>
                     )}
-
-                    <div className="header-dropdown-sep" />
 
                     {onSetTheme && (
                       <button
@@ -568,6 +657,18 @@ export const TitleBar = memo(function TitleBar({
                         <Info size={14} />
                       </button>
                     )}
+
+                    <a
+                      href={`https://sapiraplayer.com/${language}/guide/`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="header-dropdown-item"
+                      style={{ textDecoration: 'none' }}
+                      onClick={() => setStudioOpen(false)}
+                    >
+                      <span>{tr(language, { ro: 'Ghid Sapira', en: 'Sapira Guide', it: 'Guida Sapira' })}</span>
+                      <small>↗</small>
+                    </a>
 
                     <button
                       type="button"

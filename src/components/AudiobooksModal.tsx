@@ -12,12 +12,8 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import {
-  LIBRIVOX_CATEGORIES,
-  loadLibriVoxChapters,
-  searchLibriVoxBooks,
-  type LibriVoxBook,
-} from '../plugins/librivoxPlugin';
+import { LIBRIVOX_CATEGORIES, type LibriVoxBook } from '../plugins/librivoxPlugin';
+import { AUDIO_SOURCE_ADAPTERS } from '../plugins/sourceRegistry';
 import { formatTime } from '../utils/format';
 import { tr, type SapiraLanguage } from '../utils/i18n';
 import { getSavedPosition } from '../utils/playbackMemory';
@@ -79,9 +75,12 @@ function EditorialBookCover({
   large?: boolean;
 }) {
   const [c1, c2, accent] = bookPalette(book.id + book.title);
+  const coverUrl = book.coverUrl;
+  const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
+  const showImage = Boolean(coverUrl && failedCoverUrl !== coverUrl);
   return (
     <div
-      className={`ab-cover ${large ? 'is-large' : ''}`}
+      className={`ab-cover ${large ? 'is-large' : ''} ${showImage ? 'has-image' : ''}`}
       style={
         {
           '--ab-c1': c1,
@@ -91,6 +90,16 @@ function EditorialBookCover({
       }
       aria-hidden="true"
     >
+      {showImage && (
+        <img
+          className="ab-cover-image"
+          src={coverUrl}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setFailedCoverUrl(coverUrl || null)}
+        />
+      )}
       <span className="ab-cover-spine" />
       <span className="ab-cover-seal">LIBRIVOX</span>
       <strong className="ab-cover-title">{book.title}</strong>
@@ -116,6 +125,7 @@ export function AudiobooksModal({
   const [books, setBooks] = useState<LibriVoxBook[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [lastSearch, setLastSearch] = useState<{ title?: string; genre?: string }>({});
 
   const [selectedBook, setSelectedBook] = useState<LibriVoxBook | null>(null);
   const [chapters, setChapters] = useState<PodcastEpisode[]>([]);
@@ -137,10 +147,11 @@ export function AudiobooksModal({
 
   const runFetch = useCallback(
     async (opts: { title?: string; genre?: string }) => {
+      setLastSearch(opts);
       setLoading(true);
       setError('');
       try {
-        const res = await searchLibriVoxBooks({ ...opts, limit: 30 });
+        const res = await AUDIO_SOURCE_ADAPTERS.librivox.search({ ...opts, limit: 30 });
         setBooks(res);
       } catch {
         setError(
@@ -187,7 +198,7 @@ export function AudiobooksModal({
     setLoadingChapters(true);
     setQueuedNotice('');
     try {
-      const list = await loadLibriVoxChapters(book);
+      const list = await AUDIO_SOURCE_ADAPTERS.librivox.loadItems(book);
       setChapters(list);
     } catch {
       setChapters([]);
@@ -537,7 +548,12 @@ export function AudiobooksModal({
                   {tr(language, { ro: 'Se încarcă biblioteca LibriVox…', en: 'Loading LibriVox catalog…', it: 'Caricamento catalogo LibriVox…' })}
                 </p>
               ) : error && tab === 'discover' ? (
-                <p className="library-empty">{error}</p>
+                <div className="library-empty" role="status">
+                  <p>{error}</p>
+                  <button type="button" className="library-btn primary" onClick={() => void runFetch(lastSearch)}>
+                    {tr(language, { ro: 'Încearcă din nou', en: 'Retry', it: 'Riprova' })}
+                  </button>
+                </div>
               ) : visibleBooks.length === 0 ? (
                 <p className="library-empty">
                   {tab === 'saved'

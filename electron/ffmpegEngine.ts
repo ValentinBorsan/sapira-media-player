@@ -3,12 +3,37 @@ import fs from 'node:fs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import path from 'node:path';
+import {
+  detectEngineCapabilities,
+  planAdaptiveEngines,
+  type AdaptiveEngineCapabilities,
+  type AdaptivePipelineMode,
+} from './sapiraAdaptiveEngine';
+import {
+  buildVideoEncoderArgs,
+  buildVideoInputHwArgs,
+  type VideoHardwareEncoderId,
+  type VideoHdrFormat,
+} from './sapiraVideoEngine';
+import {
+  buildStandaloneAudioArgs,
+  buildVideoAudioTrackArgs,
+} from './sapiraAudioEngine';
+import {
+  getEngineConfig,
+  inspectCodecLibrary,
+  saveEngineConfig,
+  type CodecLibrarySnapshot,
+  type SapiraEngineConfig,
+} from './sapiraCodecLibrary';
 
 export interface ProbedAudioTrack {
   trackIndex: number;
   streamIndex: number;
   codec: string;
   channels: number;
+  sampleRate?: number;
+  bitDepth?: number;
   language?: string;
   title?: string;
 }
@@ -36,11 +61,22 @@ export interface MediaProbeResult {
   width?: number;
   height?: number;
   fps?: number;
+  hdrFormat?: VideoHdrFormat;
+  hiResBadge?: string;
   audioTracks: ProbedAudioTrack[];
   subtitleTracks: ProbedSubtitleTrack[];
   chapters: ProbedChapter[];
   needsTranscode: boolean;
   canCopyVideo: boolean;
+  useLosslessAudio?: boolean;
+  cinemaDownmix?: boolean;
+  targetBitrateKbps?: number;
+  targetSampleRate?: number;
+  pipelineMode?: AdaptivePipelineMode;
+  videoReason?: string;
+  audioReason?: string;
+  engineReason?: string;
+  encoderLabel?: string;
 }
 
 const TEXT_SUB_CODECS = new Set([
@@ -55,9 +91,6 @@ const TEXT_SUB_CODECS = new Set([
   'microdvd',
 ]);
 
-const NATIVE_VIDEO_CODECS = new Set(['h264', 'vp8', 'vp9', 'av1', 'theora']);
-const NATIVE_AUDIO_CODECS = new Set(['aac', 'mp3', 'opus', 'vorbis', 'flac', 'pcm_s16le', 'pcm_s24le', 'pcm_f32le']);
-
 const FORCE_TRANSCODE_EXTS = new Set([
   '.avi',
   '.flv',
@@ -71,14 +104,38 @@ const FORCE_TRANSCODE_EXTS = new Set([
   '.asf',
   '.divx',
   '.rmvb',
+  '.rm',
+  '.mxf',
+  '.dv',
+  '.f4v',
+  '.3g2',
+  '.m2v',
+  '.wtv',
   '.3gp',
   '.wma',
   '.ape',
   '.wv',
   '.mka',
   '.ac3',
+  '.eac3',
   '.dts',
+  '.thd',
+  '.mlp',
   '.amr',
+  '.mp2',
+  '.m2a',
+  '.mpc',
+  '.spx',
+  '.caf',
+  '.aifc',
+  '.tak',
+  '.tta',
+  '.dsf',
+  '.dff',
+  '.mod',
+  '.xm',
+  '.it',
+  '.s3m',
 ]);
 
 let cachedFfmpegPath: string | null | undefined;
@@ -170,6 +227,8 @@ function findBinary(name: 'ffmpeg' | 'ffprobe'): string | null {
 }
 
 export function getFfmpegPath(): string | null {
+  const custom = getEngineConfig().customFfmpegPath;
+  if (custom && fs.existsSync(custom)) return custom;
   if (cachedFfmpegPath === undefined) {
     cachedFfmpegPath = findBinary('ffmpeg');
   }
@@ -181,6 +240,21 @@ export function getFfprobePath(): string | null {
     cachedFfprobePath = findBinary('ffprobe');
   }
   return cachedFfprobePath;
+}
+
+export function getAdaptiveEngineCapabilities(): Promise<AdaptiveEngineCapabilities> {
+  return detectEngineCapabilities(getFfmpegPath());
+}
+
+export function getCodecLibrarySnapshot(): CodecLibrarySnapshot {
+  return inspectCodecLibrary(getFfmpegPath());
+}
+
+export function updateEngineConfig(patch: Partial<SapiraEngineConfig>): CodecLibrarySnapshot {
+  saveEngineConfig(patch);
+  cachedFfmpegPath = undefined;
+  probeCache.clear();
+  return inspectCodecLibrary(getFfmpegPath());
 }
 
 interface CachedProbeEntry {
@@ -253,7 +327,7 @@ export async function probeMediaFile(filePath: string): Promise<MediaProbeResult
     });
 
     proc.on('error', () => resolve(fallback));
-    proc.on('close', (code) => {
+    proc.on('close', async (code) => {
       if (code !== 0 || !stdout) {
         resolve(fallback);
         return;
@@ -274,6 +348,7 @@ export async function probeMediaFile(filePath: string): Promise<MediaProbeResult
         let height: number | undefined;
         let fps: number | undefined;
         let pixelFormat: string | undefined;
+        let colorTransfer: string | undefined;
 
         const audioTracks: ProbedAudioTrack[] = [];
         const subtitleTracks: ProbedSubtitleTrack[] = [];
@@ -289,16 +364,24 @@ export async function probeMediaFile(filePath: string): Promise<MediaProbeResult
             width = Number(s.width) || undefined;
             height = Number(s.height) || undefined;
             pixelFormat = typeof s.pix_fmt === 'string' ? s.pix_fmt : undefined;
+            colorTransfer = typeof s.color_transfer === 'string' ? s.color_transfer : undefined;
             if (typeof s.r_frame_rate === 'string' && s.r_frame_rate.includes('/')) {
               const [num, den] = s.r_frame_rate.split('/').map(Number);
               if (num > 0 && den > 0) fps = Math.round((num / den) * 100) / 100;
             }
           } else if (codecType === 'audio') {
+            const sampleRate = Number.parseInt(String(s.sample_rate ?? '0'), 10) || undefined;
+            const rawBits =
+              Number.parseInt(String(s.bits_per_raw_sample ?? '0'), 10) ||
+              Number.parseInt(String(s.bits_per_sample ?? '0'), 10) ||
+              undefined;
             audioTracks.push({
               trackIndex: audioTracks.length,
               streamIndex,
               codec: codecName,
               channels: Number(s.channels ?? 2),
+              sampleRate,
+              bitDepth: rawBits,
               language: tags.language || tags.LANGUAGE,
               title: tags.title || tags.TITLE,
             });
@@ -314,12 +397,22 @@ export async function probeMediaFile(filePath: string): Promise<MediaProbeResult
         }
 
         const primaryAudio = audioTracks[0];
-        const videoUnsupported = Boolean(videoCodec && !NATIVE_VIDEO_CODECS.has(videoCodec));
-        const audioUnsupported = Boolean(primaryAudio && !NATIVE_AUDIO_CODECS.has(primaryAudio.codec));
-        const containerUnsupported = FORCE_TRANSCODE_EXTS.has(ext);
-        const canCopyVideo = Boolean(
-          videoCodec === 'h264' && (!pixelFormat || pixelFormat === 'yuv420p')
-        );
+        const caps = await detectEngineCapabilities(ffmpeg);
+        const decision = planAdaptiveEngines({
+          ext,
+          containerUnsupported: FORCE_TRANSCODE_EXTS.has(ext),
+          hasVideo: Boolean(videoCodec),
+          videoCodec,
+          width,
+          height,
+          pixelFormat,
+          colorTransfer,
+          audioCodec: primaryAudio?.codec,
+          audioChannels: primaryAudio?.channels,
+          audioSampleRate: primaryAudio?.sampleRate,
+          audioBitDepth: primaryAudio?.bitDepth,
+          caps,
+        });
 
         const rawChapters: Array<Record<string, unknown>> = Array.isArray(parsed.chapters)
           ? parsed.chapters
@@ -343,13 +436,22 @@ export async function probeMediaFile(filePath: string): Promise<MediaProbeResult
           width,
           height,
           fps,
+          hdrFormat: decision.hdrFormat,
+          hiResBadge: decision.hiResBadge,
           audioTracks,
           subtitleTracks,
           chapters,
-          needsTranscode: Boolean(
-            ffmpeg && (containerUnsupported || videoUnsupported || audioUnsupported)
-          ),
-          canCopyVideo,
+          needsTranscode: decision.needsTranscode,
+          canCopyVideo: decision.canCopyVideo,
+          useLosslessAudio: decision.useLosslessAudio,
+          cinemaDownmix: decision.cinemaDownmix,
+          targetBitrateKbps: decision.targetBitrateKbps,
+          targetSampleRate: decision.targetSampleRate,
+          pipelineMode: decision.pipelineMode,
+          videoReason: decision.videoReason,
+          audioReason: decision.audioReason,
+          engineReason: decision.engineReason,
+          encoderLabel: decision.encoderLabel,
         });
       } catch {
         resolve(fallback);
@@ -406,7 +508,7 @@ export function startTranscodeServer(): Promise<number> {
   }
 
   return new Promise((resolve) => {
-    transcodeServer = http.createServer((req, res) => {
+    transcodeServer = http.createServer(async (req, res) => {
       try {
         const corsHeaders = {
           'Access-Control-Allow-Origin': '*',
@@ -435,6 +537,17 @@ export function startTranscodeServer(): Promise<number> {
         const startSec = Math.max(0, Number.parseFloat(reqUrl.searchParams.get('start') || '0') || 0);
         const audioIdx = Math.max(0, Number.parseInt(reqUrl.searchParams.get('audioIdx') || '0', 10) || 0);
         const copyVideo = reqUrl.searchParams.get('copyVideo') === '1';
+        const losslessAudio = reqUrl.searchParams.get('lossless') === '1';
+        const cinemaDownmix = reqUrl.searchParams.get('downmix') === '1';
+        const bitrateKbps = Number.parseInt(reqUrl.searchParams.get('bitrate') || '8500', 10) || 8500;
+        const sampleRate = Number.parseInt(reqUrl.searchParams.get('sr') || '0', 10) || undefined;
+        const hdrParam = reqUrl.searchParams.get('hdr') || '';
+        const hdrFormat: VideoHdrFormat | undefined =
+          hdrParam === 'HDR10' || hdrParam === 'HLG' || hdrParam === '10-bit'
+            ? hdrParam
+            : hdrParam === '1'
+              ? '10-bit'
+              : undefined;
 
         const ffmpeg = getFfmpegPath();
         const dual = resolvedDualStreams.get(filePath);
@@ -448,7 +561,7 @@ export function startTranscodeServer(): Promise<number> {
         if (req.method === 'HEAD') {
           res.writeHead(200, {
             ...corsHeaders,
-            'Content-Type': kind === 'audio' && !dual ? 'audio/mpeg' : 'video/mp4',
+            'Content-Type': kind === 'audio' && !dual ? (losslessAudio ? 'audio/flac' : 'audio/mpeg') : 'video/mp4',
             'Cache-Control': 'no-store',
           });
           res.end();
@@ -462,124 +575,170 @@ export function startTranscodeServer(): Promise<number> {
         }
 
         const ytHeaders = 'Referer: https://www.youtube.com/\r\nOrigin: https://www.youtube.com\r\n';
-        const args: string[] = ['-v', 'error'];
-        if (dual) {
-          const buildNetArgs = () => {
-            const netArgs = [
-              '-protocol_whitelist',
-              'http,https,tcp,tls,crypto',
-              '-rw_timeout',
-              '15000000',
-              '-headers',
-              ytHeaders,
-            ];
-            if (dual.userAgent) {
-              netArgs.push('-user_agent', dual.userAgent);
-            }
-            return netArgs;
-          };
-          args.push(...buildNetArgs());
-          if (startSec > 0) args.push('-ss', startSec.toFixed(2));
-          args.push('-i', dual.videoUrl);
-          args.push(...buildNetArgs());
-          if (startSec > 0) args.push('-ss', startSec.toFixed(2));
-          args.push('-i', dual.audioUrl);
-        } else {
-          if (startSec > 0) {
-            args.push('-ss', startSec.toFixed(2));
-          }
-          if (remote) {
-            args.push(
-              '-protocol_whitelist',
-              'http,https,tcp,tls,crypto',
-              '-rw_timeout',
-              '10000000',
-              '-headers',
-              ytHeaders
-            );
-          }
-          args.push('-i', filePath);
-        }
+        const caps = await detectEngineCapabilities(ffmpeg);
+        const engineCfg = getEngineConfig();
+        const shouldCopyVideo = dual ? dual.copyVideo && copyVideo : copyVideo;
+        const effectiveBitrateKbps =
+          engineCfg.profile === 'studio'
+            ? Math.round(bitrateKbps * 1.35)
+            : engineCfg.profile === 'eco'
+              ? Math.round(bitrateKbps * 0.6)
+              : bitrateKbps;
+        const chosenVideoEncoder: VideoHardwareEncoderId =
+          engineCfg.videoCodec !== 'auto'
+            ? (engineCfg.videoCodec as VideoHardwareEncoderId)
+            : caps.video.preferredVideoEncoder;
 
-        if (kind === 'audio' && !dual) {
-          args.push(
-            '-vn',
-            '-map',
-            `0:a:${audioIdx}?`,
-            '-c:a',
-            'libmp3lame',
-            '-b:a',
-            '320k',
-            '-f',
-            'mp3',
-            'pipe:1'
-          );
-          res.writeHead(200, {
-            'Content-Type': 'audio/mpeg',
-            'Cache-Control': 'no-store',
-            'Access-Control-Allow-Origin': '*',
-          });
-        } else {
+        const buildArgs = (forceSoftware: boolean): { args: string[]; contentType: string } => {
+          const args: string[] = ['-v', 'error', '-fflags', '+genpts+discardcorrupt'];
+          if (dual) {
+            const buildNetArgs = () => {
+              const netArgs = [
+                '-protocol_whitelist',
+                'http,https,tcp,tls,crypto',
+                '-rw_timeout',
+                '15000000',
+                '-headers',
+                ytHeaders,
+              ];
+              if (dual.userAgent) {
+                netArgs.push('-user_agent', dual.userAgent);
+              }
+              return netArgs;
+            };
+            args.push(...buildNetArgs());
+            if (startSec > 0) args.push('-ss', startSec.toFixed(2));
+            args.push('-i', dual.videoUrl);
+            args.push(...buildNetArgs());
+            if (startSec > 0) args.push('-ss', startSec.toFixed(2));
+            args.push('-i', dual.audioUrl);
+          } else {
+            if (kind === 'video' && !shouldCopyVideo && !remote) {
+              args.push(...buildVideoInputHwArgs(caps.video, forceSoftware));
+            }
+            if (startSec > 0) {
+              args.push('-ss', startSec.toFixed(2));
+            }
+            if (remote) {
+              args.push(
+                '-protocol_whitelist',
+                'http,https,tcp,tls,crypto',
+                '-rw_timeout',
+                '10000000',
+                '-headers',
+                ytHeaders
+              );
+            }
+            args.push('-i', filePath);
+          }
+
+          if (kind === 'audio' && !dual) {
+            const audioOut = buildStandaloneAudioArgs({
+              audioIdx,
+              losslessFlac: losslessAudio,
+              sampleRate,
+              preferredCodec: engineCfg.audioCodec,
+            });
+            args.push(...audioOut.args);
+            return { args, contentType: audioOut.contentType };
+          }
+
           if (dual) {
             args.push('-map', '0:v:0?', '-map', '1:a:0?');
           } else {
             args.push('-map', '0:v:0?', '-map', `0:a:${audioIdx}?`);
           }
-          const shouldCopyVideo = dual ? dual.copyVideo && copyVideo : copyVideo;
+
           if (shouldCopyVideo) {
             args.push('-c:v', 'copy');
           } else {
             args.push(
-              '-c:v',
-              'libx264',
-              '-preset',
-              'ultrafast',
-              '-crf',
-              '20',
-              '-pix_fmt',
-              'yuv420p'
+              ...buildVideoEncoderArgs({
+                encoder: chosenVideoEncoder,
+                bitrateKbps: effectiveBitrateKbps,
+                hdrFormat,
+                tonemapSupported: caps.video.hdrTonemapSupported && engineCfg.hdrTonemap,
+                forceSoftware,
+              })
             );
           }
+
           args.push(
-            '-c:a',
-            'aac',
-            '-b:a',
-            '256k',
-            '-ac',
-            '2',
+            ...buildVideoAudioTrackArgs(cinemaDownmix && engineCfg.cinemaDownmix),
+            '-max_muxing_queue_size',
+            '1024',
             '-movflags',
             'frag_keyframe+empty_moov+default_base_moof',
             '-f',
             'mp4',
             'pipe:1'
           );
-          res.writeHead(200, {
-            'Content-Type': 'video/mp4',
-            'Cache-Control': 'no-store',
-            'Access-Control-Allow-Origin': '*',
-          });
-        }
-
-        const proc = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'ignore'] });
-        activeFfmpegProcs.add(proc);
-
-        proc.stdout.pipe(res);
-
-        const cleanup = () => {
-          activeFfmpegProcs.delete(proc);
-          try {
-            proc.kill('SIGKILL');
-          } catch {
-            // Ignore
-          }
+          return { args, contentType: 'video/mp4' };
         };
 
-        res.on('close', cleanup);
-        proc.on('close', () => activeFfmpegProcs.delete(proc));
-        proc.on('error', () => {
-          if (!res.headersSent) res.writeHead(500);
-          res.end();
-        });
+        const canTryHw = kind === 'video' && !shouldCopyVideo && chosenVideoEncoder !== 'libx264';
+        const runFfmpegAttempt = (forceSoftware: boolean) => {
+          const { args, contentType } = buildArgs(forceSoftware);
+          const proc = spawn(ffmpeg, args, { stdio: ['ignore', 'pipe', 'ignore'] });
+          activeFfmpegProcs.add(proc);
+          let sentBytes = false;
+          let fallbackTriggered = false;
+
+          proc.stdout.on('data', (chunk: Buffer) => {
+            if (!sentBytes) {
+              sentBytes = true;
+              if (!res.headersSent) {
+                res.writeHead(200, {
+                  'Content-Type': contentType,
+                  'Cache-Control': 'no-store',
+                  'Access-Control-Allow-Origin': '*',
+                });
+              }
+            }
+            if (!res.destroyed) {
+              res.write(chunk);
+            }
+          });
+
+          const cleanup = () => {
+            activeFfmpegProcs.delete(proc);
+            try {
+              proc.kill('SIGKILL');
+            } catch {
+              // Ignore
+            }
+          };
+
+          res.once('close', cleanup);
+
+          proc.on('close', (code) => {
+            activeFfmpegProcs.delete(proc);
+            // Automatic GPU -> CPU fallback if hardware encode failed before emitting bytes
+            if (!sentBytes && !forceSoftware && canTryHw && code !== 0 && !res.destroyed) {
+              fallbackTriggered = true;
+              res.removeListener('close', cleanup);
+              runFfmpegAttempt(true);
+              return;
+            }
+            if (!fallbackTriggered && !res.writableEnded) {
+              res.end();
+            }
+          });
+
+          proc.on('error', () => {
+            activeFfmpegProcs.delete(proc);
+            if (!sentBytes && !forceSoftware && canTryHw && !res.destroyed) {
+              fallbackTriggered = true;
+              res.removeListener('close', cleanup);
+              runFfmpegAttempt(true);
+              return;
+            }
+            if (!res.headersSent) res.writeHead(500);
+            if (!res.writableEnded) res.end();
+          });
+        };
+
+        runFfmpegAttempt(false);
       } catch {
         if (!res.headersSent) res.writeHead(500);
         res.end();
@@ -602,6 +761,12 @@ export async function buildTranscodeStreamUrl(params: {
   startSeconds?: number;
   audioTrackIndex?: number;
   copyVideo?: boolean;
+  losslessAudio?: boolean;
+  cinemaDownmix?: boolean;
+  targetBitrateKbps?: number;
+  targetSampleRate?: number;
+  hdrFormat?: string;
+  isHdr?: boolean;
 }): Promise<string> {
   const port = await startTranscodeServer();
   const q = new URLSearchParams({
@@ -610,6 +775,11 @@ export async function buildTranscodeStreamUrl(params: {
     start: String(params.startSeconds ?? 0),
     audioIdx: String(params.audioTrackIndex ?? 0),
     copyVideo: params.copyVideo ? '1' : '0',
+    lossless: params.losslessAudio ? '1' : '0',
+    downmix: params.cinemaDownmix ? '1' : '0',
+    bitrate: String(params.targetBitrateKbps ?? 8500),
+    sr: String(params.targetSampleRate ?? 0),
+    hdr: params.hdrFormat ? params.hdrFormat : params.isHdr ? '10-bit' : '',
     t: String(Date.now()),
   });
   q.set('token', signStreamQuery(q));

@@ -26,10 +26,9 @@ import {
   loadFavoriteStreams,
   type RadioGenreFilter,
   type RadioStationItem,
-  resolveCuratedStationStreams,
-  searchRadioStations,
   toggleFavoriteStream,
 } from '../utils/radioBrowser';
+import { AUDIO_SOURCE_ADAPTERS } from '../plugins/sourceRegistry';
 import {
   loadRadioSlots,
   type RadioQuickSlot,
@@ -50,7 +49,7 @@ export interface StreamLaunchOptions {
   artist?: string;
   coverUrl?: string;
   forceHls?: boolean;
-  source?: 'jamendo' | 'podcast';
+  source?: 'jamendo' | 'podcast' | 'openverse';
   licenseUrl?: string;
   licenseType?: string;
   pageUrl?: string;
@@ -161,6 +160,48 @@ export function StreamModal({
   const [stations, setStations] = useState<RadioStationItem[]>([]);
   const [radioLoading, setRadioLoading] = useState(true);
   const [resolvingPresetId, setResolvingPresetId] = useState<string | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
+
+  // Keyboard & TV Remote D-Pad navigation across Radio stations and tabs
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+      const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const root = modalRef.current;
+        if (!root) return;
+        const items = Array.from(root.querySelectorAll<HTMLElement>('[data-radio-nav="1"]'));
+        if (items.length === 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const curIdx = items.findIndex((el) => el === document.activeElement);
+        const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+        const nextIdx = curIdx < 0 ? 0 : (curIdx + step + items.length) % items.length;
+        const target = items[nextIdx];
+        if (target) {
+          target.focus({ preventScroll: false });
+          target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      } else if (e.key === 'Enter') {
+        const el = document.activeElement as HTMLElement | null;
+        if (el && el.dataset.radioNav === '1') {
+          e.preventDefault();
+          e.stopPropagation();
+          el.click();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open, onClose]);
   const [favorites, setFavorites] = useState<RadioStationItem[]>(() => loadFavoriteStreams());
   const [quickSlots, setQuickSlots] = useState<Array<RadioQuickSlot | null>>(() => loadRadioSlots());
   const [assigningSlot, setAssigningSlot] = useState<RadioQuickSlot | null>(null);
@@ -237,7 +278,7 @@ export function StreamModal({
     const query = radioQuery.trim();
     const timer = window.setTimeout(async () => {
       setRadioLoading(true);
-      const res = await searchRadioStations({
+      const res = await AUDIO_SOURCE_ADAPTERS.radio.search({
         query,
         preset: radioPreset,
         countryCode,
@@ -391,15 +432,7 @@ export function StreamModal({
     const countryDisp = /^[A-Z]{2}$/.test(st.country)
       ? countryNames.of(st.country) || st.country
       : st.country;
-    onSubmit({
-      url: st.url,
-      fallbacks: st.fallbacks,
-      country: st.country,
-      title: st.name,
-      kind: st.kind,
-      artist: [countryDisp, st.tags].filter(Boolean).join(' · ') || 'Live Radio',
-      coverUrl: st.favicon,
-    });
+    onSubmit(AUDIO_SOURCE_ADAPTERS.radio.toPlaybackItem(st, [countryDisp, st.tags].filter(Boolean).join(' · ') || 'Live Radio'));
     onClose();
   };
 
@@ -407,18 +440,15 @@ export function StreamModal({
     if (resolvingPresetId) return;
     setResolvingPresetId(preset.id);
     try {
-      const urls = await resolveCuratedStationStreams(preset);
-      const [streamUrl, ...fallbacks] = urls;
-      if (!streamUrl) return;
+      const urls = await AUDIO_SOURCE_ADAPTERS.radio.resolveCurated(preset);
       const countryDisp = countryNames.of(preset.country) || preset.country;
-      onSubmit({
-        url: streamUrl,
-        fallbacks,
-        country: preset.country,
-        title: preset.name,
-        kind: 'audio',
-        artist: `${countryDisp} · ${getCuratedSubtitle(preset, language)}`,
-      });
+      const item = AUDIO_SOURCE_ADAPTERS.radio.toCuratedPlaybackItem(
+        preset,
+        urls,
+        `${countryDisp} · ${getCuratedSubtitle(preset, language)}`
+      );
+      if (!item) return;
+      onSubmit(item);
       onClose();
     } finally {
       setResolvingPresetId(null);
@@ -431,7 +461,7 @@ export function StreamModal({
       setFavorites((prev) => toggleFavoriteStream(prev, existing));
       return;
     }
-    const urls = await resolveCuratedStationStreams(preset);
+    const urls = await AUDIO_SOURCE_ADAPTERS.radio.resolveCurated(preset);
     const streamUrl = urls[0];
     if (!streamUrl) return;
     const item: RadioStationItem = {
@@ -470,8 +500,9 @@ export function StreamModal({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="settings-modal"
-        style={{ width: 'min(680px, 100%)', maxHeight: 'min(88vh, 790px)' }}
+        ref={modalRef}
+        className="settings-modal stream-modal-refined"
+        style={{ width: 'min(640px, 100%)', maxHeight: 'min(86vh, 760px)' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="shortcuts-header">
@@ -976,6 +1007,8 @@ export function StreamModal({
                     return (
                       <div
                         key={preset.id}
+                        data-radio-nav="1"
+                        tabIndex={0}
                         className="desktop-radio-card"
                         style={
                           {
@@ -1084,6 +1117,8 @@ export function StreamModal({
                   return (
                     <div
                       key={st.id}
+                      data-radio-nav="1"
+                      tabIndex={0}
                       className="playlist-card"
                       style={{
                         padding: '8px 10px',
