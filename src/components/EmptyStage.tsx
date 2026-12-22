@@ -1,8 +1,9 @@
+import { useRef } from 'react';
 import { Disc3, FilePlus2, FolderOpen, History, ListMusic, Radio } from 'lucide-react';
 import type { RecentMediaEntry } from '../utils/recents';
 import { STRINGS, tr, type SapiraLanguage } from '../utils/i18n';
 import { PrismLogo } from './PrismLogo';
-import { SapiraOwlMark } from './SapiraOwlMark';
+import { WelcomeCompanion } from './WelcomeCompanion';
 
 export interface StoredRadioStation {
   name: string;
@@ -13,6 +14,7 @@ export interface StoredRadioStation {
 interface EmptyStageProps {
   language: SapiraLanguage;
   showTelemetry: boolean;
+  showBass?: boolean;
   recentItem?: RecentMediaEntry | null;
   lastStation?: StoredRadioStation | null;
   onOpenFiles: () => void;
@@ -26,6 +28,7 @@ interface EmptyStageProps {
 export function EmptyStage({
   language,
   showTelemetry,
+  showBass = false,
   recentItem,
   lastStation,
   onOpenFiles,
@@ -35,15 +38,13 @@ export function EmptyStage({
   onResumeRecent,
   onPlayLastStation,
 }: EmptyStageProps) {
+  const stageRef = useRef<HTMLElement | null>(null);
   const t = STRINGS[language];
 
   return (
-    <section className="empty-stage">
+    <section ref={stageRef} className="empty-stage">
       {showTelemetry && <div className="hud-grid-bg" />}
       <div className="prism-aura" />
-      <div className="sapira-owl-watermark" aria-hidden="true">
-        <SapiraOwlMark size={280} animated={false} variant="watermark" />
-      </div>
 
       {showTelemetry && (
         <>
@@ -69,10 +70,6 @@ export function EmptyStage({
         </div>
 
         <div className="scene-copy">
-          <span className="scene-eyebrow sapira-owl-badge">
-            <SapiraOwlMark size={21} animated />
-            <span>SAPIRA · DESKTOP STUDIO</span>
-          </span>
           <h1 className="editorial-title">
             {tr(language, {
               ro: 'Ce deschidem?',
@@ -82,9 +79,9 @@ export function EmptyStage({
           </h1>
           <p className="editorial-subtitle">
             {tr(language, {
-              ro: 'Alege muzică lossless, filme 4K, fotografii sau posturi de radio live — ori trage fișiere direct în fereastră.',
-              en: 'Choose lossless music, 4K movies, photos, or live radio stations — or drop files anywhere in the window.',
-              it: 'Scegli musica lossless, film 4K, foto o stazioni radio live — oppure trascina i file nella finestra.',
+              ro: 'Alege muzică, filme, fotografii sau radio live — ori trage fișiere direct în fereastră.',
+              en: 'Choose music, movies, photos, or live radio — or drop files anywhere in the window.',
+              it: 'Scegli musica, film, foto o radio live — oppure trascina i file nella finestra.',
             })}
           </p>
 
@@ -162,6 +159,8 @@ export function EmptyStage({
           </div>
         </div>
       </div>
+
+      <WelcomeCompanion enabled={showBass} containerRef={stageRef} />
     </section>
   );
 }

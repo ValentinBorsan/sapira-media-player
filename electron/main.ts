@@ -163,10 +163,13 @@ interface ScannedMediaFile {
 
 const STREAM_HIGH_WATER_MARK = 512 * 1024; // 512 KB chunks for fast 4K/FLAC seeking & buffering
 
-app.commandLine.appendSwitch('ignore-gpu-blocklist');
-app.commandLine.appendSwitch('enable-gpu-rasterization');
-app.commandLine.appendSwitch('enable-zero-copy');
-if (process.platform === 'win32') {
+if (process.platform !== 'win32') {
+  app.commandLine.appendSwitch('ignore-gpu-blocklist');
+  app.commandLine.appendSwitch('enable-gpu-rasterization');
+  app.commandLine.appendSwitch('enable-zero-copy');
+} else {
+  // On Windows (including Microsoft Store & VM/integrated GPUs), let Chromium use
+  // its native D3D11 DirectComposition path without forcing zero-copy stalls.
   app.setAppUserModelId('org.sapira.mediaplayer');
 }
 if (process.platform === 'linux') {
@@ -1960,6 +1963,23 @@ app.whenReady().then(() => {
         }
       }
       callback({ requestHeaders });
+    }
+  );
+
+  // Ensure remote radio, Jamendo, and podcast <audio>/<video> streams expose CORS headers
+  // so Web Audio MediaElementAudioSourceNode can analyze real stereo levels and FFT bands
+  // without zeroing audio output.
+  session.defaultSession.webRequest.onHeadersReceived(
+    { urls: ['http://*/*', 'https://*/*'], types: ['media'] },
+    (details, callback) => {
+      const responseHeaders = { ...(details.responseHeaders || {}) };
+      for (const key of Object.keys(responseHeaders)) {
+        if (key.toLowerCase() === 'access-control-allow-origin') {
+          delete responseHeaders[key];
+        }
+      }
+      responseHeaders['Access-Control-Allow-Origin'] = ['*'];
+      callback({ responseHeaders });
     }
   );
 

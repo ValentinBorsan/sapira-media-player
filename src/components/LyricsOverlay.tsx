@@ -34,18 +34,23 @@ export const LyricsOverlay = memo(function LyricsOverlay({
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (!open || !synced || activeIndex < 0) return;
+    if (!open) return;
     const container = scrollContainerRef.current;
+    if (!container) return;
+    if (!synced || activeIndex < 0) {
+      container.scrollTop = 0;
+      return;
+    }
     const lineEl = activeLineRef.current;
-    if (!container || !lineEl) return;
+    if (!lineEl) return;
 
     const targetTop =
       lineEl.offsetTop - container.clientHeight * 0.4 + lineEl.offsetHeight * 0.5;
     container.scrollTo({
       top: Math.max(0, targetTop),
-      behavior: 'smooth',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     });
-  }, [open, synced, activeIndex]);
+  }, [open, synced, activeIndex, lines]);
 
   if (!open) return null;
 
@@ -142,6 +147,8 @@ export const LyricsOverlay = memo(function LyricsOverlay({
             const dist = synced && activeIndex >= 0 ? Math.abs(idx - activeIndex) : 0;
             const depthClass = !synced
               ? 'unsynced'
+              : activeIndex < 0
+                ? idx < 3 ? 'is-upcoming' : 'is-far'
               : isActive
                 ? 'is-active'
                 : dist === 1

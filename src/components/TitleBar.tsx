@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import {
+  ArrowDownToLine,
   BookOpen,
   Check,
   ChevronDown,
@@ -28,6 +29,7 @@ import {
   getThemeLabel,
   SAPIRA_THEMES,
   tr,
+  type SapiraInterfaceMode,
   type SapiraLanguage,
   type SapiraTheme,
 } from '../utils/i18n';
@@ -48,6 +50,8 @@ interface TitleBarProps {
   hudVisible: boolean;
   language?: SapiraLanguage;
   theme?: SapiraTheme;
+  interfaceMode?: SapiraInterfaceMode;
+  onToggleInterfaceMode?: () => void;
   onOpenCinemaCatalog?: () => void;
   onOpenPodcast?: () => void;
   isPodcastActive?: boolean;
@@ -74,6 +78,8 @@ interface TitleBarProps {
   onOpenCinemaPlus?: () => void;
   onOpenClips?: () => void;
   onOpenBackup?: () => void;
+  onOpenWhatsNew?: () => void;
+  onCheckUpdates?: () => void;
   onSetLanguage?: (lang: SapiraLanguage) => void;
   onSetTheme?: (theme: SapiraTheme) => void;
   onToggleAlwaysOnTop: () => void;
@@ -105,6 +111,8 @@ export const TitleBar = memo(function TitleBar({
   hudVisible,
   language = 'ro',
   theme = 'sapphire',
+  interfaceMode = 'classic',
+  onToggleInterfaceMode,
   onOpenCinemaCatalog,
   onOpenPodcast,
   isPodcastActive = false,
@@ -126,11 +134,12 @@ export const TitleBar = memo(function TitleBar({
   bigScreenActive = false,
   onOpenCodecLibrary,
   onOpenPlugins,
-  onOpenAudiobooks,
   onOpenAudioLab,
   onOpenCinemaPlus,
   onOpenClips,
   onOpenBackup,
+  onOpenWhatsNew,
+  onCheckUpdates,
   onSetLanguage,
   onSetTheme,
   onToggleAlwaysOnTop,
@@ -237,7 +246,7 @@ export const TitleBar = memo(function TitleBar({
               aria-haspopup="dialog"
               onClick={onOpenPodcast}
             >
-              Podcast
+              Stories
             </button>
           )}
           {onOpenCinemaCatalog && (
@@ -336,386 +345,447 @@ export const TitleBar = memo(function TitleBar({
             </button>
 
             {studioOpen && (
-              <div className="header-dropdown" role="menu">
+              <div className="sp-popover" role="menu" aria-label="Studio">
+                <div className="sp-studio-top">
+                  <h2>
+                    {studioView === 'theme'
+                      ? tr(language, { ro: 'Aspect și temă', en: 'Appearance & Theme', it: 'Aspetto e Tema' })
+                      : studioView === 'language'
+                        ? tr(language, { ro: 'Limbă', en: 'Language', it: 'Lingua' })
+                        : 'Studio'}
+                  </h2>
+                  <button
+                    type="button"
+                    className="sp-close"
+                    aria-label={tr(language, { ro: 'Închide Studio', en: 'Close Studio', it: 'Chiudi Studio' })}
+                    onClick={() => {
+                      setStudioOpen(false);
+                      setStudioView('main');
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
                 {studioView === 'main' ? (
                   <>
-                    <div className="studio-quick-grid">
+                    <div className="sp-studio-quick">
                       <button
                         type="button"
-                        className="studio-quick-btn"
+                        className="sp-studio-quick-btn"
                         onClick={() => {
                           setStudioOpen(false);
                           onOpenFiles();
                         }}
                       >
-                        <FilePlus2 size={14} />
+                        <FilePlus2 size={18} />
                         <span>{tr(language, { ro: 'Fișiere', en: 'Files', it: 'File' })}</span>
                       </button>
                       <button
                         type="button"
-                        className="studio-quick-btn"
+                        className="sp-studio-quick-btn"
                         onClick={() => {
                           setStudioOpen(false);
                           onOpenFolder();
                         }}
                       >
-                        <FolderOpen size={14} />
+                        <FolderOpen size={18} />
                         <span>{tr(language, { ro: 'Folder', en: 'Folder', it: 'Cartella' })}</span>
                       </button>
                       <button
                         type="button"
-                        className="studio-quick-btn"
+                        className="sp-studio-quick-btn"
                         onClick={() => {
                           setStudioOpen(false);
                           onOpenStream();
                         }}
                       >
-                        <Sparkles size={14} />
+                        <Sparkles size={18} />
                         <span>URL / Radio</span>
                       </button>
                     </div>
 
-                    <div className="studio-section-label">
-                      {tr(language, { ro: 'Studio & Cinema', en: 'Studio & Cinema', it: 'Studio e Cinema' })}
-                    </div>
+                    <div className="sp-studio-grid">
+                      <div>
+                        <section className="sp-studio-group">
+                          <h3>{tr(language, { ro: 'Studio și Cinema', en: 'Studio & Cinema', it: 'Studio e Cinema' })}</h3>
 
-                    {onOpenLocalEditor && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenLocalEditor();
-                        }}
-                      >
-                        <span>
-                          {currentTrack && !currentTrack.isRemote && currentTrack.kind === 'video'
-                            ? tr(language, { ro: 'Editor video', en: 'Video editor', it: 'Editor video' })
-                            : currentTrack && !currentTrack.isRemote && currentTrack.kind === 'audio'
-                              ? tr(language, { ro: 'Editor audio', en: 'Audio editor', it: 'Editor audio' })
-                              : tr(language, {
-                                  ro: 'Editor Audio & Video',
-                                  en: 'Audio & Video Editor',
-                                  it: 'Editor Audio & Video',
+                          {onOpenLocalEditor && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenLocalEditor();
+                              }}
+                            >
+                              <span>
+                                {currentTrack && !currentTrack.isRemote && currentTrack.kind === 'video'
+                                  ? tr(language, { ro: 'Editor video', en: 'Video editor', it: 'Editor video' })
+                                  : currentTrack && !currentTrack.isRemote && currentTrack.kind === 'audio'
+                                    ? tr(language, { ro: 'Editor audio', en: 'Audio editor', it: 'Editor audio' })
+                                    : tr(language, {
+                                        ro: 'Editor audio și video',
+                                        en: 'Audio & Video Editor',
+                                        it: 'Editor Audio e Video',
+                                      })}
+                              </span>
+                              <span className="sp-studio-key">
+                                <Scissors size={14} />
+                              </span>
+                            </button>
+                          )}
+
+                          {onOpenAudioLab && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenAudioLab();
+                              }}
+                            >
+                              <span>Audio Lab &amp; DSP</span>
+                              <span className="sp-studio-key">
+                                <SlidersHorizontal size={14} />
+                              </span>
+                            </button>
+                          )}
+
+                          {onOpenCinemaPlus && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenCinemaPlus();
+                              }}
+                            >
+                              <span>Cinema Plus</span>
+                              <span className="sp-studio-key">›</span>
+                            </button>
+                          )}
+
+                          {onOpenClips && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenClips();
+                              }}
+                            >
+                              <span>
+                                {tr(language, {
+                                  ro: 'Semne și fragmente A–B',
+                                  en: 'Bookmarks & A–B Clips',
+                                  it: 'Segnalibri e Clip A–B',
                                 })}
-                        </span>
-                        <Scissors size={14} />
-                      </button>
-                    )}
-
-                    {onOpenAudioLab && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenAudioLab();
-                        }}
-                      >
-                        <span>Audio Lab & Studio DSP</span>
-                        <SlidersHorizontal size={14} />
-                      </button>
-                    )}
-
-                    {onOpenCinemaPlus && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenCinemaPlus();
-                        }}
-                      >
-                        <span>Cinema Plus</span>
-                        <small>{tr(language, { ro: 'Video / Sub', en: 'Video / Sub', it: 'Video / Sub' })}</small>
-                      </button>
-                    )}
-
-                    {onOpenClips && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenClips();
-                        }}
-                      >
-                        <span>{tr(language, { ro: 'Semne & Fragmente A–B', en: 'Bookmarks & A–B Clips', it: 'Segnalibri e Clip A–B' })}</span>
-                        <small>K</small>
-                      </button>
-                    )}
-
-                    {(onOpenPdfReader || onOpenPptxViewer || onOpenEpubReader) && (
-                      <>
-                        <div className="studio-section-label">
-                          {tr(language, { ro: 'Documente', en: 'Documents', it: 'Documenti' })}
-                        </div>
-                        <div className="studio-quick-grid">
-                          {onOpenPdfReader && (
-                            <button
-                              type="button"
-                              className="studio-quick-btn"
-                              onClick={() => {
-                                setStudioOpen(false);
-                                onOpenPdfReader();
-                              }}
-                            >
-                              <FileText size={13} />
-                              <span>PDF</span>
+                              </span>
+                              <span className="sp-studio-key">K</span>
                             </button>
                           )}
-                          {onOpenPptxViewer && (
-                            <button
-                              type="button"
-                              className="studio-quick-btn"
-                              onClick={() => {
-                                setStudioOpen(false);
-                                onOpenPptxViewer();
-                              }}
-                            >
-                              <FileText size={13} />
-                              <span>PPTX</span>
-                            </button>
-                          )}
-                          {onOpenEpubReader && (
-                            <button
-                              type="button"
-                              className="studio-quick-btn"
-                              onClick={() => {
-                                setStudioOpen(false);
-                                onOpenEpubReader();
-                              }}
-                            >
-                              <BookOpen size={13} />
-                              <span>EPUB</span>
-                            </button>
-                          )}
-                        </div>
-                      </>
-                    )}
 
-                    <div className="studio-section-label">
-                      {tr(language, { ro: 'Extensii & Big Screen', en: 'Extensions & Big Screen', it: 'Estensioni e TV' })}
+                          {onOpenVoiceMemo && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenVoiceMemo();
+                              }}
+                            >
+                              <span>Voice Memo Studio</span>
+                              <span className="sp-studio-key">›</span>
+                            </button>
+                          )}
+
+                          {onOpenVideoRecorder && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenVideoRecorder();
+                              }}
+                            >
+                              <span>Video Recorder Studio</span>
+                              <span className="sp-studio-key">›</span>
+                            </button>
+                          )}
+
+                          {onOpenYouTubeStream && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenYouTubeStream();
+                              }}
+                            >
+                              <span>YouTube Stream Studio</span>
+                              <span className="sp-studio-key">›</span>
+                            </button>
+                          )}
+                        </section>
+
+                        {(onOpenPdfReader || onOpenPptxViewer || onOpenEpubReader) && (
+                          <section className="sp-studio-group">
+                            <h3>{tr(language, { ro: 'Documente', en: 'Documents', it: 'Documenti' })}</h3>
+                            <div className="sp-studio-docs">
+                              {onOpenPdfReader && (
+                                <button
+                                  type="button"
+                                  className="sp-btn is-sm"
+                                  onClick={() => {
+                                    setStudioOpen(false);
+                                    onOpenPdfReader();
+                                  }}
+                                >
+                                  <FileText size={13} />
+                                  <span>PDF</span>
+                                </button>
+                              )}
+                              {onOpenPptxViewer && (
+                                <button
+                                  type="button"
+                                  className="sp-btn is-sm"
+                                  onClick={() => {
+                                    setStudioOpen(false);
+                                    onOpenPptxViewer();
+                                  }}
+                                >
+                                  <FileText size={13} />
+                                  <span>PPTX</span>
+                                </button>
+                              )}
+                              {onOpenEpubReader && (
+                                <button
+                                  type="button"
+                                  className="sp-btn is-sm"
+                                  onClick={() => {
+                                    setStudioOpen(false);
+                                    onOpenEpubReader();
+                                  }}
+                                >
+                                  <BookOpen size={13} />
+                                  <span>EPUB</span>
+                                </button>
+                              )}
+                            </div>
+                          </section>
+                        )}
+                      </div>
+
+                      <div>
+                        <section className="sp-studio-group">
+                          <h3>{tr(language, { ro: 'Extensii și Big Screen', en: 'Extensions & Big Screen', it: 'Estensioni e Big Screen' })}</h3>
+
+                          {onOpenBigScreen && (
+                            <button
+                              type="button"
+                              className={`sp-studio-item ${bigScreenActive ? 'is-accent' : ''}`}
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenBigScreen();
+                              }}
+                            >
+                              <span>
+                                {tr(language, {
+                                  ro: bigScreenActive ? 'Big Screen TV (Activ)' : 'Big Screen TV',
+                                  en: bigScreenActive ? 'Big Screen TV (Active)' : 'Big Screen TV',
+                                  it: bigScreenActive ? 'Big Screen TV (Attivo)' : 'Big Screen TV',
+                                })}
+                              </span>
+                              <span className="sp-studio-key">F10</span>
+                            </button>
+                          )}
+
+                          {onOpenPlugins && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenPlugins();
+                              }}
+                            >
+                              <span>{tr(language, { ro: 'Manager extensii', en: 'Extensions Manager', it: 'Gestione Estensioni' })}</span>
+                              <span className="sp-studio-key">
+                                <Puzzle size={14} />
+                              </span>
+                            </button>
+                          )}
+                        </section>
+
+                        <section className="sp-studio-group">
+                          <h3>{tr(language, { ro: 'Aspect și sistem', en: 'Appearance & System', it: 'Aspetto e Sistema' })}</h3>
+
+                          {onOpenCodecLibrary && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenCodecLibrary();
+                              }}
+                            >
+                              <span>{tr(language, { ro: 'Codec Library și Engine', en: 'Codec Library & Engine', it: 'Libreria Codec e Engine' })}</span>
+                              <span className="sp-studio-key">›</span>
+                            </button>
+                          )}
+
+                          {onSetTheme && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => setStudioView('theme')}
+                            >
+                              <span>{tr(language, { ro: 'Aspect și temă', en: 'Appearance & Theme', it: 'Aspetto e Tema' })}</span>
+                              <span className="sp-studio-key">›</span>
+                            </button>
+                          )}
+
+                          {onSetLanguage && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => setStudioView('language')}
+                            >
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                                <Globe size={13} />
+                                {tr(language, { ro: 'Limbă', en: 'Language', it: 'Lingua' })}
+                              </span>
+                              <span className="sp-studio-key">{language.toUpperCase()} ›</span>
+                            </button>
+                          )}
+
+                          {onOpenBackup && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenBackup();
+                              }}
+                            >
+                              <span>{tr(language, { ro: 'Backup JSON (Web ↔ Desktop)', en: 'Backup JSON (Web ↔ Desktop)', it: 'Backup JSON (Web ↔ Desktop)' })}</span>
+                              <span className="sp-studio-key">›</span>
+                            </button>
+                          )}
+
+                          {currentTrack && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenMediaInfo();
+                              }}
+                            >
+                              <span>{tr(language, { ro: 'Informații Media & Codec', en: 'Media & Codec Info', it: 'Info Media e Codec' })}</span>
+                              <span className="sp-studio-key">
+                                <Info size={14} />
+                              </span>
+                            </button>
+                          )}
+
+                          {onOpenWhatsNew && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onOpenWhatsNew();
+                              }}
+                            >
+                              <span>{tr(language, { ro: 'Ce e nou', en: "What's New", it: 'Novità' })}</span>
+                              <span className="sp-studio-key">
+                                <Sparkles size={14} />
+                              </span>
+                            </button>
+                          )}
+
+                          {onCheckUpdates && (
+                            <button
+                              type="button"
+                              className="sp-studio-item"
+                              onClick={() => {
+                                setStudioOpen(false);
+                                onCheckUpdates();
+                              }}
+                            >
+                              <span>{tr(language, { ro: 'Verifică actualizări', en: 'Check for Updates', it: 'Controlla aggiornamenti' })}</span>
+                              <span className="sp-studio-key">
+                                <ArrowDownToLine size={14} />
+                              </span>
+                            </button>
+                          )}
+
+                          <a
+                            href={`https://sapiraplayer.com/${language}/guide/`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="sp-studio-item"
+                            style={{ textDecoration: 'none' }}
+                            onClick={() => setStudioOpen(false)}
+                          >
+                            <span>{tr(language, { ro: 'Ghid Sapira', en: 'Sapira Guide', it: 'Guida Sapira' })}</span>
+                            <span className="sp-studio-key">↗</span>
+                          </a>
+
+                          <button
+                            type="button"
+                            className="sp-studio-item"
+                            onClick={() => {
+                              setStudioOpen(false);
+                              onToggleSettings();
+                            }}
+                          >
+                            <span>{tr(language, { ro: 'Setări generale', en: 'Settings', it: 'Impostazioni' })}</span>
+                            <span className="sp-studio-key">
+                              <Settings size={14} />
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            className="sp-studio-item"
+                            onClick={() => {
+                              setStudioOpen(false);
+                              onToggleShortcuts();
+                            }}
+                          >
+                            <span>{tr(language, { ro: 'Scurtături tastatură', en: 'Keyboard shortcuts', it: 'Scorciatoie tastiera' })}</span>
+                            <span className="sp-studio-key">
+                              <HelpCircle size={14} />
+                            </span>
+                          </button>
+                        </section>
+                      </div>
                     </div>
-
-                    {onOpenBigScreen && (
-                      <button
-                        type="button"
-                        className={`header-dropdown-item ${bigScreenActive ? 'is-accent' : ''}`}
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenBigScreen();
-                        }}
-                      >
-                        <span>
-                          {tr(language, {
-                            ro: bigScreenActive ? 'Big Screen TV (Activ)' : 'Mod Big Screen / TV',
-                            en: bigScreenActive ? 'Big Screen TV (Active)' : 'Big Screen / TV Mode',
-                            it: bigScreenActive ? 'Modalità TV (Attiva)' : 'Modalità Big Screen / TV',
-                          })}
-                        </span>
-                        <small>F10</small>
-                      </button>
-                    )}
-
-                    {onOpenPlugins && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenPlugins();
-                        }}
-                      >
-                        <span>{tr(language, { ro: 'Manager Pluginuri', en: 'Plugin Manager', it: 'Gestione Plugin' })}</span>
-                        <Puzzle size={14} />
-                      </button>
-                    )}
-
-                    {onOpenVoiceMemo && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenVoiceMemo();
-                        }}
-                      >
-                        <span>Voice Memo Studio</span>
-                        <Sparkles size={14} />
-                      </button>
-                    )}
-
-                    {onOpenVideoRecorder && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenVideoRecorder();
-                        }}
-                      >
-                        <span>Video Recorder Studio</span>
-                        <Sparkles size={14} />
-                      </button>
-                    )}
-
-                    {onOpenYouTubeStream && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenYouTubeStream();
-                        }}
-                      >
-                        <span>YouTube Stream Studio</span>
-                        <Sparkles size={14} />
-                      </button>
-                    )}
-
-                    {onOpenAudiobooks && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenAudiobooks();
-                        }}
-                      >
-                        <span>LibriVox Audiobooks</span>
-                        <BookOpen size={14} />
-                      </button>
-                    )}
-
-                    <div className="studio-section-label">
-                      {tr(language, { ro: 'Aspect & Sistem', en: 'Appearance & System', it: 'Aspetto e Sistema' })}
-                    </div>
-
-                    {onOpenCodecLibrary && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenCodecLibrary();
-                        }}
-                      >
-                        <span>{tr(language, { ro: 'Codec Library & Engine', en: 'Codec Library & Engine', it: 'Libreria Codec & Engine' })}</span>
-                        <SlidersHorizontal size={14} />
-                      </button>
-                    )}
-
-                    {onSetTheme && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => setStudioView('theme')}
-                      >
-                        <span>{tr(language, { ro: 'Aspect & Temă', en: 'Appearance & Theme', it: 'Aspetto e Tema' })}</span>
-                        <small>→</small>
-                      </button>
-                    )}
-
-                    {onSetLanguage && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => setStudioView('language')}
-                      >
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                          <Globe size={13} />
-                          {tr(language, { ro: 'Limbă', en: 'Language', it: 'Lingua' })}
-                        </span>
-                        <small>{language.toUpperCase()} →</small>
-                      </button>
-                    )}
-
-                    {onOpenBackup && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenBackup();
-                        }}
-                      >
-                        <span>{tr(language, { ro: 'Backup JSON (Web ↔ Desktop)', en: 'Backup JSON (Web ↔ Desktop)', it: 'Backup JSON (Web ↔ Desktop)' })}</span>
-                      </button>
-                    )}
-
-                    {currentTrack && (
-                      <button
-                        type="button"
-                        className="header-dropdown-item"
-                        onClick={() => {
-                          setStudioOpen(false);
-                          onOpenMediaInfo();
-                        }}
-                      >
-                        <span>{tr(language, { ro: 'Informații Media & Codec', en: 'Media & Codec Info', it: 'Info Media e Codec' })}</span>
-                        <Info size={14} />
-                      </button>
-                    )}
-
-                    <a
-                      href={`https://sapiraplayer.com/${language}/guide/`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="header-dropdown-item"
-                      style={{ textDecoration: 'none' }}
-                      onClick={() => setStudioOpen(false)}
-                    >
-                      <span>{tr(language, { ro: 'Ghid Sapira', en: 'Sapira Guide', it: 'Guida Sapira' })}</span>
-                      <small>↗</small>
-                    </a>
-
-                    <button
-                      type="button"
-                      className="header-dropdown-item"
-                      onClick={() => {
-                        setStudioOpen(false);
-                        onToggleSettings();
-                      }}
-                    >
-                      <span>{tr(language, { ro: 'Setări generale', en: 'Settings', it: 'Impostazioni' })}</span>
-                      <Settings size={14} />
-                    </button>
-
-                    <button
-                      type="button"
-                      className="header-dropdown-item"
-                      onClick={() => {
-                        setStudioOpen(false);
-                        onToggleShortcuts();
-                      }}
-                    >
-                      <span>{tr(language, { ro: 'Scurtături tastatură', en: 'Keyboard shortcuts', it: 'Scorciatoie tastiera' })}</span>
-                      <HelpCircle size={14} />
-                    </button>
                   </>
                 ) : studioView === 'theme' ? (
-                  <>
+                  <div className="sp-studio-subview">
                     <button
                       type="button"
-                      className="header-dropdown-item"
+                      className="sp-studio-item"
                       onClick={() => setStudioView('main')}
                     >
                       <span>← Studio</span>
                     </button>
-                    <div className="header-dropdown-sep" />
                     {SAPIRA_THEMES.map((th) => (
                       <button
                         key={th.id}
                         type="button"
-                        className={`header-dropdown-item ${theme === th.id ? 'selected' : ''}`}
+                        className={`sp-studio-item ${theme === th.id ? 'is-accent' : ''}`}
                         onClick={() => {
                           onSetTheme?.(th.id);
                           setStudioOpen(false);
                           setStudioView('main');
                         }}
                       >
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
                           <span
                             style={{
                               width: 12,
@@ -730,22 +800,21 @@ export const TitleBar = memo(function TitleBar({
                         {theme === th.id && <Check size={14} />}
                       </button>
                     ))}
-                  </>
+                  </div>
                 ) : (
-                  <>
+                  <div className="sp-studio-subview">
                     <button
                       type="button"
-                      className="header-dropdown-item"
+                      className="sp-studio-item"
                       onClick={() => setStudioView('main')}
                     >
                       <span>← Studio</span>
                     </button>
-                    <div className="header-dropdown-sep" />
                     {LOCALES.map((loc) => (
                       <button
                         key={loc.code}
                         type="button"
-                        className={`header-dropdown-item ${language === loc.code ? 'selected' : ''}`}
+                        className={`sp-studio-item ${language === loc.code ? 'is-accent' : ''}`}
                         onClick={() => {
                           onSetLanguage?.(loc.code);
                           setStudioOpen(false);
@@ -756,11 +825,28 @@ export const TitleBar = memo(function TitleBar({
                         {language === loc.code && <Check size={14} />}
                       </button>
                     ))}
-                  </>
+                  </div>
                 )}
               </div>
             )}
           </div>
+
+          {onToggleInterfaceMode && (
+            <button
+              type="button"
+              className="interface-pill-toggle"
+              onClick={onToggleInterfaceMode}
+              aria-label={tr(language, {
+                ro: 'Comută interfața Sapira Pure / Classic',
+                en: 'Switch Sapira Pure / Classic interface',
+                it: 'Cambia interfaccia Sapira Pure / Classic',
+              })}
+              title={interfaceMode === 'pure' ? 'Sapira Pure' : 'Sapira Classic'}
+            >
+              <span>{interfaceMode === 'pure' ? 'Pure' : 'Classic'}</span>
+              <span className="interface-pill-dot" aria-hidden="true" />
+            </button>
+          )}
 
           <button
             type="button"

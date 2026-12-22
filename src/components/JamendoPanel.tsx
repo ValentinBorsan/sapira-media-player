@@ -492,6 +492,7 @@ export function JamendoPanel({ language, activeStreamUrl, queuedJamendoUrls, onP
                     <button
                       type="button"
                       className="drawer-chip-btn accent"
+                      data-remote-item="track"
                       style={{ height: 26, padding: '0 10px' }}
                       onClick={(e) => {
                         e.stopPropagation();

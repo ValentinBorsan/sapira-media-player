@@ -4,11 +4,11 @@ import {
   Download,
   ExternalLink,
   Loader2,
+  RefreshCw,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
-import type { SapiraLanguage } from '../utils/i18n';
+import type { SapiraInterfaceMode, SapiraLanguage } from '../utils/i18n';
 import {
   downloadGutendexEpub,
   GUTENBERG_SITE_URL,
@@ -22,6 +22,10 @@ import type { EpubDocumentSource } from './EpubReaderModal';
 interface EbookModalProps {
   open: boolean;
   language: SapiraLanguage;
+  interfaceMode?: SapiraInterfaceMode;
+  onToggleInterfaceMode?: () => void;
+  hasActiveEpub?: boolean;
+  onReturnToReader?: () => void;
   onClose: () => void;
   onOpenEpub: (source: EpubDocumentSource) => void;
 }
@@ -37,11 +41,21 @@ const LANGUAGE_CHIPS: ReadonlyArray<{ id: GutendexLanguage; label: { ro: string;
   { id: 'de', label: { ro: 'Deutsch', en: 'German', it: 'Tedesco' } },
 ];
 
-export function EbookModal({ open, language, onClose, onOpenEpub }: EbookModalProps) {
+export function EbookModal({
+  open,
+  language,
+  interfaceMode = 'classic',
+  onToggleInterfaceMode,
+  hasActiveEpub = false,
+  onReturnToReader,
+  onClose,
+  onOpenEpub,
+}: EbookModalProps) {
   const [bookLang, setBookLang] = useState<GutendexLanguage>('all');
   const [sortMode, setSortMode] = useState<GutendexSort>('popular');
   const [queryDraft, setQueryDraft] = useState('');
   const [query, setQuery] = useState('');
+  const [retryTick, setRetryTick] = useState(0);
   const [books, setBooks] = useState<GutendexBook[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -102,7 +116,7 @@ export function EbookModal({ open, language, onClose, onOpenEpub }: EbookModalPr
       controller.abort();
       loadMoreAbortRef.current?.abort();
     };
-  }, [open, query, bookLang, sortMode]);
+  }, [open, query, bookLang, sortMode, retryTick]);
 
   if (!open) return null;
 
@@ -131,8 +145,9 @@ export function EbookModal({ open, language, onClose, onOpenEpub }: EbookModalPr
       .then((response) => {
         if (controller.signal.aborted) return;
         setBooks((prev) => {
-          const seen = new Set(prev.map((item) => item.id));
-          return [...prev, ...response.results.filter((item) => !seen.has(item.id))];
+          const seen = new Set(prev.map((b) => b.id));
+          const fresh = response.results.filter((b) => !seen.has(b.id));
+          return [...prev, ...fresh];
         });
         setPage(nextPage);
         setHasMore(response.hasMore);
@@ -146,22 +161,24 @@ export function EbookModal({ open, language, onClose, onOpenEpub }: EbookModalPr
   };
 
   const handleReadBook = async (book: GutendexBook) => {
-    if (openingId !== null) return;
+    if (openingId !== null || !book.epubUrl) return;
     setOpeningId(book.id);
     setOpenError(null);
     try {
-      const epub = await downloadGutendexEpub(book);
-      onOpenEpub(epub);
+      const downloaded = await downloadGutendexEpub(book);
+      onOpenEpub({
+        name: downloaded.name,
+        path: `gutendex:${book.id}`,
+        data: downloaded.data,
+      });
       onClose();
-    } catch (err) {
+    } catch {
       setOpenError(
-        err instanceof Error
-          ? err.message
-          : language === 'ro'
-            ? 'Nu am putut descărca fișierul EPUB.'
-            : language === 'it'
-              ? 'Impossibile scaricare il file EPUB.'
-              : 'Could not download EPUB file.'
+        language === 'ro'
+          ? `Nu am putut descărca EPUB-ul pentru „${book.title}”. Încearcă linkul sursă Gutenberg.`
+          : language === 'it'
+            ? `Impossibile scaricare l'EPUB per "${book.title}". Prova il link sorgente Gutenberg.`
+            : `Could not download the EPUB for "${book.title}". Try the Gutenberg source link.`
       );
     } finally {
       setOpeningId(null);
@@ -170,97 +187,129 @@ export function EbookModal({ open, language, onClose, onOpenEpub }: EbookModalPr
 
   const copy = {
     ro: {
-      title: 'E-Books (Gutendex)',
-      subtitle: 'Cărți EPUB gratuite din domeniul public — Project Gutenberg',
-      placeholder: 'Caută titlu sau autor (ex. Eminescu, Verne, Shakespeare)...',
+      title: 'Biblioteca de cărți',
+      subtitle: 'Project Gutenberg · Catalog online Gutendex',
+      backToReader: 'Înapoi la lectură',
+      placeholder: 'Caută titlu sau autor (ex. Austen, Verne, Shakespeare)…',
       search: 'Caută',
-      clear: 'Resetează',
-      popular: 'Cele mai bune',
-      catalog: 'Catalog',
-      loading: 'Se încarcă cărțile din Project Gutenberg…',
-      empty: 'Nu am găsit cărți. Încearcă alți termeni sau schimbă limba.',
-      error: 'Catalogul Gutendex nu este disponibil acum. Verifică internetul și reîncearcă.',
+      clear: 'Resetează filtrele',
+      popular: 'Populare',
+      catalog: 'Ordine catalog',
+      loading: 'Se încarcă titlurile din Project Gutenberg…',
+      empty: 'Nu există titluri pentru filtrele alese.',
+      error: 'Catalogul Gutendex nu este disponibil momentan. Verifică conexiunea și reîncearcă.',
+      retry: 'Încearcă din nou',
       read: 'Citește',
+      noEpub: 'Fără EPUB',
       opening: 'Se descarcă…',
-      openSource: 'Gutenberg',
+      openSource: 'Sursă',
       downloads: 'descărcări',
-      licenseNote: 'Cărți gratuite din domeniul public oferite prin Gutendex / Project Gutenberg.',
-      loadMore: 'Vezi mai multe',
+      licenseNote: 'Titluri furnizate prin Gutendex / Project Gutenberg. Disponibilitatea și drepturile pot varia în funcție de jurisdicție.',
+      loadMore: 'Încarcă mai multe',
       loadingMore: 'Se încarcă…',
-      loadMoreError: 'Nu am putut încărca mai multe cărți. Reîncearcă.',
+      loadMoreError: 'Nu am putut încărca pagina următoare. Reîncearcă.',
     },
     en: {
-      title: 'E-Books (Gutendex)',
-      subtitle: 'Free Public Domain EPUB books — Project Gutenberg',
-      placeholder: 'Search title or author (e.g. Austen, Verne, Shakespeare)...',
+      title: 'Books Library',
+      subtitle: 'Project Gutenberg · Online Gutendex Catalog',
+      backToReader: 'Back to reader',
+      placeholder: 'Search title or author (e.g. Austen, Verne, Shakespeare)…',
       search: 'Search',
-      clear: 'Reset',
-      popular: 'Best',
-      catalog: 'Catalog',
-      loading: 'Loading Project Gutenberg books…',
-      empty: 'No books found. Try different terms or change language.',
-      error: 'The Gutendex catalog is unavailable right now. Check your connection and retry.',
+      clear: 'Reset filters',
+      popular: 'Popular',
+      catalog: 'Catalog order',
+      loading: 'Loading titles from Project Gutenberg…',
+      empty: 'No titles match the selected filters.',
+      error: 'The Gutendex catalog is currently unavailable. Check your connection and try again.',
+      retry: 'Try again',
       read: 'Read',
+      noEpub: 'No EPUB',
       opening: 'Downloading…',
-      openSource: 'Gutenberg',
+      openSource: 'Source',
       downloads: 'downloads',
-      licenseNote: 'Free Public Domain books provided via Gutendex / Project Gutenberg.',
+      licenseNote: 'Titles provided via Gutendex / Project Gutenberg. Availability and copyright status may vary by jurisdiction.',
       loadMore: 'Load more',
       loadingMore: 'Loading…',
-      loadMoreError: 'Could not load more books. Try again.',
+      loadMoreError: 'Could not load the next page. Try again.',
     },
     it: {
-      title: 'E-Books (Gutendex)',
-      subtitle: 'Libri EPUB gratuiti di pubblico dominio — Project Gutenberg',
-      placeholder: 'Cerca titolo o autore (es. Dante, Verne, Shakespeare)...',
+      title: 'Biblioteca di libri',
+      subtitle: 'Project Gutenberg · Catalogo online Gutendex',
+      backToReader: 'Torna alla lettura',
+      placeholder: 'Cerca titolo o autore (es. Dante, Verne, Shakespeare)…',
       search: 'Cerca',
-      clear: 'Ripristina',
-      popular: 'Migliori',
-      catalog: 'Catalogo',
-      loading: 'Caricamento libri da Project Gutenberg…',
-      empty: 'Nessun libro trovato. Prova altri termini o cambia lingua.',
-      error: 'Il catalogo Gutendex non è disponibile. Controlla la connessione e riprova.',
+      clear: 'Ripristina filtri',
+      popular: 'Popolari',
+      catalog: 'Ordine catalogo',
+      loading: 'Caricamento titoli da Project Gutenberg…',
+      empty: 'Nessun titolo trovato per i filtri selezionati.',
+      error: 'Il catalogo Gutendex non è disponibile al momento. Controlla la connessione e riprova.',
+      retry: 'Riprova',
       read: 'Leggi',
+      noEpub: 'Nessun EPUB',
       opening: 'Download…',
-      openSource: 'Gutenberg',
+      openSource: 'Sorgente',
       downloads: 'download',
-      licenseNote: 'Libri gratuiti di pubblico dominio tramite Gutendex / Project Gutenberg.',
+      licenseNote: 'Titoli forniti tramite Gutendex / Project Gutenberg. Disponibilità e diritti possono variare in base alla giurisdizione.',
       loadMore: 'Mostra di più',
       loadingMore: 'Caricamento…',
-      loadMoreError: 'Impossibile caricare altri libri. Riprova.',
+      loadMoreError: 'Impossibile caricare altri titoli. Riprova.',
     },
   }[language];
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <section
-        className="settings-modal openverse-modal ebook-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={copy.title}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="openverse-header">
-          <div className="openverse-brand-icon"><BookOpen size={20} /></div>
-          <div className="openverse-heading">
-            <h2>{copy.title}</h2>
-            <p>{copy.subtitle}</p>
+    <div className="docv-backdrop" role="dialog" aria-modal="true" aria-label={copy.title}>
+      <div className="docv-shell" data-interface={interfaceMode}>
+        {/* Top Bar */}
+        <header className="docv-bar">
+          <div className="docv-brand">
+            <BookOpen size={18} style={{ color: 'var(--dv-accent)' }} />
+            <span>SAPIRA</span>
           </div>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
-            <X size={19} />
-          </button>
+          <span className="docv-tag">CATALOG</span>
+          <div className="docv-docmeta">
+            <strong>{copy.title}</strong>
+            <small>{copy.subtitle}</small>
+          </div>
+          <div className="docv-actions">
+            {hasActiveEpub && onReturnToReader && (
+              <button type="button" className="docv-btn is-outline" onClick={onReturnToReader}>
+                {copy.backToReader}
+              </button>
+            )}
+            {onToggleInterfaceMode && (
+              <button type="button" className="docv-btn is-outline" onClick={onToggleInterfaceMode}>
+                {interfaceMode === 'pure' ? 'Pure' : 'Classic'}
+              </button>
+            )}
+            <button
+              type="button"
+              className="docv-btn is-icon"
+              onClick={onClose}
+              aria-label="Close"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </header>
 
-        <div className="openverse-body">
-          <div className="openverse-toolbar">
-            <div className="openverse-tabs ebook-lang-chips" role="tablist" aria-label="Language">
+        {/* Scrollable Editorial Catalog */}
+        <div className="docv-catalog-scroll">
+          <div className="docv-catalog-inner">
+            <div className="docv-catalog-head">
+              <div>
+                <h1>{copy.title}</h1>
+                <p>{copy.subtitle}</p>
+              </div>
+            </div>
+
+            <div className="docv-catalog-filters">
               {LANGUAGE_CHIPS.map((chip) => (
                 <button
                   key={chip.id}
                   type="button"
-                  role="tab"
-                  aria-selected={bookLang === chip.id}
-                  className={bookLang === chip.id ? 'is-active' : ''}
+                  className="docv-btn is-outline"
+                  aria-pressed={bookLang === chip.id}
                   onClick={() => {
                     if (chip.id === bookLang) return;
                     setBooks([]);
@@ -270,163 +319,207 @@ export function EbookModal({ open, language, onClose, onOpenEpub }: EbookModalPr
                   {chip.label[language]}
                 </button>
               ))}
+
+              <div style={{ flex: 1 }} />
+
+              <select
+                className="docv-select"
+                aria-label="Sort"
+                value={sortMode}
+                onChange={(e) => {
+                  const next = e.target.value as GutendexSort;
+                  if (next === sortMode) return;
+                  setBooks([]);
+                  setSortMode(next);
+                }}
+              >
+                <option value="popular">{copy.popular}</option>
+                <option value="ascending">{copy.catalog}</option>
+              </select>
             </div>
 
-            <div className="openverse-filters" role="group" aria-label={copy.popular}>
-              <button
-                type="button"
-                className={sortMode === 'popular' ? 'is-active' : ''}
-                onClick={() => {
-                  if (sortMode === 'popular') return;
-                  setBooks([]);
-                  setSortMode('popular');
-                }}
-              >
-                <Sparkles size={14} />
-                {copy.popular}
+            <form className="docv-catalog-search" onSubmit={submitSearch}>
+              <input
+                type="search"
+                className="docv-input"
+                value={queryDraft}
+                onChange={(e) => setQueryDraft(e.target.value)}
+                placeholder={copy.placeholder}
+                aria-label={copy.placeholder}
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="docv-btn is-outline"
+                  onClick={() => {
+                    setQueryDraft('');
+                    setQuery('');
+                  }}
+                >
+                  {copy.clear}
+                </button>
+              )}
+              <button type="submit" className="docv-btn is-primary" disabled={status === 'loading'}>
+                <Search size={14} />
+                <span>{copy.search}</span>
               </button>
-              <button
-                type="button"
-                className={sortMode === 'ascending' ? 'is-active' : ''}
-                onClick={() => {
-                  if (sortMode === 'ascending') return;
-                  setBooks([]);
-                  setSortMode('ascending');
-                }}
-              >
-                {copy.catalog}
-              </button>
-            </div>
-          </div>
+            </form>
 
-          <form className="openverse-search" onSubmit={submitSearch}>
-            <Search size={18} aria-hidden="true" />
-            <input
-              value={queryDraft}
-              onChange={(event) => setQueryDraft(event.target.value)}
-              placeholder={copy.placeholder}
-            />
-            {query && (
-              <button
-                type="button"
-                className="ebook-clear-btn"
-                onClick={() => {
-                  setQueryDraft('');
-                  setQuery('');
-                }}
-              >
-                {copy.clear}
-              </button>
+            <p className="docv-catalog-notice">
+              {copy.licenseNote}{' '}
+              <a href={GUTENBERG_SITE_URL} target="_blank" rel="noopener noreferrer">
+                gutenberg.org ↗
+              </a>
+            </p>
+
+            {openError && (
+              <div className="docv-state-box is-error" role="alert" style={{ marginBottom: 16, padding: 14 }}>
+                <span>{openError}</span>
+              </div>
             )}
-            <button type="submit" disabled={status === 'loading'}>
-              {copy.search}
-            </button>
-          </form>
 
-          <p className="openverse-license-note">
-            {copy.licenseNote}{' '}
-            <a href={GUTENBERG_SITE_URL} target="_blank" rel="noopener noreferrer">
-              gutenberg.org
-            </a>
-          </p>
+            {status === 'loading' && (
+              <div className="docv-state-box" role="status">
+                <Loader2 size={22} className="spin" />
+                <span>{copy.loading}</span>
+              </div>
+            )}
 
-          {openError && <div className="ebook-inline-error">{openError}</div>}
+            {status === 'empty' && (
+              <div className="docv-state-box">
+                <span>{copy.empty}</span>
+                {(bookLang !== 'all' || query) && (
+                  <button
+                    type="button"
+                    className="docv-btn is-outline"
+                    onClick={() => {
+                      setBookLang('all');
+                      setQueryDraft('');
+                      setQuery('');
+                    }}
+                  >
+                    {copy.clear}
+                  </button>
+                )}
+              </div>
+            )}
 
-          {status === 'loading' && <div className="openverse-state">{copy.loading}</div>}
-          {status === 'empty' && <div className="openverse-state">{copy.empty}</div>}
-          {status === 'error' && <div className="openverse-state is-error">{copy.error}</div>}
+            {status === 'error' && (
+              <div className="docv-state-box is-error" role="alert">
+                <span>{copy.error}</span>
+                <button
+                  type="button"
+                  className="docv-btn is-outline"
+                  onClick={() => setRetryTick((t) => t + 1)}
+                >
+                  <RefreshCw size={14} />
+                  <span>{copy.retry}</span>
+                </button>
+              </div>
+            )}
 
-          {status === 'ready' && books.length > 0 && (
-            <div className="openverse-results ebook-results">
-              {books.map((book) => {
-                const isOpening = openingId === book.id;
-                return (
-                  <article className="openverse-card ebook-card" key={`gutendex-${book.id}`}>
-                    <button
-                      type="button"
-                      className="ebook-cover"
-                      onClick={() => void handleReadBook(book)}
-                      disabled={openingId !== null}
-                      aria-label={`${copy.read}: ${book.title}`}
-                    >
-                      {book.coverUrl && !failedCovers[book.id] ? (
-                        <img
-                          src={book.coverUrl}
-                          alt={book.title}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setFailedCovers((prev) => (prev[book.id] ? prev : { ...prev, [book.id]: true }))
-                          }
-                        />
-                      ) : (
-                        <BookOpen size={24} />
-                      )}
-                    </button>
-                    <div className="openverse-card-content">
-                      <strong title={book.title}>{book.title}</strong>
-                      <span title={book.author}>{book.author}</span>
-                      <span>
-                        {book.languages.map((l) => l.toUpperCase()).join(', ')} ·{' '}
-                        <Download size={10} style={{ verticalAlign: 'middle', marginRight: 2 }} />
-                        {book.downloadCount.toLocaleString()} {copy.downloads}
-                      </span>
-                      {book.summary && (
-                        <p className="ebook-summary" title={book.summary}>
-                          {book.summary}
-                        </p>
-                      )}
-                      <div className="openverse-card-actions">
-                        <button
-                          type="button"
-                          className="library-btn primary"
-                          disabled={openingId !== null}
-                          onClick={() => void handleReadBook(book)}
-                        >
-                          {isOpening ? (
-                            <>
-                              <Loader2 size={13} className="spin" />
-                              {copy.opening}
-                            </>
+            {status === 'ready' && books.length > 0 && (
+              <div className="docv-books-grid">
+                {books.map((book) => {
+                  const isOpening = openingId === book.id;
+                  const canRead = Boolean(book.epubUrl);
+                  return (
+                    <article className="docv-book-card" key={`gutendex-${book.id}`}>
+                      <button
+                        type="button"
+                        className="docv-book-cover"
+                        onClick={() => void handleReadBook(book)}
+                        disabled={!canRead || openingId !== null}
+                        aria-label={`${copy.read}: ${book.title}`}
+                      >
+                        {book.coverUrl && !failedCovers[book.id] ? (
+                          <img
+                            src={book.coverUrl}
+                            alt={book.title}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedCovers((prev) =>
+                                prev[book.id] ? prev : { ...prev, [book.id]: true }
+                              )
+                            }
+                          />
+                        ) : (
+                          <div className="docv-book-cover-fallback">
+                            <BookOpen size={18} style={{ color: 'var(--dv-accent)' }} />
+                            <strong>{book.title}</strong>
+                          </div>
+                        )}
+                      </button>
+
+                      <div className="docv-book-info">
+                        <h2 title={book.title}>{book.title}</h2>
+                        <div className="docv-book-author" title={book.author}>
+                          {book.author}
+                        </div>
+                        <div className="docv-book-meta">
+                          {book.languages.map((l) => l.toUpperCase()).join(', ')} ·{' '}
+                          <Download size={10} style={{ verticalAlign: 'middle', marginRight: 2 }} />
+                          {book.downloadCount.toLocaleString()} {copy.downloads}
+                        </div>
+
+                        <div className="docv-book-actions">
+                          {canRead ? (
+                            <button
+                              type="button"
+                              className="docv-btn is-primary"
+                              disabled={openingId !== null}
+                              onClick={() => void handleReadBook(book)}
+                            >
+                              {isOpening ? (
+                                <>
+                                  <Loader2 size={13} className="spin" />
+                                  <span>{copy.opening}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <BookOpen size={13} />
+                                  <span>{copy.read}</span>
+                                </>
+                              )}
+                            </button>
                           ) : (
-                            <>
-                              <BookOpen size={13} />
-                              {copy.read}
-                            </>
+                            <span className="docv-muted">{copy.noEpub}</span>
                           )}
-                        </button>
-                        <a
-                          className="library-btn"
-                          href={book.pageUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <ExternalLink size={13} />
-                          {copy.openSource}
-                        </a>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
 
-          {status === 'ready' && hasMore && (
-            <div className="openverse-load-more">
-              {loadMoreError && <span className="openverse-load-more-error">{copy.loadMoreError}</span>}
-              <button
-                type="button"
-                className="openverse-load-more-btn"
-                onClick={handleLoadMore}
-                disabled={loadingMore}
-              >
-                {loadingMore ? copy.loadingMore : copy.loadMore}
-              </button>
-            </div>
-          )}
+                          <a
+                            className="docv-book-link"
+                            href={book.pageUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <span>{copy.openSource}</span>
+                            <ExternalLink size={12} />
+                          </a>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            {status === 'ready' && hasMore && (
+              <div className="docv-loadmore-wrap">
+                {loadMoreError && <span className="docv-muted">{copy.loadMoreError}</span>}
+                <button
+                  type="button"
+                  className="docv-btn is-outline"
+                  onClick={handleLoadMore}
+                  disabled={loadingMore}
+                >
+                  {loadingMore ? copy.loadingMore : copy.loadMore}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

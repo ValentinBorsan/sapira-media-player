@@ -1,5 +1,5 @@
-import '../../sapira-website/public/player/local-editors.css';
-import localEditorsScriptUrl from '../../sapira-website/public/player/local-editors.js?url';
+import './vendor/local-editors.css';
+import localEditorsScriptUrl from './vendor/local-editors.js?url';
 import type { AbLoopState, MediaTrack } from '../types/media';
 import type { SapiraLanguage } from './i18n';
 

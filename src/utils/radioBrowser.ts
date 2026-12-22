@@ -8,11 +8,26 @@ export interface RadioStationItem {
   fallbacks?: string[];
   country: string;
   tags: string;
+  language?: string;
   codec?: string;
   bitrate: number;
   favicon?: string;
   homepage?: string;
   kind: MediaKind;
+}
+
+export interface RadioCollection {
+  id: string;
+  name: string;
+  stations: RadioStationItem[];
+}
+
+export interface RadioFilterPrefs {
+  country: string;
+  genre: RadioGenreFilter;
+  languageFilter: string;
+  alphabetical: boolean;
+  favoritesOnly: boolean;
 }
 
 export type RadioGenreFilter =
@@ -875,27 +890,76 @@ export const DEFAULT_RADIO_COUNTRIES = [
   'ZA', 'EG', 'MA', 'TN', 'KE', 'NG',
 ];
 
+const RADIO_CACHE_TTL_MS = 5 * 60 * 1000;
+const radioJsonCache = new Map<string, { ts: number; data: unknown[] }>();
+let preferredRadioMirror: string | null = null;
+
+async function fetchSingleMirror(
+  host: string,
+  endpointPath: string,
+  parentSignal?: AbortSignal,
+  timeoutMs = 3000
+): Promise<{ host: string; data: unknown[] }> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  parentSignal?.addEventListener('abort', abort, { once: true });
+  const timer = window.setTimeout(abort, timeoutMs);
+  try {
+    const res = await fetch(`${host}${endpointPath}`, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data)) throw new Error('Invalid JSON array');
+    return { host, data };
+  } finally {
+    window.clearTimeout(timer);
+    parentSignal?.removeEventListener('abort', abort);
+  }
+}
+
+function storeRadioCache(endpointPath: string, data: unknown[]): void {
+  if (radioJsonCache.size > 60) {
+    const oldestKey = radioJsonCache.keys().next().value;
+    if (oldestKey) radioJsonCache.delete(oldestKey);
+  }
+  radioJsonCache.set(endpointPath, { ts: Date.now(), data });
+}
+
 async function fetchRadioJson(endpointPath: string, signal?: AbortSignal): Promise<unknown[] | null> {
-  for (const host of MIRRORS) {
-    if (signal?.aborted) break;
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    signal?.addEventListener('abort', abort, { once: true });
-    const timer = window.setTimeout(abort, 5000);
+  const cached = radioJsonCache.get(endpointPath);
+  if (cached && Date.now() - cached.ts < RADIO_CACHE_TTL_MS) {
+    return cached.data;
+  }
+  if (signal?.aborted) return null;
+
+  // Fast path: if we already know the fastest mirror, try it first
+  if (preferredRadioMirror) {
     try {
-      const res = await fetch(`${host}${endpointPath}`, { signal: controller.signal });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) return data;
-      }
+      const hit = await fetchSingleMirror(preferredRadioMirror, endpointPath, signal, 2600);
+      storeRadioCache(endpointPath, hit.data);
+      return hit.data;
     } catch {
-      // Try the next mirror.
-    } finally {
-      window.clearTimeout(timer);
-      signal?.removeEventListener('abort', abort);
+      if (signal?.aborted) return null;
+      preferredRadioMirror = null;
     }
   }
-  return null;
+
+  // Cold start or failover: race all mirrors in parallel and abort slower ones immediately
+  const raceController = new AbortController();
+  const abortRace = () => raceController.abort();
+  signal?.addEventListener('abort', abortRace, { once: true });
+  try {
+    const winner = await Promise.any(
+      MIRRORS.map((host) => fetchSingleMirror(host, endpointPath, raceController.signal, 3200))
+    );
+    preferredRadioMirror = winner.host;
+    storeRadioCache(endpointPath, winner.data);
+    raceController.abort();
+    return winner.data;
+  } catch {
+    return null;
+  } finally {
+    signal?.removeEventListener('abort', abortRace);
+  }
 }
 
 export async function fetchRadioCountries(signal: AbortSignal): Promise<string[]> {
@@ -994,6 +1058,7 @@ function normalizeStations(rawList: unknown[]): RadioStationItem[] {
         .filter(Boolean)
         .slice(0, 3)
         .join(' · '),
+      language: String(r.language || '').trim() || undefined,
       codec,
       bitrate,
       favicon: isSafeFavicon(r.favicon) ? r.favicon : undefined,
@@ -1148,4 +1213,106 @@ export function toggleFavoriteStream(
     : [station, ...prev];
   saveFavoriteStreams(next);
   return next;
+}
+
+export function moveFavoriteStream(
+  prev: RadioStationItem[],
+  station: RadioStationItem,
+  delta: -1 | 1
+): RadioStationItem[] {
+  const idx = prev.findIndex((s) => s.url === station.url || (s.id && s.id === station.id));
+  if (idx < 0) return prev;
+  const target = idx + delta;
+  if (target < 0 || target >= prev.length) return prev;
+  const next = [...prev];
+  const [item] = next.splice(idx, 1);
+  next.splice(target, 0, item);
+  saveFavoriteStreams(next);
+  return next;
+}
+
+const RECENT_RADIOS_KEY = 'sapira.radio.recent.v1';
+const RADIO_COLLECTIONS_KEY = 'sapira.radio.collections.v1';
+const RADIO_FILTER_PREFS_KEY = 'sapira.radio.filters.v1';
+
+export function loadRecentRadios(): RadioStationItem[] {
+  try {
+    const raw = localStorage.getItem(RECENT_RADIOS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as RadioStationItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecentRadios(items: RadioStationItem[]): void {
+  try {
+    localStorage.setItem(RECENT_RADIOS_KEY, JSON.stringify(items.slice(0, 30)));
+  } catch {
+    // Ignore
+  }
+}
+
+export function recordRecentRadio(prev: RadioStationItem[], station: RadioStationItem): RadioStationItem[] {
+  const next = [station, ...prev.filter((s) => s.url !== station.url && s.id !== station.id)].slice(0, 30);
+  saveRecentRadios(next);
+  return next;
+}
+
+export function removeRecentRadio(prev: RadioStationItem[], station: RadioStationItem): RadioStationItem[] {
+  const next = prev.filter((s) => s.url !== station.url && s.id !== station.id);
+  saveRecentRadios(next);
+  return next;
+}
+
+export function clearRecentRadios(): RadioStationItem[] {
+  saveRecentRadios([]);
+  return [];
+}
+
+export function loadRadioCollections(): RadioCollection[] {
+  try {
+    const raw = localStorage.getItem(RADIO_COLLECTIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as RadioCollection[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveRadioCollections(items: RadioCollection[]): void {
+  try {
+    localStorage.setItem(RADIO_COLLECTIONS_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadRadioFilterPrefs(defaultCountry: string): RadioFilterPrefs {
+  try {
+    const raw = localStorage.getItem(RADIO_FILTER_PREFS_KEY);
+    if (!raw) {
+      return { country: defaultCountry, genre: 'top', languageFilter: '', alphabetical: true, favoritesOnly: false };
+    }
+    const p = JSON.parse(raw) as Partial<RadioFilterPrefs>;
+    return {
+      country: typeof p.country === 'string' ? p.country : defaultCountry,
+      genre: (p.genre as RadioGenreFilter) || 'top',
+      languageFilter: typeof p.languageFilter === 'string' ? p.languageFilter : '',
+      alphabetical: typeof p.alphabetical === 'boolean' ? p.alphabetical : true,
+      favoritesOnly: Boolean(p.favoritesOnly),
+    };
+  } catch {
+    return { country: defaultCountry, genre: 'top', languageFilter: '', alphabetical: true, favoritesOnly: false };
+  }
+}
+
+export function saveRadioFilterPrefs(prefs: RadioFilterPrefs): void {
+  try {
+    localStorage.setItem(RADIO_FILTER_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore
+  }
 }

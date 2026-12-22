@@ -295,7 +295,7 @@ export function ContextMenu({
         <button className="context-item" onClick={() => run(onOpenPlugins)}>
           <Puzzle size={14} />
           <span className="context-label">
-            {tr(language, { ro: 'Plugin-uri…', en: 'Plugins…', it: 'Plugin…' })}
+            {tr(language, { ro: 'Extensii…', en: 'Extensions…', it: 'Estensioni…' })}
           </span>
         </button>
       )}

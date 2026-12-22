@@ -1,15 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   Crosshair,
   FolderOpen,
-  Maximize2,
-  Minimize2,
   PanelLeft,
   Play,
   Presentation,
@@ -20,7 +17,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { tr, type SapiraLanguage } from '../utils/i18n';
+import { tr, type SapiraInterfaceMode, type SapiraLanguage } from '../utils/i18n';
 import {
   detectMissingFonts,
   hydrateStoredCustomFonts,
@@ -40,6 +37,8 @@ interface PptxViewerModalProps {
   open: boolean;
   source: PptxDocumentSource | null;
   language: SapiraLanguage;
+  interfaceMode?: SapiraInterfaceMode;
+  onToggleInterfaceMode?: () => void;
   fontLoaderEnabled?: boolean;
   onOpenAnother: () => void;
   onClose: () => void;
@@ -101,21 +100,27 @@ function renderRunTextWithSymbolFallback(text: string, fontFamily?: string) {
   );
 }
 
-function SlideCanvas({
+const SlideCanvas = memo(function SlideCanvas({
   slide,
   widthPt,
   heightPt,
   mini = false,
+  zoom = 'fit',
 }: {
   slide: PptxSlide;
   widthPt: number;
   heightPt: number;
   mini?: boolean;
+  zoom?: 'fit' | number;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const [fitScale, setFitScale] = useState(mini ? 0.14 : 0.75);
+  const [fitScale, setFitScale] = useState(mini ? 0.16 : 0.85);
 
   useEffect(() => {
+    if (!mini && typeof zoom === 'number') {
+      setFitScale(zoom);
+      return;
+    }
     const el = hostRef.current?.parentElement || hostRef.current;
     if (!el) return;
     const update = () => {
@@ -130,7 +135,7 @@ function SlideCanvas({
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [widthPt, heightPt]);
+  }, [widthPt, heightPt, mini, zoom]);
 
   const isDarkBg =
     /^#([0-3]|4[0-5])/.test(slide.background.trim()) ||
@@ -282,13 +287,94 @@ function SlideCanvas({
       </div>
     </div>
   );
+});
+
+const LazyThumbItem = memo(function LazyThumbItem({
+  slide,
+  widthPt,
+  heightPt,
+  active,
+  fontRevision,
+  onSelect,
+}: {
+  slide: PptxSlide;
+  widthPt: number;
+  heightPt: number;
+  active: boolean;
+  fontRevision: number;
+  onSelect: (index: number) => void;
+}) {
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const [visible, setVisible] = useState(slide.index < 8);
+
+  useEffect(() => {
+    if (visible) return;
+    const el = btnRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '160px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    if (active) {
+      btnRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [active]);
+
+  const aspect = `${widthPt} / ${heightPt}`;
+  return (
+    <button
+      ref={btnRef}
+      type="button"
+      className={`pptx-thumb-item ${active ? 'is-active' : ''}`}
+      aria-current={active ? 'true' : undefined}
+      onClick={() => onSelect(slide.index)}
+    >
+      <span className="pptx-thumb-num">{String(slide.index + 1).padStart(2, '0')}</span>
+      <div className="pptx-thumb-frame" style={{ aspectRatio: aspect }}>
+        {visible ? (
+          <SlideCanvas
+            key={`thumb-${slide.index}-f${fontRevision}`}
+            slide={slide}
+            widthPt={widthPt}
+            heightPt={heightPt}
+            mini
+          />
+        ) : (
+          <div className="pptx-thumb-placeholder">{slide.index + 1}</div>
+        )}
+      </div>
+    </button>
+  );
+});
+
+function formatAspectLabel(widthPt: number, heightPt: number): string {
+  const r = widthPt / Math.max(1, heightPt);
+  if (Math.abs(r - 16 / 9) < 0.04) return '16:9';
+  if (Math.abs(r - 4 / 3) < 0.04) return '4:3';
+  if (Math.abs(r - 16 / 10) < 0.04) return '16:10';
+  return `${Math.round(widthPt)}×${Math.round(heightPt)}`;
 }
 
 export function PptxViewerModal({
   open,
   source,
   language,
-  fontLoaderEnabled = false,
+  interfaceMode = 'classic',
+  onToggleInterfaceMode,
+  fontLoaderEnabled = true,
   onOpenAnother,
   onClose,
 }: PptxViewerModalProps) {
@@ -296,9 +382,10 @@ export function PptxViewerModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [slideIndex, setSlideIndex] = useState(0);
+  const [jumpText, setJumpText] = useState('1');
   const [showSidebar, setShowSidebar] = useState(true);
-  const [showNotes, setShowNotes] = useState(false);
-  const [showFontPanel, setShowFontPanel] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<null | 'notes' | 'fonts'>(null);
+  const [zoomMode, setZoomMode] = useState<'fit' | '0.75' | '1' | '1.25'>('fit');
   const [missingFonts, setMissingFonts] = useState<string[]>([]);
   const [customFonts, setCustomFonts] = useState<StoredCustomFont[]>([]);
   const [fontTargetFamily, setFontTargetFamily] = useState<string | null>(null);
@@ -310,9 +397,53 @@ export function PptxViewerModal({
   const [presenterSec, setPresenterSec] = useState(0);
   const [presenterRunning, setPresenterRunning] = useState(false);
   const [exportingPng, setExportingPng] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [presentMode, setPresentMode] = useState(false);
+  const [dockIdle, setDockIdle] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const fontInputRef = useRef<HTMLInputElement | null>(null);
+  const idleTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setJumpText(String(slideIndex + 1));
+  }, [slideIndex]);
+
+  const bumpPresentDock = useCallback(() => {
+    setDockIdle(false);
+    if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+    if (presentMode) {
+      idleTimerRef.current = window.setTimeout(() => setDockIdle(true), 2600);
+    }
+  }, [presentMode]);
+
+  useEffect(() => {
+    if (!presentMode) {
+      setDockIdle(false);
+      if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+      return;
+    }
+    bumpPresentDock();
+    return () => {
+      if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+    };
+  }, [presentMode, bumpPresentDock]);
+
+  const enterPresentMode = useCallback(() => {
+    setPresentMode(true);
+    setZoomMode('fit');
+    setPresenterRunning(true);
+    const el = shellRef.current;
+    if (el && !document.fullscreenElement) {
+      void el.requestFullscreen?.().catch(() => {});
+    }
+  }, []);
+
+  const exitPresentMode = useCallback(() => {
+    setPresentMode(false);
+    setPresenterRunning(false);
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    }
+  }, []);
 
   // Presenter timer
   useEffect(() => {
@@ -440,11 +571,10 @@ export function PptxViewerModal({
     }
   };
 
-  // Hydrate custom fonts & detect missing presentation fonts when Font Loader plugin is ON
+  // Hydrate custom fonts & detect missing presentation fonts
   useEffect(() => {
     if (!open || !fontLoaderEnabled) {
       setMissingFonts([]);
-      setShowFontPanel(false);
       return;
     }
     let cancelled = false;
@@ -461,6 +591,29 @@ export function PptxViewerModal({
       cancelled = true;
     };
   }, [open, fontLoaderEnabled, parsed, fontRevision]);
+
+  // Real map of font family -> slide numbers where it is referenced in parsed slides
+  const fontAffectedSlides = useMemo(() => {
+    const map = new Map<string, number[]>();
+    if (!parsed) return map;
+    for (const slide of parsed.slides) {
+      const seenOnSlide = new Set<string>();
+      for (const el of slide.elements) {
+        if (el.kind !== 'text') continue;
+        for (const p of el.paragraphs) {
+          for (const r of p.runs) {
+            if (r.fontFamily && !seenOnSlide.has(r.fontFamily)) {
+              seenOnSlide.add(r.fontFamily);
+              const list = map.get(r.fontFamily) ?? [];
+              list.push(slide.index + 1);
+              map.set(r.fontFamily, list);
+            }
+          }
+        }
+      }
+    }
+    return map;
+  }, [parsed]);
 
   const handleFontFilePicked = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -527,31 +680,52 @@ export function PptxViewerModal({
 
   const totalSlides = parsed?.slides.length ?? 0;
 
-  // Auto-play slideshow timer
+  // Auto-play slideshow timer (single deterministic timer, stops at end)
   useEffect(() => {
     if (!open || !autoPlaySec || totalSlides <= 1) return;
     const id = window.setInterval(() => {
-      setSlideIndex((prev) => (prev + 1) % totalSlides);
+      setSlideIndex((prev) => {
+        if (prev >= totalSlides - 1) {
+          setAutoPlaySec(0);
+          return prev;
+        }
+        return prev + 1;
+      });
     }, autoPlaySec * 1000);
     return () => window.clearInterval(id);
   }, [open, autoPlaySec, totalSlides]);
 
-  // Keyboard navigation
+  // Keyboard navigation & Fullscreen sync
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) {
+        if (e.key === 'Escape') target.blur();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
       if (e.key === 'Escape') {
-        if (document.fullscreenElement) {
-          void document.exitFullscreen().catch(() => {});
+        e.preventDefault();
+        if (presentMode || document.fullscreenElement) {
+          exitPresentMode();
+        } else if (inspectorTab) {
+          setInspectorTab(null);
+        } else if (laserMode !== 'off') {
+          setLaserMode('off');
+          setLaserPos(null);
+        } else if (autoPlaySec > 0) {
+          setAutoPlaySec(0);
         } else {
           onClose();
         }
         return;
       }
-      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ' || e.key === 'PageDown') {
         e.preventDefault();
         setSlideIndex((i) => Math.min(Math.max(0, totalSlides - 1), i + 1));
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
         e.preventDefault();
         setSlideIndex((i) => Math.max(0, i - 1));
       } else if (e.key === 'Home') {
@@ -560,77 +734,114 @@ export function PptxViewerModal({
       } else if (e.key === 'End') {
         e.preventDefault();
         setSlideIndex(Math.max(0, totalSlides - 1));
-      } else if (e.key.toLowerCase() === 'n') {
-        setShowNotes((v) => !v);
+      } else if (e.key.toLowerCase() === 'n' && !presentMode) {
+        setInspectorTab((cur) => (cur === 'notes' ? null : 'notes'));
       } else if (e.key.toLowerCase() === 'l') {
         setLaserMode((m) => (m === 'off' ? 'red' : m === 'red' ? 'cyan' : 'off'));
+        setLaserPos(null);
       } else if (e.key.toLowerCase() === 'f') {
-        const el = shellRef.current;
-        if (!el) return;
-        if (document.fullscreenElement) {
-          void document.exitFullscreen().catch(() => {});
-        } else {
-          void el.requestFullscreen?.().catch(() => {});
-        }
+        e.preventDefault();
+        if (presentMode || document.fullscreenElement) exitPresentMode();
+        else enterPresentMode();
       }
     };
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFsChange = () => {
+      if (!document.fullscreenElement && presentMode) {
+        setPresentMode(false);
+        setPresenterRunning(false);
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('fullscreenchange', onFsChange);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('fullscreenchange', onFsChange);
     };
-  }, [open, totalSlides, onClose]);
+  }, [open, totalSlides, presentMode, inspectorTab, laserMode, autoPlaySec, onClose, enterPresentMode, exitPresentMode]);
 
   if (!open) return null;
 
   const activeSlide = parsed?.slides[slideIndex] ?? null;
+  const numericZoom = zoomMode === 'fit' ? 'fit' : Number(zoomMode);
+  const toggleInspector = (tab: 'notes' | 'fonts') =>
+    setInspectorTab((cur) => (cur === tab ? null : tab));
+
+  const commitJump = (raw: string) => {
+    const n = parseInt(raw, 10);
+    if (Number.isFinite(n) && totalSlides > 0) {
+      const clamped = Math.max(1, Math.min(totalSlides, n));
+      setSlideIndex(clamped - 1);
+      setJumpText(String(clamped));
+    } else {
+      setJumpText(String(slideIndex + 1));
+    }
+  };
 
   return (
-    <div className="pptx-backdrop" role="dialog" aria-modal="true" aria-label="PowerPoint Viewer">
-      <div ref={shellRef} className="pptx-shell">
-        <header className="pptx-toolbar">
+    <div className="pptx-backdrop" role="dialog" aria-modal="true" aria-label="Sapira Presentation Viewer">
+      <div
+        ref={shellRef}
+        className={`pptx-shell ${presentMode ? 'is-present' : ''} ${dockIdle ? 'dock-idle' : ''}`}
+        data-interface={interfaceMode}
+        onPointerMove={presentMode ? bumpPresentDock : undefined}
+      >
+        {/* Compact Top Bar */}
+        <header className="pptx-bar">
           <div className="pptx-brand">
-            <Presentation size={17} />
-            <span className="pptx-doc-name" title={source?.name || 'PowerPoint'}>
-              {source?.name || 'PowerPoint (.pptx)'}
+            <span className="pptx-brand-mark" aria-hidden="true">
+              <Presentation size={18} />
             </span>
-            {totalSlides > 0 && (
-              <span className="pptx-counter">
-                {slideIndex + 1} / {totalSlides}
-              </span>
-            )}
+            <span>SAPIRA</span>
+            <small>DOCS</small>
+          </div>
+          <div className="pptx-vline" aria-hidden="true" />
+          <div className="pptx-file-meta">
+            <div className="pptx-doc-name" title={source?.name || 'PowerPoint (.pptx)'}>
+              {source?.name || 'PowerPoint (.pptx)'}
+            </div>
+            <div className="pptx-doc-sub">
+              {parsed
+                ? `${totalSlides} ${tr(language, {
+                    ro: totalSlides === 1 ? 'diapozitiv' : 'diapozitive',
+                    en: totalSlides === 1 ? 'slide' : 'slides',
+                    it: totalSlides === 1 ? 'diapositiva' : 'diapositive',
+                  })} · ${formatAspectLabel(parsed.widthPt, parsed.heightPt)}`
+                : tr(language, { ro: 'Prezentare PPTX', en: 'PPTX Presentation', it: 'Presentazione PPTX' })}
+            </div>
           </div>
 
           <div className="pptx-actions">
             <button
               type="button"
-              className={`drawer-chip-btn ${showSidebar ? 'accent' : ''}`}
+              className="pptx-btn"
+              aria-pressed={showSidebar}
               onClick={() => setShowSidebar((v) => !v)}
               title={tr(language, { ro: 'Miniaturi', en: 'Thumbnails', it: 'Miniature' })}
             >
               <PanelLeft size={14} />
+              <span>{tr(language, { ro: 'Miniaturi', en: 'Slides', it: 'Miniature' })}</span>
             </button>
 
             <button
               type="button"
-              className={`drawer-chip-btn ${showNotes ? 'accent' : ''}`}
-              onClick={() => setShowNotes((v) => !v)}
+              className="pptx-btn"
+              aria-pressed={inspectorTab === 'notes'}
+              onClick={() => toggleInspector('notes')}
               title={tr(language, { ro: 'Notițe vorbitor (N)', en: 'Speaker Notes (N)', it: 'Note relatore (N)' })}
             >
               <StickyNote size={14} />
-              <span>{tr(language, { ro: 'Notițe', en: 'Notes', it: 'Note' })}</span>
+              <span>{tr(language, { ro: 'Note', en: 'Notes', it: 'Note' })}</span>
             </button>
 
             {fontLoaderEnabled && (
               <button
                 type="button"
-                className={`drawer-chip-btn ${showFontPanel || missingFonts.length > 0 ? 'accent' : ''}`}
-                onClick={() => setShowFontPanel((v) => !v)}
-                title={tr(language, { ro: 'Manager fonturi prezentare', en: 'Presentation Font Loader', it: 'Gestore font presentazione' })}
+                className={`pptx-btn ${missingFonts.length > 0 ? 'is-warn' : ''}`}
+                aria-pressed={inspectorTab === 'fonts'}
+                onClick={() => toggleInspector('fonts')}
+                title={tr(language, { ro: 'Fonturi prezentare', en: 'Presentation fonts', it: 'Font presentazione' })}
               >
-                <Type size={14} />
+                {missingFonts.length > 0 ? <AlertTriangle size={14} /> : <Type size={14} />}
                 <span>
                   {tr(language, { ro: 'Fonturi', en: 'Fonts', it: 'Font' })}
                   {missingFonts.length > 0 ? ` (${missingFonts.length})` : ''}
@@ -640,82 +851,69 @@ export function PptxViewerModal({
 
             <button
               type="button"
-              className={`drawer-chip-btn ${laserMode !== 'off' ? 'accent' : ''}`}
-              onClick={() => setLaserMode((m) => (m === 'off' ? 'red' : m === 'red' ? 'cyan' : 'off'))}
+              className="pptx-btn"
+              aria-pressed={laserMode !== 'off'}
+              onClick={() => {
+                setLaserMode((m) => (m === 'off' ? 'red' : m === 'red' ? 'cyan' : 'off'));
+                setLaserPos(null);
+              }}
               title={tr(language, { ro: 'Laser Pointer (L)', en: 'Laser Pointer (L)', it: 'Puntatore laser (L)' })}
             >
               <Crosshair size={14} />
-              <span>{laserMode === 'off' ? 'Laser' : laserMode === 'red' ? 'Red' : 'Cyan'}</span>
+              <span>{laserMode === 'off' ? 'Laser' : laserMode === 'red' ? 'Laser · Red' : 'Laser · Cyan'}</span>
             </button>
 
             <button
               type="button"
-              className={`drawer-chip-btn ${presenterRunning ? 'accent' : ''}`}
-              onClick={() => setPresenterRunning((r) => !r)}
-              onDoubleClick={() => {
-                setPresenterRunning(false);
-                setPresenterSec(0);
-              }}
-              title={tr(language, {
-                ro: 'Cronometru prezentare (dublu-click = reset)',
-                en: 'Presenter timer (double-click to reset)',
-                it: 'Timer presentazione (doppio clic = reset)',
-              })}
-            >
-              <Clock size={13} />
-              <span style={{ fontFamily: 'var(--font-mono)' }}>{fmtPresenterClock(presenterSec)}</span>
-            </button>
-
-            <button
-              type="button"
-              className="drawer-chip-btn"
+              className="pptx-btn is-icon"
               disabled={exportingPng || !activeSlide}
               onClick={() => void handleExportSlidePng()}
               title={tr(language, { ro: 'Exportă slide ca PNG', en: 'Export slide as PNG', it: 'Esporta slide come PNG' })}
+              aria-label={tr(language, { ro: 'Exportă slide ca PNG', en: 'Export slide as PNG', it: 'Esporta slide come PNG' })}
             >
               <Camera size={14} />
             </button>
 
             <button
               type="button"
-              className={`drawer-chip-btn ${autoPlaySec > 0 ? 'accent' : ''}`}
-              onClick={() =>
-                setAutoPlaySec((prev) => (prev === 0 ? 5 : prev === 5 ? 10 : prev === 10 ? 15 : 0))
-              }
-              title={tr(language, { ro: 'Prezentare automată', en: 'Auto-play slideshow', it: 'Presentazione automatica' })}
-            >
-              {autoPlaySec > 0 ? <Square size={12} /> : <Play size={13} />}
-              <span>{autoPlaySec > 0 ? `${autoPlaySec}s` : 'Auto'}</span>
-            </button>
-
-            <button
-              type="button"
-              className="drawer-chip-btn"
-              onClick={() => {
-                const el = shellRef.current;
-                if (!el) return;
-                if (document.fullscreenElement) {
-                  void document.exitFullscreen().catch(() => {});
-                } else {
-                  void el.requestFullscreen?.().catch(() => {});
-                }
-              }}
-              title="Fullscreen (F)"
-            >
-              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-            </button>
-
-            <button
-              type="button"
-              className="drawer-chip-btn"
+              className="pptx-btn is-icon"
               onClick={onOpenAnother}
               title={tr(language, { ro: 'Deschide altă prezentare', en: 'Open another .pptx', it: 'Apri un’altra presentazione' })}
+              aria-label={tr(language, { ro: 'Deschide altă prezentare', en: 'Open another .pptx', it: 'Apri un’altra presentazione' })}
             >
               <FolderOpen size={14} />
             </button>
 
-            <button type="button" className="drawer-chip-btn" onClick={onClose} title="Esc">
-              <X size={15} />
+            {onToggleInterfaceMode && (
+              <button
+                type="button"
+                className="pptx-btn is-outline"
+                onClick={onToggleInterfaceMode}
+                title={tr(language, { ro: 'Comută între Pure și Classic', en: 'Switch Pure / Classic', it: 'Cambia tra Pure e Classic' })}
+              >
+                {interfaceMode === 'pure' ? 'Pure' : 'Classic'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="pptx-btn is-primary"
+              disabled={!activeSlide}
+              onClick={enterPresentMode}
+              title={tr(language, { ro: 'Mod Prezentare (F)', en: 'Present (F)', it: 'Presenta (F)' })}
+            >
+              <Play size={13} fill="currentColor" />
+              <span>{tr(language, { ro: 'Prezintă', en: 'Present', it: 'Presenta' })}</span>
+            </button>
+
+            <button
+              type="button"
+              className="pptx-btn is-icon"
+              onClick={onClose}
+              title={tr(language, { ro: 'Închide (Esc)', en: 'Close (Esc)', it: 'Chiudi (Esc)' })}
+              aria-label={tr(language, { ro: 'Închide', en: 'Close', it: 'Chiudi' })}
+            >
+              <X size={16} />
             </button>
           </div>
         </header>
@@ -732,212 +930,395 @@ export function PptxViewerModal({
           }}
         />
 
-        {fontLoaderEnabled && missingFonts.length > 0 && (
-          <div className="pptx-font-warning" role="status">
-            <div className="pptx-font-warn-text">
-              <AlertTriangle size={15} />
-              <span>
-                {tr(language, {
-                  ro: `Lipsesc ${missingFonts.length} fonturi: `,
-                  en: `Missing ${missingFonts.length} fonts: `,
-                  it: `Mancano ${missingFonts.length} font: `,
-                })}
-                <strong>{missingFonts.slice(0, 5).join(', ')}</strong>
-                {missingFonts.length > 5 ? ` +${missingFonts.length - 5}` : ''}
-              </span>
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-              <button
-                type="button"
-                className="drawer-chip-btn accent"
-                onClick={() => {
-                  setFontTargetFamily(missingFonts.length === 1 ? missingFonts[0] : null);
-                  fontInputRef.current?.click();
-                }}
-              >
-                <Upload size={13} />
-                <span>{tr(language, { ro: 'Încarcă fonturi', en: 'Load fonts', it: 'Carica font' })}</span>
-              </button>
-              <button type="button" className="drawer-chip-btn" onClick={() => setShowFontPanel((v) => !v)}>
-                {tr(language, { ro: 'Detalii', en: 'Details', it: 'Dettagli' })}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {fontLoaderEnabled && showFontPanel && (
-          <div className="pptx-font-drawer">
-            <div className="pptx-font-drawer-head">
-              <div>
-                <strong>{tr(language, { ro: 'Presentation Font Loader', en: 'Presentation Font Loader', it: 'Presentation Font Loader' })}</strong>
-                <span style={{ marginLeft: 8, color: 'var(--text-dim)', fontSize: 11.5 }}>
-                  .ttf · .otf · .woff · .woff2
-                </span>
-              </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button
-                  type="button"
-                  className="drawer-chip-btn accent"
-                  onClick={() => {
-                    setFontTargetFamily(null);
-                    fontInputRef.current?.click();
-                  }}
-                >
-                  <Upload size={13} />
-                  <span>{tr(language, { ro: '+ Adaugă font manual', en: '+ Load font file', it: '+ Carica font' })}</span>
-                </button>
-                <button type="button" className="drawer-chip-btn" onClick={() => setShowFontPanel(false)}>
-                  <X size={13} />
-                </button>
-              </div>
-            </div>
-
-            {fontStatusMsg && <div className="pptx-font-status">{fontStatusMsg}</div>}
-
-            {parsed && parsed.usedFonts.length > 0 && (
-              <div className="pptx-font-list">
-                {parsed.usedFonts.map((fam) => {
-                  const isMissing = missingFonts.includes(fam);
-                  return (
-                    <div key={fam} className={`pptx-font-chip ${isMissing ? 'is-missing' : 'is-ok'}`}>
-                      {isMissing ? <AlertTriangle size={12} /> : <CheckCircle2 size={12} />}
-                      <span>{fam}</span>
-                      {isMissing && (
-                        <button
-                          type="button"
-                          className="pptx-font-bind-btn"
-                          onClick={() => {
-                            setFontTargetFamily(fam);
-                            fontInputRef.current?.click();
-                          }}
-                        >
-                          + {tr(language, { ro: 'Încarcă', en: 'Load', it: 'Carica' })}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {customFonts.length > 0 && (
-              <div className="pptx-custom-fonts">
-                <span className="pptx-notes-label">
-                  {tr(language, { ro: 'FONTURI ÎNCĂRCATE MANUAL', en: 'MANUALLY LOADED FONTS', it: 'FONT CARICATI MANUALMENTE' })}
-                </span>
-                <div className="pptx-font-list">
-                  {customFonts.map((cf) => (
-                    <div key={cf.id} className="pptx-font-chip is-ok">
-                      <span>{cf.family}</span>
-                      <small style={{ opacity: 0.65 }}>{cf.fileName}</small>
-                      <button
-                        type="button"
-                        className="pptx-font-del-btn"
-                        title="Remove"
-                        onClick={() => {
-                          void removeCustomFont(cf.id).then(() => setFontRevision((r) => r + 1));
-                        }}
-                      >
-                        <Trash2 size={11} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="pptx-workspace">
-          {showSidebar && parsed && parsed.slides.length > 0 && (
-            <aside className="pptx-sidebar">
-              {parsed.slides.map((s) => (
-                <button
-                  key={s.index}
-                  type="button"
-                  className={`pptx-thumb-item ${s.index === slideIndex ? 'is-active' : ''}`}
-                  onClick={() => setSlideIndex(s.index)}
-                >
-                  <span className="pptx-thumb-num">{s.index + 1}</span>
-                  <div className="pptx-thumb-frame">
-                    <SlideCanvas slide={s} widthPt={parsed.widthPt} heightPt={parsed.heightPt} mini />
-                  </div>
-                </button>
-              ))}
-            </aside>
-          )}
-
-          <main
-            className={`pptx-stage ${laserMode !== 'off' ? 'has-laser' : ''}`}
-            onMouseMove={(e) => {
-              if (laserMode === 'off') return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              setLaserPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-            }}
-            onMouseLeave={() => setLaserPos(null)}
+        {/* 3-Column Workspace: Left Rail | Central Stage | Right Contextual Inspector */}
+        <div
+          className={[
+            'pptx-workspace',
+            !showSidebar ? 'no-rail' : '',
+            inspectorTab ? 'has-inspector' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          {/* Left Retractable Thumbnail Rail */}
+          <aside
+            className="pptx-rail"
+            aria-label={tr(language, { ro: 'Diapozitive', en: 'Slides', it: 'Diapositive' })}
           >
-            {laserMode !== 'off' && laserPos && (
-              <div
-                className={`pptx-laser-dot is-${laserMode}`}
-                style={{ left: `${laserPos.x}px`, top: `${laserPos.y}px` }}
-                aria-hidden="true"
-              />
-            )}
-            {loading && (
-              <div className="pptx-empty">
-                {tr(language, { ro: 'Se încarcă prezentarea…', en: 'Loading presentation…', it: 'Caricamento presentazione…' })}
-              </div>
-            )}
-            {!loading && error && <div className="pptx-empty">{error}</div>}
-            {!loading && !error && activeSlide && parsed && (
-              <div className="pptx-stage-wrap" key={`slide-${slideIndex}-f${fontRevision}`}>
-                <SlideCanvas slide={activeSlide} widthPt={parsed.widthPt} heightPt={parsed.heightPt} />
-              </div>
-            )}
+            <div className="pptx-rail-head">
+              <strong>{tr(language, { ro: 'Diapozitive', en: 'Slides', it: 'Diapositive' })}</strong>
+              <span className="pptx-count">{String(totalSlides).padStart(2, '0')}</span>
+            </div>
+            <div className="pptx-thumb-list">
+              {parsed?.slides.map((s) => (
+                <LazyThumbItem
+                  key={s.index}
+                  slide={s}
+                  widthPt={parsed.widthPt}
+                  heightPt={parsed.heightPt}
+                  active={s.index === slideIndex}
+                  fontRevision={fontRevision}
+                  onSelect={setSlideIndex}
+                />
+              ))}
+            </div>
+          </aside>
 
-            {totalSlides > 1 && (
-              <div className="pptx-nav-overlay">
+          {/* Central Neutral Stage */}
+          <section className="pptx-stage">
+            <div className="pptx-stage-meta">
+              <span>
+                <strong>
+                  {tr(language, { ro: 'Diapozitiv', en: 'Slide', it: 'Diapositiva' })}{' '}
+                  {totalSlides > 0 ? slideIndex + 1 : 0}
+                </strong>
+                {activeSlide?.notes ? ` · ${tr(language, { ro: 'Are notițe', en: 'Has notes', it: 'Con note' })}` : ''}
+              </span>
+              {parsed && <strong>{formatAspectLabel(parsed.widthPt, parsed.heightPt)}</strong>}
+            </div>
+
+            <div className="pptx-viewport">
+              {loading && (
+                <div className="pptx-empty">
+                  {tr(language, {
+                    ro: 'Se încarcă prezentarea…',
+                    en: 'Loading presentation…',
+                    it: 'Caricamento presentazione…',
+                  })}
+                </div>
+              )}
+              {!loading && error && (
+                <div className="pptx-empty" role="alert">
+                  {error}
+                </div>
+              )}
+              {!loading && !error && activeSlide && parsed && (
+                <div
+                  className={[
+                    'pptx-stage-wrap',
+                    zoomMode !== 'fit' ? 'is-zoomed' : '',
+                    laserMode !== 'off' ? 'has-laser' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  key={`slide-${slideIndex}-f${fontRevision}`}
+                  onPointerMove={(e) => {
+                    if (laserMode === 'off') return;
+                    const surface = e.currentTarget.querySelector('.pptx-slide-surface');
+                    const rect = (surface || e.currentTarget).getBoundingClientRect();
+                    const hostRect = e.currentTarget.getBoundingClientRect();
+                    if (
+                      e.clientX >= rect.left &&
+                      e.clientX <= rect.right &&
+                      e.clientY >= rect.top &&
+                      e.clientY <= rect.bottom
+                    ) {
+                      setLaserPos({ x: e.clientX - hostRect.left, y: e.clientY - hostRect.top });
+                    } else {
+                      setLaserPos(null);
+                    }
+                  }}
+                  onPointerLeave={() => setLaserPos(null)}
+                >
+                  <SlideCanvas
+                    slide={activeSlide}
+                    widthPt={parsed.widthPt}
+                    heightPt={parsed.heightPt}
+                    zoom={numericZoom}
+                  />
+                  {laserMode !== 'off' && laserPos && (
+                    <div
+                      className={`pptx-laser-dot is-${laserMode}`}
+                      style={{ left: `${laserPos.x}px`, top: `${laserPos.y}px` }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Integrated Bottom Dock */}
+            <div className="pptx-dock" onFocus={presentMode ? bumpPresentDock : undefined}>
+              <div className="pptx-dock-left">
                 <button
                   type="button"
-                  className="pptx-nav-btn"
+                  className="pptx-btn"
+                  aria-pressed={autoPlaySec > 0}
+                  disabled={totalSlides <= 1}
+                  onClick={() => {
+                    if (autoPlaySec === 0 && slideIndex >= totalSlides - 1) setSlideIndex(0);
+                    setAutoPlaySec((prev) => (prev === 0 ? 5 : prev === 5 ? 10 : prev === 10 ? 15 : 0));
+                  }}
+                  title={tr(language, {
+                    ro: 'Redare automată (5s / 10s / 15s / Oprit)',
+                    en: 'Auto-advance (5s / 10s / 15s / Off)',
+                    it: 'Avanzamento automatico (5s / 10s / 15s / Off)',
+                  })}
+                >
+                  {autoPlaySec > 0 ? <Square size={12} /> : <Play size={13} />}
+                  <span>{autoPlaySec > 0 ? `Auto · ${autoPlaySec}s` : 'Auto'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="pptx-btn"
+                  aria-pressed={presenterRunning}
+                  onClick={() => setPresenterRunning((r) => !r)}
+                  onDoubleClick={() => {
+                    setPresenterRunning(false);
+                    setPresenterSec(0);
+                  }}
+                  title={tr(language, {
+                    ro: 'Cronometru prezentare (dublu-click = reset)',
+                    en: 'Presenter timer (double-click to reset)',
+                    it: 'Timer presentazione (doppio clic = reset)',
+                  })}
+                >
+                  <Clock size={13} />
+                  <span className="pptx-count">{fmtPresenterClock(presenterSec)}</span>
+                </button>
+              </div>
+
+              <div className="pptx-nav-group">
+                <button
+                  type="button"
+                  className="pptx-btn is-icon"
                   disabled={slideIndex <= 0}
                   onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
-                  aria-label="Previous slide"
+                  title={tr(language, { ro: 'Diapozitiv anterior (←)', en: 'Previous slide (←)', it: 'Diapositiva precedente (←)' })}
+                  aria-label={tr(language, { ro: 'Diapozitiv anterior', en: 'Previous slide', it: 'Diapositiva precedente' })}
                 >
-                  <ChevronLeft size={18} />
+                  <ChevronLeft size={16} />
                 </button>
-                <span className="pptx-nav-pill">
-                  {slideIndex + 1} / {totalSlides}
-                </span>
+                <input
+                  type="number"
+                  className="pptx-jump-input"
+                  min={1}
+                  max={Math.max(1, totalSlides)}
+                  value={jumpText}
+                  aria-label={tr(language, { ro: 'Salt la diapozitiv', en: 'Jump to slide', it: 'Vai alla diapositiva' })}
+                  onChange={(e) => setJumpText(e.target.value)}
+                  onBlur={() => commitJump(jumpText)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      commitJump(jumpText);
+                      (e.target as HTMLInputElement).blur();
+                    }
+                  }}
+                />
+                <span className="pptx-count">/ {totalSlides}</span>
                 <button
                   type="button"
-                  className="pptx-nav-btn"
+                  className="pptx-btn is-icon"
                   disabled={slideIndex >= totalSlides - 1}
                   onClick={() => setSlideIndex((i) => Math.min(totalSlides - 1, i + 1))}
-                  aria-label="Next slide"
+                  title={tr(language, { ro: 'Diapozitiv următor (→)', en: 'Next slide (→)', it: 'Diapositiva successiva (→)' })}
+                  aria-label={tr(language, { ro: 'Diapozitiv următor', en: 'Next slide', it: 'Diapositiva successiva' })}
                 >
-                  <ChevronRight size={18} />
+                  <ChevronRight size={16} />
                 </button>
               </div>
-            )}
-          </main>
+
+              <div className="pptx-dock-right">
+                {!presentMode ? (
+                  <select
+                    className="pptx-select"
+                    value={zoomMode}
+                    onChange={(e) => setZoomMode(e.target.value as 'fit' | '0.75' | '1' | '1.25')}
+                    aria-label="Zoom"
+                  >
+                    <option value="fit">{tr(language, { ro: 'Potrivit', en: 'Fit', it: 'Adatta' })}</option>
+                    <option value="0.75">75%</option>
+                    <option value="1">100%</option>
+                    <option value="1.25">125%</option>
+                  </select>
+                ) : (
+                  <button type="button" className="pptx-btn is-outline" onClick={exitPresentMode}>
+                    {tr(language, { ro: 'Ieși', en: 'Exit', it: 'Esci' })}
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Single Right Contextual Inspector (Notes OR Fonts) */}
+          <aside
+            className="pptx-inspector"
+            aria-label={tr(language, { ro: 'Panou contextual', en: 'Contextual inspector', it: 'Pannello contestuale' })}
+            aria-hidden={!inspectorTab}
+          >
+            <div className="pptx-inspector-head">
+              <strong>
+                {inspectorTab === 'notes'
+                  ? `${tr(language, { ro: 'Note', en: 'Notes', it: 'Note' })} · ${slideIndex + 1}`
+                  : tr(language, { ro: 'Fonturi prezentare', en: 'Presentation fonts', it: 'Font presentazione' })}
+              </strong>
+              <button
+                type="button"
+                className="pptx-btn is-icon"
+                onClick={() => setInspectorTab(null)}
+                aria-label={tr(language, { ro: 'Închide panoul', en: 'Close panel', it: 'Chiudi pannello' })}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="pptx-inspector-body">
+              {inspectorTab === 'notes' && (
+                <>
+                  {activeSlide?.notes ? (
+                    <p className="pptx-note-quote">{activeSlide.notes}</p>
+                  ) : (
+                    <p className="pptx-inspector-muted">
+                      {tr(language, {
+                        ro: 'Nicio notiță de vorbitor pe acest diapozitiv.',
+                        en: 'No speaker notes on this slide.',
+                        it: 'Nessuna nota del relatore su questa diapositiva.',
+                      })}
+                    </p>
+                  )}
+                </>
+              )}
+
+              {inspectorTab === 'fonts' && (
+                <>
+                  <p className="pptx-inspector-muted">
+                    {missingFonts.length > 0
+                      ? tr(language, {
+                          ro: `${missingFonts.length} fonturi din prezentare nu sunt instalate în sistem. Browserul aplică substituție tehnică până la încărcarea locală.`,
+                          en: `${missingFonts.length} presentation fonts are missing on this system. Technical fallback is active until loaded locally.`,
+                          it: `${missingFonts.length} font della presentazione mancano sul sistema. È attivo il fallback tecnico fino al caricamento locale.`,
+                        })
+                      : tr(language, {
+                          ro: 'Toate fonturile detectate în această prezentare sunt disponibile.',
+                          en: 'All fonts detected in this presentation are available.',
+                          it: 'Tutti i font rilevati in questa presentazione sono disponibili.',
+                        })}
+                  </p>
+
+                  <button
+                    type="button"
+                    className="pptx-btn is-outline"
+                    onClick={() => {
+                      setFontTargetFamily(missingFonts.length === 1 ? missingFonts[0] : null);
+                      fontInputRef.current?.click();
+                    }}
+                  >
+                    <Upload size={13} />
+                    <span>
+                      {tr(language, {
+                        ro: 'Încarcă font local (.ttf / .otf / .woff2)',
+                        en: 'Load local font (.ttf / .otf / .woff2)',
+                        it: 'Carica font locale (.ttf / .otf / .woff2)',
+                      })}
+                    </span>
+                  </button>
+
+                  {fontStatusMsg && <div className="pptx-font-status">{fontStatusMsg}</div>}
+
+                  {parsed && parsed.usedFonts.length > 0 ? (
+                    parsed.usedFonts.map((fam) => {
+                      const isMissing = missingFonts.includes(fam);
+                      const slidesList = fontAffectedSlides.get(fam) ?? [];
+                      return (
+                        <div key={fam} className="pptx-font-card">
+                          <div className="pptx-font-card-head">
+                            <strong title={fam}>{fam}</strong>
+                            <span className={`pptx-font-badge ${isMissing ? 'is-missing' : 'is-ok'}`}>
+                              {isMissing
+                                ? tr(language, { ro: 'Lipsește', en: 'Missing', it: 'Mancante' })
+                                : tr(language, { ro: 'Disponibil', en: 'Available', it: 'Disponibile' })}
+                            </span>
+                          </div>
+                          {slidesList.length > 0 && (
+                            <p className="pptx-inspector-muted">
+                              {tr(language, { ro: 'Diapozitive:', en: 'Slides:', it: 'Diapositive:' })}{' '}
+                              {slidesList.slice(0, 8).join(', ')}
+                              {slidesList.length > 8 ? ` +${slidesList.length - 8}` : ''}
+                            </p>
+                          )}
+                          {isMissing && (
+                            <>
+                              <p className="pptx-inspector-muted">
+                                {tr(language, {
+                                  ro: 'Substituție tehnică: sans-serif sistem',
+                                  en: 'Technical fallback: system sans-serif',
+                                  it: 'Sostituzione tecnica: sans-serif di sistema',
+                                })}
+                              </p>
+                              <button
+                                type="button"
+                                className="pptx-btn is-outline"
+                                onClick={() => {
+                                  setFontTargetFamily(fam);
+                                  fontInputRef.current?.click();
+                                }}
+                              >
+                                <Upload size={12} />
+                                <span>
+                                  {tr(language, { ro: 'Încarcă fișier font', en: 'Load font file', it: 'Carica file font' })}
+                                </span>
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <p className="pptx-inspector-muted">
+                      {tr(language, {
+                        ro: 'Prezentarea nu declară familii de fonturi personalizate.',
+                        en: 'This presentation declares no custom font families.',
+                        it: 'Questa presentazione non dichiara famiglie di font personalizzate.',
+                      })}
+                    </p>
+                  )}
+
+                  {customFonts.length > 0 && (
+                    <>
+                      <strong style={{ fontSize: 12, marginTop: 4 }}>
+                        {tr(language, {
+                          ro: 'Fonturi încărcate local',
+                          en: 'Locally loaded fonts',
+                          it: 'Font caricati localmente',
+                        })}
+                      </strong>
+                      {customFonts.map((cf) => (
+                        <div key={cf.id} className="pptx-font-card">
+                          <div className="pptx-font-card-head">
+                            <strong title={cf.family}>{cf.family}</strong>
+                            <button
+                              type="button"
+                              className="pptx-btn is-icon"
+                              title={tr(language, { ro: 'Elimină', en: 'Remove', it: 'Rimuovi' })}
+                              onClick={() => {
+                                void removeCustomFont(cf.id).then(() => setFontRevision((r) => r + 1));
+                              }}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                          <p className="pptx-inspector-muted">{cf.fileName}</p>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </aside>
         </div>
 
-        {showNotes && activeSlide && (
-          <footer className="pptx-notes-bar">
-            <div className="pptx-notes-label">
-              {tr(language, { ro: 'NOTIȚE VORBITOR', en: 'SPEAKER NOTES', it: 'NOTE RELATORE' })} · #{slideIndex + 1}
-            </div>
-            <div className="pptx-notes-body">
-              {activeSlide.notes ||
-                tr(language, {
-                  ro: 'Nicio notiță pentru acest slide.',
-                  en: 'No speaker notes on this slide.',
-                  it: 'Nessuna nota per questa diapositiva.',
-                })}
-            </div>
-          </footer>
-        )}
+        <footer className="pptx-footer">
+          <span>
+            {tr(language, {
+              ro: '← → Navigare · F Prezentare · N Note · L Laser · Esc Ieșire',
+              en: '← → Navigate · F Present · N Notes · L Laser · Esc Exit',
+              it: '← → Naviga · F Presenta · N Note · L Laser · Esc Esci',
+            })}
+          </span>
+          <span>Sapira Presentation Viewer</span>
+        </footer>
       </div>
     </div>
   );

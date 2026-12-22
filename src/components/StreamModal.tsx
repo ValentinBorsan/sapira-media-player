@@ -1,38 +1,62 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   BookmarkPlus,
+  Check,
+  ChevronDown,
   ClipboardPaste,
   Copy,
   ExternalLink,
   Film,
+  FolderPlus,
   Globe,
+  Heart,
+  History,
+  Layers,
   Loader2,
-  Music2,
+  MoreHorizontal,
+  Pencil,
   Play,
+  Plus,
   Radio,
+  RotateCcw,
   Scissors,
   Search,
+  SlidersHorizontal,
   Star,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { MediaKind } from '../types/media';
 import { type SapiraLanguage, tr } from '../utils/i18n';
 import {
+  clearRecentRadios,
   CURATED_PUBLIC_STATIONS,
   DEFAULT_RADIO_COUNTRIES,
   fetchRadioCountries,
-  type CuratedPublicStation,
   getCuratedSubtitle,
   loadFavoriteStreams,
+  loadRadioCollections,
+  loadRadioFilterPrefs,
+  loadRecentRadios,
+  moveFavoriteStream,
+  recordRecentRadio,
+  removeRecentRadio,
+  resolveCuratedStationStreams,
+  saveRadioCollections,
+  saveRadioFilterPrefs,
+  toggleFavoriteStream,
+  type CuratedPublicStation,
+  type RadioCollection,
   type RadioGenreFilter,
   type RadioStationItem,
-  toggleFavoriteStream,
 } from '../utils/radioBrowser';
 import { AUDIO_SOURCE_ADAPTERS } from '../plugins/sourceRegistry';
 import {
   loadRadioSlots,
-  type RadioQuickSlot,
   saveRadioSlots,
+  type RadioQuickSlot,
 } from '../utils/bookmarksAndClips';
 
 export interface StreamLaunchOptions {
@@ -49,11 +73,21 @@ export interface StreamLaunchOptions {
   artist?: string;
   coverUrl?: string;
   forceHls?: boolean;
-  source?: 'jamendo' | 'podcast' | 'openverse';
+  source?: 'jamendo' | 'podcast' | 'audiobook' | 'openverse';
   licenseUrl?: string;
   licenseType?: string;
   pageUrl?: string;
+  showTitle?: string;
+  description?: string;
+  publishedAt?: number;
+  narrator?: string;
+  bookId?: string;
+  chapterIndex?: number;
+  chapterCount?: number;
+  bookTotalDurationSec?: number;
 }
+
+export type StreamTab = 'radio' | 'favorites' | 'presets' | 'recent' | 'collections' | 'url';
 
 interface StreamModalProps {
   open: boolean;
@@ -65,8 +99,6 @@ interface StreamModalProps {
   onOpenJamendo: () => void;
   initialTab?: StreamTab;
 }
-
-export type StreamTab = 'url' | 'radio' | 'favorites';
 
 interface VerifiedStreamPreset {
   title: string;
@@ -130,18 +162,37 @@ async function writeClipboard(text: string): Promise<void> {
   await navigator.clipboard.writeText(text);
 }
 
+function curatedToStation(spec: CuratedPublicStation, language: SapiraLanguage): RadioStationItem {
+  return {
+    id: spec.id,
+    name: spec.name,
+    url: spec.streams[0] || '',
+    fallbacks: spec.streams.slice(1),
+    country: spec.country,
+    tags: getCuratedSubtitle(spec, language),
+    codec: spec.badge,
+    bitrate: 0,
+    homepage: spec.homepage,
+    kind: 'audio',
+  };
+}
+
 export function StreamModal({
   open,
-  language = 'en',
+  language = 'ro',
   activeStreamUrl = null,
   activeStation = null,
   onClose,
   onSubmit,
-  onOpenJamendo,
   initialTab = 'radio',
 }: StreamModalProps) {
   const isWindowsStore = Boolean(window.sapira?.isWindowsStore);
+  const defaultCountry = language === 'it' ? 'IT' : 'RO';
+  const initialPrefs = useMemo(() => loadRadioFilterPrefs(defaultCountry), [defaultCountry]);
+
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const urlInputRef = useRef<HTMLInputElement | null>(null);
+
   const [tab, setTab] = useState<StreamTab>(initialTab);
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
@@ -150,100 +201,76 @@ export function StreamModal({
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [hasYtDlp, setHasYtDlp] = useState<boolean | null>(null);
 
-  const [radioPreset, setRadioPreset] = useState<RadioGenreFilter>('top');
-  const [countryCode, setCountryCode] = useState(() => (language === 'it' ? 'IT' : 'RO'));
+  // Android-adapted Radio Hub state
+  const [query, setQuery] = useState('');
+  const [countryCode, setCountryCode] = useState(initialPrefs.country);
+  const [genre, setGenre] = useState<RadioGenreFilter>(initialPrefs.genre);
+  const [languageFilter, setLanguageFilter] = useState(initialPrefs.languageFilter);
+  const [alphabetical, setAlphabetical] = useState(initialPrefs.alphabetical);
+  const [favoritesOnly, setFavoritesOnly] = useState(initialPrefs.favoritesOnly);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
   const [countryCodes, setCountryCodes] = useState(DEFAULT_RADIO_COUNTRIES);
   const [countryDirectoryLoaded, setCountryDirectoryLoaded] = useState(false);
-  const [radioError, setRadioError] = useState(false);
-  const [radioRetry, setRadioRetry] = useState(0);
-  const [radioQuery, setRadioQuery] = useState('');
+  const [countryPickerOpen, setCountryPickerOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
+
   const [stations, setStations] = useState<RadioStationItem[]>([]);
   const [radioLoading, setRadioLoading] = useState(true);
-  const [resolvingPresetId, setResolvingPresetId] = useState<string | null>(null);
-  const modalRef = useRef<HTMLDivElement | null>(null);
+  const [radioError, setRadioError] = useState(false);
+  const [radioRetry, setRadioRetry] = useState(0);
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
 
-  // Keyboard & TV Remote D-Pad navigation across Radio stations and tabs
+  // Persisted Favorites, Presets (1-6), Recents, Collections
+  const [favorites, setFavorites] = useState<RadioStationItem[]>(() => loadFavoriteStreams());
+  const [quickSlots, setQuickSlots] = useState<Array<RadioQuickSlot | null>>(() => loadRadioSlots());
+  const [recentRadios, setRecentRadios] = useState<RadioStationItem[]>(() => loadRecentRadios());
+  const [collections, setCollections] = useState<RadioCollection[]>(() => loadRadioCollections());
+
+  // Popovers & secondary actions
+  const [actionStation, setActionStation] = useState<RadioStationItem | null>(null);
+  const [assigningPresetIdx, setAssigningPresetIdx] = useState<number | null>(null);
+  const [collectionTarget, setCollectionTarget] = useState<RadioStationItem | null>(null);
+  const [newCollectionName, setNewCollectionName] = useState('');
+  const [editingCollectionId, setEditingCollectionId] = useState<string | null>(null);
+  const [editingCollectionName, setEditingCollectionName] = useState('');
+  const [brokenLogos, setBrokenLogos] = useState<Record<string, boolean>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    saveRadioFilterPrefs({ country: countryCode, genre, languageFilter, alphabetical, favoritesOnly });
+  }, [countryCode, genre, languageFilter, alphabetical, favoritesOnly]);
+
+  useEffect(() => {
+    if (open && !isWindowsStore && window.sapira) {
+      window.sapira.checkYtDlp().then(setHasYtDlp).catch(() => setHasYtDlp(false));
+    }
+  }, [open, isWindowsStore]);
+
+  // Escape & Arrow navigation
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        onClose();
-        return;
-      }
-      const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
-      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
-
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        const root = modalRef.current;
-        if (!root) return;
-        const items = Array.from(root.querySelectorAll<HTMLElement>('[data-radio-nav="1"]'));
-        if (items.length === 0) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const curIdx = items.findIndex((el) => el === document.activeElement);
-        const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
-        const nextIdx = curIdx < 0 ? 0 : (curIdx + step + items.length) % items.length;
-        const target = items[nextIdx];
-        if (target) {
-          target.focus({ preventScroll: false });
-          target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        }
-      } else if (e.key === 'Enter') {
-        const el = document.activeElement as HTMLElement | null;
-        if (el && el.dataset.radioNav === '1') {
-          e.preventDefault();
-          e.stopPropagation();
-          el.click();
-        }
+        if (countryPickerOpen) setCountryPickerOpen(false);
+        else if (actionStation) setActionStation(null);
+        else if (assigningPresetIdx !== null) setAssigningPresetIdx(null);
+        else if (collectionTarget) setCollectionTarget(null);
+        else onClose();
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [open, onClose]);
-  const [favorites, setFavorites] = useState<RadioStationItem[]>(() => loadFavoriteStreams());
-  const [quickSlots, setQuickSlots] = useState<Array<RadioQuickSlot | null>>(() => loadRadioSlots());
-  const [assigningSlot, setAssigningSlot] = useState<RadioQuickSlot | null>(null);
-
-  const saveStationToNextSlot = (item: RadioQuickSlot) => {
-    const existingIdx = quickSlots.findIndex((s) => s?.url === item.url);
-    if (existingIdx >= 0) return;
-    const emptyIdx = quickSlots.findIndex((s) => !s);
-    const targetIdx = emptyIdx >= 0 ? emptyIdx : 5;
-    const next = [...quickSlots];
-    next[targetIdx] = item;
-    setQuickSlots(next);
-    saveRadioSlots(next);
-  };
-
-  const radioPresets: Array<{ id: RadioGenreFilter; label: string }> = useMemo(
-    () => [
-      { id: 'top', label: tr(language, { ro: 'Toate', en: 'All', it: 'Tutti' }) },
-      { id: 'news', label: tr(language, { ro: 'Știri & Public', en: 'Public & News', it: 'Pubbliche & News' }) },
-      { id: 'pop', label: 'Pop & Hits' },
-      { id: 'rock', label: 'Rock & Indie' },
-      { id: 'jazz', label: 'Jazz' },
-      { id: 'classical', label: tr(language, { ro: 'Clasică', en: 'Classical', it: 'Classica' }) },
-      { id: 'dance', label: 'Dance & Club' },
-      { id: 'chill', label: 'Chill & Ambient' },
-      { id: 'synthwave', label: 'Synthwave' },
-    ],
-    [language]
-  );
-
-  useEffect(() => {
-    if (!open) return;
-    setResolveError(null);
-    setAssigningSlot(null);
-    if (window.sapira && !isWindowsStore) {
-      window.sapira.checkYtDlp().then(setHasYtDlp).catch(() => setHasYtDlp(false));
-    }
-  }, [open, isWindowsStore]);
+  }, [open, onClose, countryPickerOpen, actionStation, assigningPresetIdx, collectionTarget]);
 
   const countryNames = useMemo(() => new Intl.DisplayNames([language], { type: 'region' }), [language]);
   const priorityCodes = useMemo(
-    () => (language === 'it' ? ['IT', 'RO', 'CH', 'FR', 'GB', 'DE', 'ES', 'US'] : ['RO', 'MD', 'IT', 'GB', 'FR', 'DE', 'ES', 'CH', 'US']),
+    () =>
+      language === 'it'
+        ? ['IT', 'RO', 'CH', 'FR', 'GB', 'DE', 'ES', 'US']
+        : ['RO', 'MD', 'IT', 'GB', 'FR', 'DE', 'ES', 'CH', 'US'],
     [language]
   );
 
@@ -261,8 +288,16 @@ export function StreamModal({
     });
   }, [countryCodes, countryNames, language, priorityCodes]);
 
+  const filteredCountries = useMemo(() => {
+    const q = countrySearch.trim().toLowerCase();
+    if (!q) return countries;
+    return countries.filter(
+      (c) => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
+    );
+  }, [countries, countrySearch]);
+
   useEffect(() => {
-    if (!open || tab !== 'radio' || countryDirectoryLoaded) return;
+    if (!open || (tab !== 'radio' && tab !== 'presets') || countryDirectoryLoaded) return;
     const controller = new AbortController();
     void fetchRadioCountries(controller.signal).then((codes) => {
       if (controller.signal.aborted) return;
@@ -273,14 +308,14 @@ export function StreamModal({
   }, [open, tab, countryDirectoryLoaded, radioRetry]);
 
   useEffect(() => {
-    if (!open || tab !== 'radio') return;
+    if (!open || (tab !== 'radio' && tab !== 'presets')) return;
     const controller = new AbortController();
-    const query = radioQuery.trim();
+    const q = query.trim();
     const timer = window.setTimeout(async () => {
       setRadioLoading(true);
       const res = await AUDIO_SOURCE_ADAPTERS.radio.search({
-        query,
-        preset: radioPreset,
+        query: q,
+        preset: genre,
         countryCode,
         signal: controller.signal,
       });
@@ -289,30 +324,210 @@ export function StreamModal({
         setRadioError(res === null);
         setRadioLoading(false);
       }
-    }, query ? 280 : 0);
+    }, q ? 280 : 0);
     return () => {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [open, tab, radioPreset, countryCode, radioQuery, radioRetry]);
+  }, [open, tab, genre, countryCode, query, radioRetry]);
 
-  const filteredCurated = useMemo(() => {
-    const fold = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-    const query = fold(radioQuery.trim());
-    return CURATED_PUBLIC_STATIONS.filter((station) => {
-      const countryMatch = countryCode ? station.country === countryCode : true;
-      if (!countryMatch) return false;
-      if (radioPreset !== 'top' && station.genre !== radioPreset) return false;
-      if (query) {
-        return fold(`${station.name} ${station.badge} ${getCuratedSubtitle(station, language)}`).includes(query);
-      }
-      // When browsing "All countries" with no query, show flagship highlights (up to 10)
+  const curatedMatches = useMemo(() => {
+    const fold = (v: string) => v.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+    const q = fold(query.trim());
+    return CURATED_PUBLIC_STATIONS.filter((s) => {
+      if (countryCode && s.country !== countryCode) return false;
+      if (genre !== 'top' && s.genre !== genre) return false;
+      if (q) return fold(`${s.name} ${s.badge} ${getCuratedSubtitle(s, language)}`).includes(q);
       return true;
-    }).slice(0, countryCode ? 20 : 10);
-  }, [countryCode, radioPreset, radioQuery, language]);
+    }).map((s) => curatedToStation(s, language));
+  }, [countryCode, genre, query, language]);
+
+  const languageOptions = useMemo(() => {
+    const set = new Map<string, string>();
+    for (const s of stations) {
+      if (!s.language) continue;
+      for (const raw of s.language.split(/[,;]/)) {
+        const clean = raw.trim();
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (!set.has(key)) set.set(key, clean.charAt(0).toUpperCase() + clean.slice(1));
+      }
+    }
+    return [...set.values()].sort((a, b) => a.localeCompare(b, language)).slice(0, 12);
+  }, [stations, language]);
+
+  const isFavorite = (st: RadioStationItem) =>
+    favorites.some((f) => (st.url && f.url === st.url) || f.id === st.id);
+
+  const visibleExploreStations = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: RadioStationItem[] = [];
+    for (const item of [...curatedMatches, ...stations]) {
+      const key = (item.url || item.name.toLowerCase()).trim();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push(item);
+    }
+    const filtered = merged.filter((st) => {
+      if (languageFilter && !(st.language || '').toLowerCase().includes(languageFilter.toLowerCase())) {
+        return false;
+      }
+      if (favoritesOnly && !favorites.some((f) => (st.url && f.url === st.url) || f.id === st.id)) {
+        return false;
+      }
+      return true;
+    });
+    return alphabetical
+      ? [...filtered].sort((a, b) => a.name.localeCompare(b.name, language))
+      : filtered;
+  }, [curatedMatches, stations, languageFilter, favoritesOnly, favorites, alphabetical, language]);
+
+  const filteredFavorites = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q
+      ? favorites.filter((s) => `${s.name} ${s.tags} ${s.country}`.toLowerCase().includes(q))
+      : favorites;
+    return alphabetical ? [...list].sort((a, b) => a.name.localeCompare(b.name, language)) : list;
+  }, [favorites, query, alphabetical, language]);
+
+  const filteredRecents = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q
+      ? recentRadios.filter((s) => `${s.name} ${s.tags} ${s.country}`.toLowerCase().includes(q))
+      : recentRadios;
+  }, [recentRadios, query]);
+
+  const genreOptions: Array<{ id: RadioGenreFilter; label: string }> = useMemo(
+    () => [
+      { id: 'top', label: tr(language, { ro: 'Toate', en: 'All', it: 'Tutte' }) },
+      { id: 'news', label: tr(language, { ro: 'Public & Știri', en: 'Public & News', it: 'Notizie & Talk' }) },
+      { id: 'pop', label: tr(language, { ro: 'Pop & Hituri', en: 'Pop & Hits', it: 'Pop & Hit' }) },
+      { id: 'rock', label: tr(language, { ro: 'Rock & Indie', en: 'Rock & Indie', it: 'Rock & Indie' }) },
+      { id: 'jazz', label: tr(language, { ro: 'Jazz & Soul', en: 'Jazz & Soul', it: 'Jazz & Soul' }) },
+      { id: 'classical', label: tr(language, { ro: 'Clasic', en: 'Classical', it: 'Classica' }) },
+      { id: 'dance', label: tr(language, { ro: 'Dance & Club', en: 'Dance & Club', it: 'Dance & Club' }) },
+      { id: 'chill', label: tr(language, { ro: 'Chill & Ambient', en: 'Chill & Ambient', it: 'Chill & Ambient' }) },
+      { id: 'synthwave', label: 'Synthwave' },
+    ],
+    [language]
+  );
+
+  const activeFilterCount = [
+    Boolean(countryCode),
+    genre !== 'top',
+    Boolean(languageFilter),
+    !alphabetical,
+    favoritesOnly,
+  ].filter(Boolean).length;
+
+  const filterSummary = [
+    countryCode || tr(language, { ro: 'Global', en: 'Global', it: 'Globale' }),
+    genre !== 'top' ? genreOptions.find((g) => g.id === genre)?.label : null,
+    languageFilter || null,
+    favoritesOnly ? tr(language, { ro: 'Doar favorite', en: 'Favorites only', it: 'Solo preferiti' }) : null,
+    alphabetical ? 'A–Z' : tr(language, { ro: 'Populare', en: 'Popular', it: 'Popolari' }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   if (!open) return null;
 
+  // Pre-warm hls.js chunk while the user browses stations so HLS radio starts with 0ms JS load delay
+  void import('hls.js').catch(() => {});
+
+  const playStation = async (station: RadioStationItem) => {
+    let targetUrl = station.url;
+    let fallbacks = station.fallbacks ?? [];
+
+    // Resolve curated station stream on demand if direct URL is empty
+    if (!targetUrl) {
+      const spec = CURATED_PUBLIC_STATIONS.find((c) => c.id === station.id);
+      if (spec) {
+        setResolvingId(station.id);
+        const urls = await resolveCuratedStationStreams(spec);
+        setResolvingId(null);
+        if (urls.length === 0) return;
+        targetUrl = urls[0];
+        fallbacks = urls.slice(1);
+      } else {
+        return;
+      }
+    }
+
+    const resolvedStation: RadioStationItem = { ...station, url: targetUrl, fallbacks };
+    setRecentRadios((prev) => recordRecentRadio(prev, resolvedStation));
+    onSubmit({
+      url: targetUrl,
+      fallbacks,
+      country: station.country,
+      title: station.name,
+      artist: [
+        station.country ? countryNames.of(station.country) ?? station.country : '',
+        station.tags,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      coverUrl: station.favicon,
+      kind: 'audio',
+    });
+    onClose();
+  };
+
+  const assignPreset = (idx: number, station: RadioStationItem | null) => {
+    const next = [...quickSlots];
+    next[idx] = station
+      ? { name: station.name, url: station.url, country: station.country }
+      : null;
+    setQuickSlots(next);
+    saveRadioSlots(next);
+  };
+
+  const handleCreateCollection = (nameRaw: string, initialStation?: RadioStationItem) => {
+    const name = nameRaw.trim().slice(0, 40);
+    if (!name) return;
+    const col: RadioCollection = {
+      id: `col-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      stations: initialStation ? [initialStation] : [],
+    };
+    const next = [col, ...collections];
+    setCollections(next);
+    saveRadioCollections(next);
+    setNewCollectionName('');
+  };
+
+  const handleToggleStationInCollection = (colId: string, station: RadioStationItem) => {
+    const next = collections.map((col) => {
+      if (col.id !== colId) return col;
+      const exists = col.stations.some((s) => s.url === station.url || s.id === station.id);
+      return {
+        ...col,
+        stations: exists
+          ? col.stations.filter((s) => s.url !== station.url && s.id !== station.id)
+          : [...col.stations, station],
+      };
+    });
+    setCollections(next);
+    saveRadioCollections(next);
+  };
+
+  const handleRenameCollection = (colId: string, nameRaw: string) => {
+    const name = nameRaw.trim().slice(0, 40);
+    if (!name) return;
+    const next = collections.map((c) => (c.id === colId ? { ...c, name } : c));
+    setCollections(next);
+    saveRadioCollections(next);
+    setEditingCollectionId(null);
+  };
+
+  const handleDeleteCollection = (colId: string) => {
+    const next = collections.filter((c) => c.id !== colId);
+    setCollections(next);
+    saveRadioCollections(next);
+    if (editingCollectionId === colId) setEditingCollectionId(null);
+  };
+
+  // URL tab handlers (preserved from Desktop)
   const handlePlayUrl = async () => {
     const trimmed = url.trim();
     if (!trimmed || resolving) return;
@@ -368,18 +583,8 @@ export function StreamModal({
     try {
       const clip = (await readClipboard()).trim();
       if (!clip) return;
-      const input = urlInputRef.current;
-      if (
-        input &&
-        input.selectionStart !== null &&
-        input.selectionEnd !== null &&
-        url.length > 0
-      ) {
-        setUrl(url.slice(0, input.selectionStart) + clip + url.slice(input.selectionEnd));
-      } else {
-        setUrl(clip);
-      }
-      input?.focus();
+      setUrl(clip);
+      urlInputRef.current?.focus();
     } catch {
       // Ignore
     }
@@ -388,14 +593,7 @@ export function StreamModal({
   const handleCopy = async () => {
     if (!url) return;
     try {
-      const input = urlInputRef.current;
-      const hasSel =
-        input &&
-        input.selectionStart !== null &&
-        input.selectionEnd !== null &&
-        input.selectionEnd > input.selectionStart;
-      await writeClipboard(hasSel ? url.slice(input.selectionStart!, input.selectionEnd!) : url);
-      input?.focus();
+      await writeClipboard(url);
     } catch {
       // Ignore
     }
@@ -404,880 +602,1086 @@ export function StreamModal({
   const handleCut = async () => {
     if (!url) return;
     try {
-      const input = urlInputRef.current;
-      const hasSel =
-        input &&
-        input.selectionStart !== null &&
-        input.selectionEnd !== null &&
-        input.selectionEnd > input.selectionStart;
-      if (hasSel) {
-        const s = input.selectionStart!;
-        const e = input.selectionEnd!;
-        await writeClipboard(url.slice(s, e));
-        setUrl(url.slice(0, s) + url.slice(e));
-      } else {
-        await writeClipboard(url);
-        setUrl('');
-      }
-      input?.focus();
+      await writeClipboard(url);
+      setUrl('');
     } catch {
       // Ignore
     }
   };
 
-  const isFavorite = (stationUrl: string, stationId?: string) =>
-    favorites.some((f) => f.url === stationUrl || (stationId && f.id === stationId));
+  const renderStationRow = (
+    st: RadioStationItem,
+    idx: number,
+    listLen: number,
+    options?: { allowReorder?: boolean; isRecent?: boolean }
+  ) => {
+    const active = Boolean(activeStreamUrl && st.url && st.url === activeStreamUrl);
+    const fav = isFavorite(st);
+    const isBusy = resolvingId === st.id;
+    const countryLabel =
+      st.country && st.country.length === 2 ? countryNames.of(st.country) ?? st.country : st.country;
+    const detail = [
+      countryLabel,
+      st.tags,
+      st.codec,
+      st.bitrate > 0 ? `${st.bitrate} kbps` : '',
+    ]
+      .filter(Boolean)
+      .filter((v, i, arr) => arr.indexOf(v) === i)
+      .join(' · ');
 
-  const playStation = (st: RadioStationItem) => {
-    const countryDisp = /^[A-Z]{2}$/.test(st.country)
-      ? countryNames.of(st.country) || st.country
-      : st.country;
-    onSubmit(AUDIO_SOURCE_ADAPTERS.radio.toPlaybackItem(st, [countryDisp, st.tags].filter(Boolean).join(' · ') || 'Live Radio'));
-    onClose();
+    return (
+      <div
+        key={`${st.id}-${st.url}-${idx}`}
+        className={`sradio-row ${active ? 'is-active' : ''}`}
+      >
+        <button
+          type="button"
+          className="sradio-row-main"
+          data-remote-item="station"
+          data-radio-nav="1"
+          onClick={() => void playStation(st)}
+        >
+          <div className={`sradio-logo ${active ? 'is-active' : ''}`}>
+            {st.favicon && !brokenLogos[st.favicon] ? (
+              <img
+                src={st.favicon}
+                alt=""
+                loading="lazy"
+                onError={() => setBrokenLogos((p) => ({ ...p, [st.favicon!]: true }))}
+              />
+            ) : (
+              <Radio size={18} />
+            )}
+          </div>
+          <div className="sradio-row-info">
+            <div className="sradio-row-title-line">
+              <span className="sradio-row-title">{st.name}</span>
+              {isBusy && <Loader2 size={13} className="spin" />}
+              {active && <span className="sradio-live-pill">LIVE</span>}
+            </div>
+            <span className="sradio-row-meta">{detail || 'Radio'}</span>
+          </div>
+        </button>
+
+        <div className="sradio-row-actions">
+          {options?.allowReorder && (
+            <>
+              <button
+                type="button"
+                className="sradio-icon-btn"
+                disabled={idx === 0}
+                onClick={() => setFavorites((prev) => moveFavoriteStream(prev, st, -1))}
+                title={tr(language, { ro: 'Mută mai sus', en: 'Move up', it: 'Sposta su' })}
+              >
+                <ArrowUp size={14} />
+              </button>
+              <button
+                type="button"
+                className="sradio-icon-btn"
+                disabled={idx === listLen - 1}
+                onClick={() => setFavorites((prev) => moveFavoriteStream(prev, st, 1))}
+                title={tr(language, { ro: 'Mută mai jos', en: 'Move down', it: 'Sposta giù' })}
+              >
+                <ArrowDown size={14} />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className={`sradio-icon-btn ${fav ? 'is-accent' : ''}`}
+            onClick={() => setFavorites((prev) => toggleFavoriteStream(prev, st))}
+            title={
+              fav
+                ? tr(language, { ro: 'Elimină de la favorite', en: 'Remove favorite', it: 'Rimuovi preferito' })
+                : tr(language, { ro: 'Adaugă la favorite', en: 'Add to favorites', it: 'Aggiungi ai preferiti' })
+            }
+          >
+            <Heart size={15} fill={fav ? 'currentColor' : 'none'} />
+          </button>
+          <button
+            type="button"
+            className="sradio-icon-btn"
+            onClick={() => setActionStation(st)}
+            title={tr(language, { ro: 'Mai multe acțiuni', en: 'More actions', it: 'Altre azioni' })}
+          >
+            <MoreHorizontal size={16} />
+          </button>
+        </div>
+      </div>
+    );
   };
 
-  const playCurated = async (preset: CuratedPublicStation) => {
-    if (resolvingPresetId) return;
-    setResolvingPresetId(preset.id);
-    try {
-      const urls = await AUDIO_SOURCE_ADAPTERS.radio.resolveCurated(preset);
-      const countryDisp = countryNames.of(preset.country) || preset.country;
-      const item = AUDIO_SOURCE_ADAPTERS.radio.toCuratedPlaybackItem(
-        preset,
-        urls,
-        `${countryDisp} · ${getCuratedSubtitle(preset, language)}`
-      );
-      if (!item) return;
-      onSubmit(item);
-      onClose();
-    } finally {
-      setResolvingPresetId(null);
+  const presetCandidatePool = useMemo(() => {
+    const seen = new Set<string>();
+    const list: RadioStationItem[] = [];
+    for (const s of [...favorites, ...recentRadios, ...visibleExploreStations]) {
+      if (!s.url || seen.has(s.url)) continue;
+      seen.add(s.url);
+      list.push(s);
     }
-  };
-
-  const toggleCuratedFavorite = async (preset: CuratedPublicStation) => {
-    const existing = favorites.find((f) => f.id === preset.id || (preset.streams[0] && f.url === preset.streams[0]));
-    if (existing) {
-      setFavorites((prev) => toggleFavoriteStream(prev, existing));
-      return;
-    }
-    const urls = await AUDIO_SOURCE_ADAPTERS.radio.resolveCurated(preset);
-    const streamUrl = urls[0];
-    if (!streamUrl) return;
-    const item: RadioStationItem = {
-      id: preset.id,
-      name: preset.name,
-      url: streamUrl,
-      fallbacks: urls.slice(1),
-      country: preset.country,
-      tags: getCuratedSubtitle(preset, language),
-      bitrate: 128,
-      homepage: preset.homepage,
-      kind: 'audio',
-    };
-    setFavorites((prev) => toggleFavoriteStream(prev, item));
-  };
-
-  const curatedSectionTitle = useMemo(() => {
-    if (!countryCode) {
-      return tr(language, {
-        ro: 'Selecție Editorială Internațională (Posturi Publice & Audiophile)',
-        en: 'International Editorial Picks (Public & Audiophile Broadcasters)',
-        it: 'Selezione Editoriale Internazionale (Radio Pubbliche & Audiophile)',
-      });
-    }
-    const cName = countryNames.of(countryCode) || countryCode;
-    return tr(language, {
-      ro: `Posturi Oficiale & Naționale — ${cName}`,
-      en: `Official Public & National Broadcasters — ${cName}`,
-      it: `Emittenti Ufficiali e Nazionali — ${cName}`,
-    });
-  }, [countryCode, countryNames, language]);
-
-  const installCmd =
-    window.sapira?.platform === 'win32' ? 'winget install yt-dlp' : 'brew install yt-dlp';
+    return list;
+  }, [favorites, recentRadios, visibleExploreStations]);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
         ref={modalRef}
-        className="settings-modal stream-modal-refined"
-        style={{ width: 'min(640px, 100%)', maxHeight: 'min(86vh, 760px)' }}
+        className="sradio-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sapira Radio"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shortcuts-header">
-          <div className="drawer-tabs">
-            <button
-              type="button"
-              className={`drawer-tab ${tab === 'radio' ? 'active' : ''}`}
-              onClick={() => setTab('radio')}
-            >
-              <Radio size={13} />
-              {tr(language, { ro: 'Radio Live', en: 'Live Radio', it: 'Radio Live' })}
-            </button>
-            <button
-              type="button"
-              className="drawer-tab"
-              onClick={onOpenJamendo}
-            >
-              <Music2 size={13} />
-              Jamendo
-            </button>
-            <button
-              type="button"
-              className={`drawer-tab ${tab === 'url' ? 'active' : ''}`}
-              onClick={() => setTab('url')}
-            >
-              <Globe size={13} />
-              {isWindowsStore ? 'Direct URL / HLS' : 'URL / YouTube'}
-            </button>
-            <button
-              type="button"
-              className={`drawer-tab ${tab === 'favorites' ? 'active' : ''}`}
-              onClick={() => setTab('favorites')}
-            >
-              <Star size={13} />
-              {tr(language, { ro: 'Salvate', en: 'Favorites', it: 'Salvati' })}
-              <span className="drawer-count">{favorites.length}</span>
-            </button>
+        {/* Header — Android Sapira Radio editorial identity */}
+        <header className="sradio-header">
+          <div className="sradio-header-title">
+            <div className="sradio-header-badge">
+              <Radio size={18} />
+            </div>
+            <div>
+              <h2>Sapira Radio</h2>
+              <p>
+                {tr(language, {
+                  ro: 'Posturi live · favorite · preseturi · colecții',
+                  en: 'Live stations · favorites · presets · collections',
+                  it: 'Stazioni live · preferiti · preset · raccolte',
+                })}
+              </p>
+            </div>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close stream dialog">
+          <button
+            type="button"
+            className="sradio-close-btn"
+            onClick={onClose}
+            aria-label={tr(language, { ro: 'Închide', en: 'Close', it: 'Chiudi' })}
+          >
             <X size={16} />
           </button>
-        </div>
+        </header>
 
-        {/* TAB 1: URL / YOUTUBE / VERIFIED STREAMS */}
-        {tab === 'url' && (
-          <>
-            <div className="settings-body" style={{ gap: 14 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
+        {/* Hub Navigation Tabs */}
+        <nav className="sradio-tabs" role="tablist">
+          {(
+            [
+              { id: 'radio', label: tr(language, { ro: 'Explorează', en: 'Explore', it: 'Esplora' }) },
+              {
+                id: 'favorites',
+                label: tr(language, { ro: 'Favorite', en: 'Favorites', it: 'Preferiti' }),
+                count: favorites.length,
+              },
+              { id: 'presets', label: tr(language, { ro: 'Preseturi', en: 'Presets', it: 'Preset' }) },
+              {
+                id: 'recent',
+                label: tr(language, { ro: 'Ascultate', en: 'Recent', it: 'Recenti' }),
+                count: recentRadios.length,
+              },
+              {
+                id: 'collections',
+                label: tr(language, { ro: 'Colecții', en: 'Collections', it: 'Raccolte' }),
+                count: collections.length,
+              },
+              { id: 'url', label: tr(language, { ro: 'URL & Stream', en: 'URL & Stream', it: 'URL & Stream' }) },
+            ] as Array<{ id: StreamTab; label: string; count?: number }>
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              className={`sradio-tab ${tab === t.id ? 'is-active' : ''}`}
+              onClick={() => setTab(t.id)}
+            >
+              <span>{t.label}</span>
+              {typeof t.count === 'number' && t.count > 0 && (
+                <span className="sradio-tab-count">{t.count}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        {/* Search + Country + Collapsible Filters bar (Explore / Favorites / Recent) */}
+        {(tab === 'radio' || tab === 'favorites' || tab === 'recent') && (
+          <div className="sradio-toolbar">
+            <div className="sradio-search-wrap">
+              <Search size={15} className="sradio-search-ico" />
+              <input
+                type="search"
+                className="sradio-search-input"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={tr(language, {
+                  ro: 'Caută posturi radio…',
+                  en: 'Search radio stations…',
+                  it: 'Cerca stazioni radio…',
+                })}
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="sradio-search-clear"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+
+            {tab === 'radio' && (
+              <>
+                <button
+                  type="button"
+                  className="sradio-country-btn"
+                  onClick={() => {
+                    setCountrySearch('');
+                    setCountryPickerOpen(true);
                   }}
                 >
-                  <span className="setting-label">
-                    {isWindowsStore
-                      ? tr(language, {
-                          ro: 'Flux Direct (.m3u8 / .mp4 / .mp3 / Icecast)',
-                          en: 'Direct Stream (.m3u8 / .mp4 / .mp3 / Icecast)',
-                          it: 'Flusso Diretto (.m3u8 / .mp4 / .mp3 / Icecast)',
-                        })
-                      : tr(language, {
-                          ro: 'Flux Direct (.m3u8 / .mp4 / .mp3) sau YouTube / Twitch / SoundCloud',
-                          en: 'Direct Stream (.m3u8 / .mp4 / .mp3) or YouTube / Twitch / SoundCloud',
-                          it: 'Flusso Diretto (.m3u8 / .mp4 / .mp3) o YouTube / Twitch / SoundCloud',
-                        })}
-                  </span>
-                  <div style={{ display: 'inline-flex', gap: 5, flexShrink: 0 }}>
-                    <button
-                      type="button"
-                      className="drawer-chip-btn accent"
-                      style={{ height: 25, padding: '0 9px', fontSize: 11.5 }}
-                      onClick={handlePaste}
-                    >
-                      <ClipboardPaste size={12} />
-                      {tr(language, { ro: 'Lipește', en: 'Paste', it: 'Incolla' })}
-                    </button>
-                    <button
-                      type="button"
-                      className="drawer-chip-btn"
-                      style={{ height: 25, padding: '0 9px', fontSize: 11.5 }}
-                      onClick={handleCopy}
-                      disabled={!url}
-                    >
-                      <Copy size={12} />
-                      {tr(language, { ro: 'Copiază', en: 'Copy', it: 'Copia' })}
-                    </button>
-                    <button
-                      type="button"
-                      className="drawer-chip-btn"
-                      style={{ height: 25, padding: '0 9px', fontSize: 11.5 }}
-                      onClick={handleCut}
-                      disabled={!url}
-                    >
-                      <Scissors size={12} />
-                      {tr(language, { ro: 'Taie', en: 'Cut', it: 'Taglia' })}
-                    </button>
-                  </div>
-                </div>
+                  <Globe size={14} />
+                  <span>{countryCode || tr(language, { ro: 'Global', en: 'Global', it: 'Globale' })}</span>
+                  <ChevronDown size={13} />
+                </button>
 
-                <input
-                  ref={urlInputRef}
-                  type="url"
-                  className="drawer-input"
-                  style={{ height: 36 }}
-                  placeholder={
-                    isWindowsStore
-                      ? 'https://.../stream.m3u8 or https://.../live.mp3'
-                      : 'https://youtube.com/watch?v=... or https://.../stream.m3u8'
-                  }
-                  value={url}
-                  onChange={(e) => {
-                    setUrl(e.target.value);
-                    setResolveError(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handlePlayUrl();
-                  }}
-                  autoFocus
-                />
+                <button
+                  type="button"
+                  className={`sradio-filter-toggle ${filtersOpen ? 'is-open' : ''}`}
+                  aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen((v) => !v)}
+                >
+                  <SlidersHorizontal size={14} />
+                  <span>{tr(language, { ro: 'Filtre', en: 'Filters', it: 'Filtri' })}</span>
+                  {activeFilterCount > 0 && <span className="sradio-filter-badge">{activeFilterCount}</span>}
+                </button>
+              </>
+            )}
 
-                {!isWindowsStore && hasYtDlp === false && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                      fontSize: 11.5,
-                      color: 'var(--text-muted)',
-                    }}
-                  >
-                    <span>
-                      {tr(language, {
-                        ro: 'Opțional: instalează yt-dlp pentru linkuri YouTube / Twitch / SoundCloud',
-                        en: 'Optional: install yt-dlp to resolve YouTube / Twitch / SoundCloud links',
-                        it: 'Opzionale: installa yt-dlp per link YouTube / Twitch / SoundCloud',
-                      })}
-                    </span>
-                    <button
-                      type="button"
-                      className="pill-opt"
-                      onClick={() => writeClipboard(installCmd)}
-                      title="Copy install command"
-                    >
-                      {installCmd}
-                    </button>
-                  </div>
-                )}
+            {tab === 'recent' && recentRadios.length > 0 && (
+              <button
+                type="button"
+                className="sradio-text-btn"
+                onClick={() => setRecentRadios(clearRecentRadios())}
+              >
+                <Trash2 size={13} />
+                <span>{tr(language, { ro: 'Șterge istoricul', en: 'Clear history', it: 'Cancella cronologia' })}</span>
+              </button>
+            )}
+          </div>
+        )}
 
-                {resolveError && (
-                  <div style={{ fontSize: 12, color: '#fca5a5' }}>{resolveError}</div>
-                )}
-              </div>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr auto',
-                  gap: 10,
-                  alignItems: 'end',
+        {/* Active filter summary + Collapsible Android-style filter drawer */}
+        {tab === 'radio' && (
+          <div className="sradio-filter-strip">
+            <span className="sradio-filter-summary">{filterSummary}</span>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                className="sradio-reset-btn"
+                onClick={() => {
+                  setCountryCode(defaultCountry);
+                  setGenre('top');
+                  setLanguageFilter('');
+                  setAlphabetical(true);
+                  setFavoritesOnly(false);
                 }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <span className="setting-label">
-                    {tr(language, {
-                      ro: 'Titlu personalizat (opțional)',
-                      en: 'Custom Title (optional)',
-                      it: 'Titolo personalizzato (opzionale)',
-                    })}
-                  </span>
-                  <input
-                    type="text"
-                    className="drawer-input"
-                    style={{ height: 32 }}
-                    placeholder={tr(language, {
-                      ro: 'ex. Canal Live / Podcast',
-                      en: 'e.g. Live Channel / Podcast',
-                      it: 'es. Canale Live / Podcast',
-                    })}
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handlePlayUrl();
-                    }}
-                  />
-                </div>
+                <RotateCcw size={12} />
+                <span>{tr(language, { ro: 'Resetează', en: 'Reset', it: 'Reimposta' })}</span>
+              </button>
+            )}
+          </div>
+        )}
 
-                <div className="pill-group" style={{ height: 32 }}>
-                  {(['auto', 'video', 'audio'] as const).map((m) => (
+        {tab === 'radio' && filtersOpen && (
+          <div className="sradio-filters-panel">
+            <div className="sradio-filter-group">
+              <span className="sradio-filter-label">
+                {tr(language, { ro: 'Sortare', en: 'Sort order', it: 'Ordinamento' })}
+              </span>
+              <div className="sradio-chip-row">
+                <button
+                  type="button"
+                  className={`sradio-chip ${alphabetical ? 'is-active' : ''}`}
+                  onClick={() => setAlphabetical(true)}
+                >
+                  A–Z
+                </button>
+                <button
+                  type="button"
+                  className={`sradio-chip ${!alphabetical ? 'is-active' : ''}`}
+                  onClick={() => setAlphabetical(false)}
+                >
+                  {tr(language, { ro: 'Populare', en: 'Popular', it: 'Popolari' })}
+                </button>
+                <button
+                  type="button"
+                  className={`sradio-chip ${favoritesOnly ? 'is-active' : ''}`}
+                  onClick={() => setFavoritesOnly((v) => !v)}
+                >
+                  <Heart size={12} fill={favoritesOnly ? 'currentColor' : 'none'} />
+                  <span>{tr(language, { ro: 'Doar favorite', en: 'Favorites only', it: 'Solo preferiti' })}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="sradio-filter-group">
+              <span className="sradio-filter-label">
+                {tr(language, { ro: 'Categorie', en: 'Category', it: 'Categoria' })}
+              </span>
+              <div className="sradio-chip-row">
+                {genreOptions.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`sradio-chip ${genre === g.id ? 'is-active' : ''}`}
+                    onClick={() => setGenre(g.id)}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {languageOptions.length > 0 && (
+              <div className="sradio-filter-group">
+                <span className="sradio-filter-label">
+                  {tr(language, { ro: 'Limbă', en: 'Language', it: 'Lingua' })}
+                </span>
+                <div className="sradio-chip-row">
+                  <button
+                    type="button"
+                    className={`sradio-chip ${!languageFilter ? 'is-active' : ''}`}
+                    onClick={() => setLanguageFilter('')}
+                  >
+                    {tr(language, { ro: 'Toate limbile', en: 'All languages', it: 'Tutte le lingue' })}
+                  </button>
+                  {languageOptions.map((langOpt) => (
                     <button
-                      key={m}
+                      key={langOpt}
                       type="button"
-                      className={`pill-opt ${mode === m ? 'selected' : ''}`}
-                      onClick={() => setMode(m)}
+                      className={`sradio-chip ${languageFilter.toLowerCase() === langOpt.toLowerCase() ? 'is-active' : ''}`}
+                      onClick={() => setLanguageFilter(langOpt)}
                     >
-                      {m.toUpperCase()}
+                      {langOpt}
                     </button>
                   ))}
                 </div>
               </div>
-
-              <div className="settings-section" style={{ marginTop: 2 }}>
-                <div className="settings-section-title">
-                  {tr(language, {
-                    ro: 'Fluxuri Verificate (Redare 1-Click)',
-                    en: 'Verified Working Streams (1-Click Play)',
-                    it: 'Flussi Verificati (Riproduzione 1-Click)',
-                  })}
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  {VERIFIED_STREAMS.map((preset) => {
-                    const asStation: RadioStationItem = {
-                      id: preset.url,
-                      name: preset.title,
-                      url: preset.url,
-                      country: '',
-                      tags: preset.subtitle,
-                      bitrate: 0,
-                      kind: preset.kind,
-                    };
-                    const fav = isFavorite(preset.url);
-                    return (
-                      <div
-                        key={preset.url}
-                        className="playlist-card"
-                        style={{ padding: '8px 10px' }}
-                        onClick={() => {
-                          setUrl(preset.url);
-                          setTitle(preset.title);
-                          setMode(preset.kind);
-                        }}
-                      >
-                        <div className="queue-item-icon" style={{ width: 28, height: 28 }}>
-                          {preset.kind === 'video' ? <Film size={14} /> : <Radio size={14} />}
-                        </div>
-                        <div className="playlist-card-info">
-                          <span className="queue-item-name" style={{ fontSize: 12.5 }}>
-                            {preset.title}
-                          </span>
-                          <span className="queue-item-meta">{preset.subtitle}</span>
-                        </div>
-                        <button
-                          type="button"
-                          className={`queue-mini-btn ${fav ? 'accent' : ''}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setFavorites((prev) => toggleFavoriteStream(prev, asStation));
-                          }}
-                          title="Save to Favorites"
-                        >
-                          <Star size={13} fill={fav ? 'currentColor' : 'none'} />
-                        </button>
-                        <button
-                          type="button"
-                          className="drawer-chip-btn accent"
-                          style={{ height: 26, padding: '0 10px' }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSubmit({
-                              url: preset.url,
-                              title: preset.title,
-                              kind: preset.kind,
-                            });
-                            onClose();
-                          }}
-                        >
-                          <Play size={11} fill="currentColor" />
-                          Play
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <div className="settings-footer" style={{ justifyContent: 'flex-end' }}>
-              <button className="drawer-chip-btn" onClick={onClose}>
-                {tr(language, { ro: 'Anulează', en: 'Cancel', it: 'Annulla' })}
-              </button>
-              <button
-                className="btn-primary"
-                style={{ height: 34, padding: '0 18px' }}
-                onClick={handlePlayUrl}
-                disabled={resolving}
-              >
-                {resolving ? <Loader2 size={14} /> : <Play size={14} fill="currentColor" />}
-                {resolving
-                  ? tr(language, { ro: 'Se rezolvă…', en: 'Resolving…', it: 'Risoluzione…' })
-                  : tr(language, { ro: 'Redă URL', en: 'Play URL', it: 'Riproduci URL' })}
-              </button>
-            </div>
-          </>
+            )}
+          </div>
         )}
 
-        {/* TAB 2: PUBLIC RADIO HUB (GLOBAL · 150+ COUNTRIES · CURATED & DEDUPLICATED) */}
-        {tab === 'radio' && (
-          <div className="settings-body" style={{ gap: 11 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  fontSize: 11.5,
-                  color: 'var(--text-dim)',
-                }}
-              >
-                <strong>
-                  {assigningSlot
-                    ? tr(language, {
-                        ro: `Alege poziția (1–6) pentru ${assigningSlot.name}`,
-                        en: `Pick a slot (1–6) for ${assigningSlot.name}`,
-                        it: `Scegli uno slot (1–6) per ${assigningSlot.name}`,
-                      })
-                    : tr(language, {
-                        ro: 'Memorii rapide (1–6) · Click pentru redare · Click dreapta pt. ștergere',
-                        en: 'Quick presets (1–6) · Click to play · Right-click to clear',
-                        it: 'Memorie rapide (1–6) · Clic per riprodurre · Clic destro per svuotare',
-                      })}
-                </strong>
-                {(activeStation || assigningSlot) && (
+        {/* Main Scrollable Content Area */}
+        <div className="sradio-body">
+          {/* TAB: EXPLORE */}
+          {tab === 'radio' && (
+            <>
+              {radioLoading && visibleExploreStations.length === 0 ? (
+                <div className="sradio-empty">
+                  <Loader2 size={22} className="spin" />
+                  <span>{tr(language, { ro: 'Se încarcă posturile…', en: 'Loading stations…', it: 'Caricamento stazioni…' })}</span>
+                </div>
+              ) : radioError && visibleExploreStations.length === 0 ? (
+                <div className="sradio-empty">
+                  <span>
+                    {tr(language, {
+                      ro: 'Nu am putut încărca catalogul radio.',
+                      en: 'The station catalog could not be loaded.',
+                      it: 'Impossibile caricare il catalogo radio.',
+                    })}
+                  </span>
+                  <button type="button" className="sradio-accent-btn" onClick={() => setRadioRetry((n) => n + 1)}>
+                    {tr(language, { ro: 'Reîncearcă', en: 'Retry', it: 'Riprova' })}
+                  </button>
+                </div>
+              ) : visibleExploreStations.length === 0 ? (
+                <div className="sradio-empty">
+                  <span>
+                    {tr(language, {
+                      ro: 'Nu există posturi pentru aceste filtre.',
+                      en: 'No stations match these filters.',
+                      it: 'Nessuna stazione corrisponde ai filtri.',
+                    })}
+                  </span>
+                </div>
+              ) : (
+                <div className="sradio-list">
+                  {visibleExploreStations.map((st, idx) =>
+                    renderStationRow(st, idx, visibleExploreStations.length)
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* TAB: FAVORITES */}
+          {tab === 'favorites' && (
+            <>
+              {filteredFavorites.length === 0 ? (
+                <div className="sradio-empty">
+                  <Heart size={24} />
+                  <span>
+                    {tr(language, {
+                      ro: 'Posturile tale favorite apar aici. Apasă pe inimă pentru a salva un post.',
+                      en: 'Your favorite stations appear here. Click the heart on any station to save it.',
+                      it: 'Le tue stazioni preferite appaiono qui. Tocca il cuore su qualsiasi stazione per salvarla.',
+                    })}
+                  </span>
+                </div>
+              ) : (
+                <div className="sradio-list">
+                  {filteredFavorites.map((st, idx) =>
+                    renderStationRow(st, idx, filteredFavorites.length, { allowReorder: !alphabetical })
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* TAB: PRESETS (6 quick slots adapted to Desktop 3×2 grid) */}
+          {tab === 'presets' && (
+            <div className="sradio-presets-wrap">
+              <div className="sradio-presets-head">
+                <p>
+                  {tr(language, {
+                    ro: 'Șase preseturi pentru posturile ascultate des. Click pentru redare sau atribuire rapidă.',
+                    en: 'Six presets for stations you listen to often. Click to play or assign quickly.',
+                    it: 'Sei preset per le stazioni che ascolti più spesso. Clic per riprodurre o assegnare.',
+                  })}
+                </p>
+                {activeStation && (
                   <button
                     type="button"
-                    className={`drawer-chip-btn ${assigningSlot ? '' : 'accent'}`}
-                    style={{ height: 24, padding: '0 9px', fontSize: 11 }}
-                    onClick={() => setAssigningSlot((cur) => (cur ? null : activeStation))}
+                    className="sradio-chip is-active"
+                    onClick={() => {
+                      const emptyIdx = quickSlots.findIndex((s) => !s);
+                      assignPreset(emptyIdx >= 0 ? emptyIdx : 5, {
+                        id: activeStation.url,
+                        name: activeStation.name,
+                        url: activeStation.url,
+                        country: activeStation.country || '',
+                        tags: '',
+                        bitrate: 0,
+                        kind: 'audio',
+                      });
+                    }}
                   >
-                    <BookmarkPlus size={12} />
-                    {assigningSlot
-                      ? tr(language, { ro: 'Anulează', en: 'Cancel', it: 'Annulla' })
-                      : tr(language, {
-                          ro: 'Memorează postul activ',
-                          en: 'Save active station',
-                          it: 'Memorizza attiva',
-                        })}
+                    <BookmarkPlus size={13} />
+                    <span>{tr(language, { ro: 'Salvează postul activ', en: 'Save active station', it: 'Salva attiva' })}</span>
                   </button>
                 )}
               </div>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
-                  gap: 5,
-                }}
-              >
+
+              <div className="sradio-presets-grid">
                 {quickSlots.map((slot, idx) => {
                   const isCurrent = Boolean(slot && activeStreamUrl && slot.url === activeStreamUrl);
                   return (
-                    <button
+                    <div
                       key={idx}
-                      type="button"
-                      className={`drawer-chip-btn ${slot || assigningSlot ? 'accent' : ''}`}
-                      style={{
-                        height: 44,
-                        padding: '3px 6px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 1,
-                        minWidth: 0,
-                        borderColor: isCurrent ? 'var(--accent)' : undefined,
-                        boxShadow: isCurrent ? '0 0 0 1px var(--accent)' : undefined,
-                      }}
-                      title={
-                        assigningSlot
-                          ? `${idx + 1} ← ${assigningSlot.name}`
-                          : slot
-                            ? `${slot.name} — Click to play · Right-click to clear`
-                            : tr(language, {
-                                ro: 'Slot liber — click pentru a prelua din Favorite',
-                                en: 'Empty slot — click to assign from Favorites',
-                                it: 'Slot vuoto — clic per assegnare dai Preferiti',
-                              })
-                      }
-                      onClick={() => {
-                        if (assigningSlot) {
-                          const next = [...quickSlots];
-                          next[idx] = assigningSlot;
-                          setQuickSlots(next);
-                          saveRadioSlots(next);
-                          setAssigningSlot(null);
-                          return;
-                        }
-                        if (slot) {
-                          onSubmit({ url: slot.url, country: slot.country, title: slot.name, kind: 'audio' });
-                          onClose();
-                        } else if (favorites[idx]) {
-                          const fav = favorites[idx];
-                          saveStationToNextSlot({ name: fav.name, url: fav.url, country: fav.country });
-                        }
-                      }}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        if (!slot) return;
-                        const next = [...quickSlots];
-                        next[idx] = null;
-                        setQuickSlots(next);
-                        saveRadioSlots(next);
-                      }}
+                      className={`sradio-preset-card ${slot ? 'has-station' : ''} ${isCurrent ? 'is-active' : ''}`}
                     >
-                      <strong style={{ fontSize: 11.5 }}>{idx + 1}</strong>
-                      <small
-                        style={{
-                          maxWidth: '100%',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          fontSize: 9.5,
-                          opacity: 0.85,
+                      <button
+                        type="button"
+                        className="sradio-preset-main"
+                        data-remote-item={slot ? 'station' : undefined}
+                        onClick={() => {
+                          if (slot) {
+                            void playStation({
+                              id: slot.url,
+                              name: slot.name,
+                              url: slot.url,
+                              country: slot.country || '',
+                              tags: '',
+                              bitrate: 0,
+                              kind: 'audio',
+                            });
+                          } else {
+                            setAssigningPresetIdx(idx);
+                          }
                         }}
                       >
-                        {slot ? slot.name : '—'}
-                      </small>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(0, 1.35fr) minmax(165px, 0.9fr)',
-                gap: 8,
-                alignItems: 'center',
-              }}
-            >
-              <div className="search-input-wrap">
-                <Search size={14} className="search-icon" />
-                <input
-                  type="text"
-                  className="drawer-input search"
-                  style={{ height: 34 }}
-                  aria-label={tr(language, { ro: 'Numele postului', en: 'Station name', it: 'Nome della stazione' })}
-                  placeholder={tr(language, {
-                    ro: 'Caută un post după nume…',
-                    en: 'Search station by name…',
-                    it: 'Cerca stazione per nome…',
-                  })}
-                  value={radioQuery}
-                  onChange={(e) => setRadioQuery(e.target.value)}
-                  autoFocus
-                />
-              </div>
-
-              <select
-                className="drawer-input"
-                style={{ height: 34 }}
-                aria-label={tr(language, { ro: 'Țară', en: 'Country', it: 'Paese' })}
-                value={countryCode}
-                onChange={(event) => setCountryCode(event.target.value)}
-              >
-                <option value="">
-                  {tr(language, {
-                    ro: '🌍 Toate țările (Top Global)',
-                    en: '🌍 All countries (Global Top)',
-                    it: '🌍 Tutti i paesi (Top Globale)',
-                  })}
-                </option>
-                {countries.map(({ code, name }) => (
-                  <option key={code} value={code}>
-                    {name} ({code})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-              {radioPresets.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`pill-opt ${radioPreset === p.id ? 'selected' : ''}`}
-                  aria-pressed={radioPreset === p.id}
-                  onClick={() => setRadioPreset(p.id)}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Curated Official Public & National Broadcasters */}
-            {filteredCurated.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                <div className="settings-section-title" style={{ marginBottom: 0 }}>
-                  {curatedSectionTitle}
-                </div>
-
-                <div className="desktop-curated-radio-grid">
-                  {filteredCurated.map((preset) => {
-                    const isBusy = resolvingPresetId === preset.id;
-                    const fav = isFavorite(preset.streams[0] || '', preset.id);
-                    const isPlayingPreset = Boolean(
-                      activeStreamUrl && preset.streams.includes(activeStreamUrl)
-                    );
-                    return (
-                      <div
-                        key={preset.id}
-                        data-radio-nav="1"
-                        tabIndex={0}
-                        className="desktop-radio-card"
-                        style={
-                          {
-                            '--preset-accent': preset.color,
-                            borderColor: isPlayingPreset ? 'var(--accent)' : undefined,
-                          } as React.CSSProperties
-                        }
-                        onClick={() => playCurated(preset)}
-                      >
-                        <div className="desktop-radio-card-top">
-                          <span className="desktop-radio-badge">
-                            {countryCode ? preset.badge : `${preset.country} · ${preset.badge}`}
-                          </span>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <button
-                              type="button"
-                              className={`queue-mini-btn ${fav ? 'accent' : ''}`}
-                              style={{ width: 22, height: 22 }}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void toggleCuratedFavorite(preset);
-                              }}
-                              title={fav ? 'Remove from Favorites' : 'Save to Favorites'}
-                            >
-                              <Star size={11} fill={fav ? 'currentColor' : 'none'} />
-                            </button>
-                            <a
-                              href={preset.homepage}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="desktop-radio-ext"
-                              title={preset.homepage}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <ExternalLink size={11} />
-                            </a>
-                          </div>
+                        <div className="sradio-preset-top">
+                          <span className="sradio-preset-num">{idx + 1}</span>
+                          {isCurrent && <span className="sradio-live-pill">LIVE</span>}
                         </div>
-                        <strong className="desktop-radio-name">{preset.name}</strong>
-                        <span className="desktop-radio-sub">
-                          {isBusy
-                            ? tr(language, {
-                                ro: 'Se conectează fluxul oficial…',
-                                en: 'Connecting official stream…',
-                                it: 'Connessione al flusso ufficiale…',
-                              })
-                            : getCuratedSubtitle(preset, language)}
+                        <span className="sradio-preset-name">
+                          {slot?.name ||
+                            tr(language, { ro: 'Atribuie post', en: 'Assign station', it: 'Assegna stazione' })}
                         </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="settings-section-title" style={{ marginTop: 2, marginBottom: 0 }}>
-              {tr(language, {
-                ro: 'Director Verificat Radio Browser (HTTPS · Fără duplicate)',
-                en: 'Verified Radio Browser Directory (HTTPS · Deduplicated)',
-                it: 'Directory Verificata Radio Browser (HTTPS · Senza duplicati)',
-              })}
-            </div>
-
-            {radioLoading ? (
-              <div className="queue-empty" style={{ minHeight: 150 }}>
-                <p>
-                  {tr(language, {
-                    ro: 'Se încarcă posturile radio live…',
-                    en: 'Loading live radio directory…',
-                    it: 'Caricamento stazioni radio live…',
-                  })}
-                </p>
-              </div>
-            ) : radioError ? (
-              <div className="queue-empty" role="status">
-                <p>
-                  {tr(language, {
-                    ro: 'Directorul radio este momentan indisponibil.',
-                    en: 'The radio directory is temporarily unavailable.',
-                    it: 'La directory radio è temporaneamente indisponibile.',
-                  })}
-                </p>
-                <button
-                  type="button"
-                  className="pill-opt"
-                  onClick={() => setRadioRetry((value) => value + 1)}
-                >
-                  {tr(language, { ro: 'Încearcă din nou', en: 'Retry', it: 'Riprova' })}
-                </button>
-              </div>
-            ) : stations.length === 0 ? (
-              <div className="queue-empty" style={{ minHeight: 150 }}>
-                <p>
-                  {tr(language, {
-                    ro: 'Nicio stație găsită. Încearcă alt termen, gen sau țară.',
-                    en: 'No stations found. Try another keyword, genre, or country.',
-                    it: 'Nessuna stazione trovata. Prova un altro filtro o paese.',
-                  })}
-                </p>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                {stations.map((st) => {
-                  const fav = isFavorite(st.url, st.id);
-                  const isActiveRow = Boolean(activeStreamUrl && activeStreamUrl === st.url);
-                  return (
-                    <div
-                      key={st.id}
-                      data-radio-nav="1"
-                      tabIndex={0}
-                      className="playlist-card"
-                      style={{
-                        padding: '8px 10px',
-                        borderColor: isActiveRow ? 'var(--accent)' : undefined,
-                      }}
-                      onClick={() => playStation(st)}
-                    >
-                      <div className="queue-item-icon" style={{ width: 28, height: 28, overflow: 'hidden' }}>
-                        {st.favicon ? (
-                          <img
-                            src={st.favicon}
-                            alt=""
-                            referrerPolicy="no-referrer"
-                            style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 6 }}
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).style.display = 'none';
-                            }}
-                          />
-                        ) : (
-                          <Radio size={14} />
+                        <span className="sradio-preset-sub">
+                          {slot?.country
+                            ? countryNames.of(slot.country) ?? slot.country
+                            : tr(language, { ro: 'Slot liber', en: 'Empty slot', it: 'Slot vuoto' })}
+                        </span>
+                      </button>
+                      <div className="sradio-preset-actions">
+                        <button
+                          type="button"
+                          className="sradio-icon-btn"
+                          onClick={() => setAssigningPresetIdx(idx)}
+                          title={tr(language, { ro: 'Schimbă postul', en: 'Change station', it: 'Cambia stazione' })}
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        {slot && (
+                          <button
+                            type="button"
+                            className="sradio-icon-btn"
+                            onClick={() => assignPreset(idx, null)}
+                            title={tr(language, { ro: 'Eliberează slotul', en: 'Clear slot', it: 'Svuota slot' })}
+                          >
+                            <X size={13} />
+                          </button>
                         )}
                       </div>
-                      <div className="playlist-card-info">
-                        <span className="queue-item-name" style={{ fontSize: 12.5 }}>
-                          {st.name}
-                        </span>
-                        <span className="queue-item-meta">
-                          {[
-                            /^[A-Z]{2}$/.test(st.country) ? countryNames.of(st.country) : st.country,
-                            st.codec || '',
-                            st.bitrate > 0 ? `${st.bitrate} kbps` : '',
-                            st.tags,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                      </div>
-                      {st.homepage && (
-                        <a
-                          href={st.homepage}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="queue-mini-btn"
-                          title={st.homepage}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <ExternalLink size={12} />
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        className={`queue-mini-btn ${fav ? 'accent' : ''}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setFavorites((prev) => toggleFavoriteStream(prev, st));
-                        }}
-                        title={fav ? 'Remove from Favorites' : 'Add to Favorites'}
-                      >
-                        <Star size={13} fill={fav ? 'currentColor' : 'none'} />
-                      </button>
-                      <button
-                        type="button"
-                        className="drawer-chip-btn accent"
-                        style={{ height: 26, padding: '0 10px' }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playStation(st);
-                        }}
-                      >
-                        <Play size={11} fill="currentColor" />
-                        Play
-                      </button>
                     </div>
                   );
                 })}
               </div>
-            )}
+            </div>
+          )}
 
-            <p className="desktop-radio-legal">
-              {tr(language, {
-                ro: 'Redare directă din fluxurile publice free-to-air ale radiodifuzorilor (fără găzduire, retransmitere sau înregistrare). Mărcile aparțin titularilor.',
-                en: 'Streams play directly from each broadcaster’s public free-to-air feed (no hosting, rebroadcasting, or recording). All trademarks belong to their owners.',
-                it: 'I flussi vengono riprodotti direttamente dai server pubblici free-to-air delle emittenti (nessun hosting, ritrasmissione o registrazione).',
-              })}
-            </p>
+          {/* TAB: RECENT */}
+          {tab === 'recent' && (
+            <>
+              {filteredRecents.length === 0 ? (
+                <div className="sradio-empty">
+                  <History size={24} />
+                  <span>
+                    {tr(language, {
+                      ro: 'Posturile radio ascultate recent vor apărea aici.',
+                      en: 'Recently played radio stations will appear here.',
+                      it: 'Le stazioni radio ascoltate di recente appariranno qui.',
+                    })}
+                  </span>
+                </div>
+              ) : (
+                <div className="sradio-list">
+                  {filteredRecents.map((st, idx) =>
+                    renderStationRow(st, idx, filteredRecents.length, { isRecent: true })
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* TAB: COLLECTIONS */}
+          {tab === 'collections' && (
+            <div className="sradio-collections-wrap">
+              <form
+                className="sradio-create-col"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleCreateCollection(newCollectionName);
+                }}
+              >
+                <input
+                  type="text"
+                  className="sradio-search-input"
+                  value={newCollectionName}
+                  onChange={(e) => setNewCollectionName(e.target.value.slice(0, 40))}
+                  placeholder={tr(language, {
+                    ro: 'Nume colecție nouă (ex. Dimineață, Jazz)…',
+                    en: 'New collection name (e.g. Morning, Jazz)…',
+                    it: 'Nome nuova raccolta (es. Mattina, Jazz)…',
+                  })}
+                />
+                <button
+                  type="submit"
+                  className="sradio-accent-btn"
+                  disabled={!newCollectionName.trim()}
+                >
+                  <Plus size={14} />
+                  <span>{tr(language, { ro: 'Creează', en: 'Create', it: 'Crea' })}</span>
+                </button>
+              </form>
+
+              {collections.length === 0 ? (
+                <div className="sradio-empty">
+                  <Layers size={24} />
+                  <span>
+                    {tr(language, {
+                      ro: 'Creează colecții proprii de posturi radio. Ștergerea unei colecții nu elimină posturile din Favorite.',
+                      en: 'Create personal radio collections. Deleting a collection never removes stations from Favorites.',
+                      it: 'Crea raccolte personali. Eliminare una raccolta non rimuove le stazioni dai Preferiti.',
+                    })}
+                  </span>
+                </div>
+              ) : (
+                <div className="sradio-col-list">
+                  {collections.map((col) => (
+                    <div key={col.id} className="sradio-col-card">
+                      <div className="sradio-col-head">
+                        {editingCollectionId === col.id ? (
+                          <form
+                            className="sradio-col-rename"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              handleRenameCollection(col.id, editingCollectionName);
+                            }}
+                          >
+                            <input
+                              type="text"
+                              className="sradio-search-input"
+                              value={editingCollectionName}
+                              onChange={(e) => setEditingCollectionName(e.target.value.slice(0, 40))}
+                              autoFocus
+                            />
+                            <button type="submit" className="sradio-icon-btn is-accent">
+                              <Check size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className="sradio-icon-btn"
+                              onClick={() => setEditingCollectionId(null)}
+                            >
+                              <X size={14} />
+                            </button>
+                          </form>
+                        ) : (
+                          <div>
+                            <strong>{col.name}</strong>
+                            <span>
+                              {col.stations.length}{' '}
+                              {tr(language, { ro: 'posturi', en: 'stations', it: 'stazioni' })}
+                            </span>
+                          </div>
+                        )}
+                        <div className="sradio-row-actions">
+                          <button
+                            type="button"
+                            className="sradio-icon-btn"
+                            onClick={() => {
+                              setEditingCollectionId(col.id);
+                              setEditingCollectionName(col.name);
+                            }}
+                            title={tr(language, { ro: 'Redenumește', en: 'Rename', it: 'Rinomina' })}
+                          >
+                            <Pencil size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="sradio-icon-btn"
+                            onClick={() => handleDeleteCollection(col.id)}
+                            title={tr(language, { ro: 'Șterge colecția', en: 'Delete collection', it: 'Elimina raccolta' })}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                      {col.stations.length > 0 && (
+                        <div className="sradio-col-stations">
+                          {col.stations.map((st) => (
+                            <div key={st.url || st.id} className="sradio-col-station-row">
+                              <button
+                                data-remote-item="station"
+                                type="button"
+                                className="sradio-col-play"
+                                onClick={() => void playStation(st)}
+                              >
+                                <Play size={12} fill="currentColor" />
+                                <span>{st.name}</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="sradio-icon-btn"
+                                onClick={() => handleToggleStationInCollection(col.id, st)}
+                                title={tr(language, { ro: 'Elimină din colecție', en: 'Remove from collection', it: 'Rimuovi dalla raccolta' })}
+                              >
+                                <X size={12} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB: URL & STREAM (Desktop preserved direct stream launcher) */}
+          {tab === 'url' && (
+            <div className="sradio-url-wrap">
+              <div className="sradio-url-field">
+                <label className="sradio-filter-label">
+                  {tr(language, { ro: 'URL Stream (HLS, MP3, AAC, MP4)', en: 'Stream URL (HLS, MP3, AAC, MP4)', it: 'URL Stream (HLS, MP3, AAC, MP4)' })}
+                </label>
+                <div className="sradio-url-row">
+                  <input
+                    ref={urlInputRef}
+                    type="url"
+                    className="sradio-search-input"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void handlePlayUrl();
+                    }}
+                    placeholder="https://stream.example.com/live.m3u8"
+                    autoFocus
+                  />
+                  <button type="button" className="sradio-icon-btn" onClick={() => void handlePaste()} title="Paste">
+                    <ClipboardPaste size={14} />
+                  </button>
+                  <button type="button" className="sradio-icon-btn" onClick={() => void handleCopy()} title="Copy">
+                    <Copy size={14} />
+                  </button>
+                  <button type="button" className="sradio-icon-btn" onClick={() => void handleCut()} title="Cut">
+                    <Scissors size={14} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="sradio-url-meta-row">
+                <input
+                  type="text"
+                  className="sradio-search-input"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={tr(language, { ro: 'Titlu opțional…', en: 'Optional title…', it: 'Titolo opzionale…' })}
+                />
+                <div className="sradio-chip-row">
+                  {(['auto', 'audio', 'video'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`sradio-chip ${mode === m ? 'is-active' : ''}`}
+                      onClick={() => setMode(m)}
+                    >
+                      {m === 'auto' ? 'Auto' : m === 'audio' ? 'Audio' : 'Video'}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="sradio-accent-btn"
+                  onClick={() => void handlePlayUrl()}
+                  disabled={!url.trim() || resolving}
+                >
+                  {resolving ? <Loader2 size={14} className="spin" /> : <Play size={14} fill="currentColor" />}
+                  <span>{tr(language, { ro: 'Redă URL', en: 'Play URL', it: 'Riproduci URL' })}</span>
+                </button>
+              </div>
+
+              {resolveError && <p className="sradio-error-text">{resolveError}</p>}
+              {!isWindowsStore && hasYtDlp === false && WEB_PLATFORM_RE.test(url) && (
+                <p className="sradio-hint-text">
+                  {tr(language, {
+                    ro: 'Pentru platforme web externe, instalează yt-dlp în sistem.',
+                    en: 'Install yt-dlp on your system to resolve external web platform URLs.',
+                    it: 'Installa yt-dlp sul sistema per risolvere URL di piattaforme esterne.',
+                  })}
+                </p>
+              )}
+
+              <div className="sradio-filter-group">
+                <span className="sradio-filter-label">
+                  {tr(language, { ro: 'Fluxuri verificate', en: 'Verified streams', it: 'Stream verificati' })}
+                </span>
+                <div className="sradio-list">
+                  {VERIFIED_STREAMS.map((preset) => (
+                    <div key={preset.url} className="sradio-row">
+                      <button
+                        type="button"
+                        className="sradio-row-main"
+                        onClick={() => {
+                          onSubmit({ url: preset.url, title: preset.title, kind: preset.kind });
+                          onClose();
+                        }}
+                      >
+                        <div className="sradio-logo">
+                          {preset.kind === 'video' ? <Film size={16} /> : <Radio size={16} />}
+                        </div>
+                        <div className="sradio-row-info">
+                          <span className="sradio-row-title">{preset.title}</span>
+                          <span className="sradio-row-meta">{preset.subtitle}</span>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        className="sradio-chip is-active"
+                        onClick={() => {
+                          onSubmit({ url: preset.url, title: preset.title, kind: preset.kind });
+                          onClose();
+                        }}
+                      >
+                        <Play size={11} fill="currentColor" />
+                        <span>Play</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Country Picker Sub-Dialog (Android SapiraSearchableSelector adapted) */}
+        {countryPickerOpen && (
+          <div className="sradio-suboverlay" onClick={() => setCountryPickerOpen(false)}>
+            <div className="sradio-subdialog" onClick={(e) => e.stopPropagation()}>
+              <div className="sradio-subhead">
+                <h3>{tr(language, { ro: 'Selectează țara', en: 'Choose country', it: 'Scegli paese' })}</h3>
+                <button type="button" className="sradio-icon-btn" onClick={() => setCountryPickerOpen(false)}>
+                  <X size={15} />
+                </button>
+              </div>
+              <input
+                type="search"
+                className="sradio-search-input"
+                value={countrySearch}
+                onChange={(e) => setCountrySearch(e.target.value)}
+                placeholder={tr(language, { ro: 'Caută țară…', en: 'Search country…', it: 'Cerca paese…' })}
+                autoFocus
+              />
+              <div className="sradio-sublist">
+                <button
+                  type="button"
+                  className={`sradio-suboption ${!countryCode ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setCountryCode('');
+                    setCountryPickerOpen(false);
+                  }}
+                >
+                  <span>{tr(language, { ro: 'Global (Toate țările)', en: 'Global (All countries)', it: 'Globale (Tutti i paesi)' })}</span>
+                  {!countryCode && <Check size={14} />}
+                </button>
+                {filteredCountries.map((c) => (
+                  <button
+                    key={c.code}
+                    type="button"
+                    className={`sradio-suboption ${countryCode === c.code ? 'is-active' : ''}`}
+                    onClick={() => {
+                      setCountryCode(c.code);
+                      setCountryPickerOpen(false);
+                    }}
+                  >
+                    <span>
+                      {c.name} <small>({c.code})</small>
+                    </span>
+                    {countryCode === c.code && <Check size={14} />}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
-        {/* TAB 3: SAVED FAVORITE STREAMS & STATIONS */}
-        {tab === 'favorites' && (
-          <div className="settings-body" style={{ gap: 8 }}>
-            {favorites.length === 0 ? (
-              <div className="queue-empty" style={{ minHeight: 220 }}>
-                <p>
-                  {tr(language, {
-                    ro: 'Nu ai salvat încă posturi favorite.',
-                    en: 'No favorite stations saved yet.',
-                    it: 'Nessuna stazione preferita salvata.',
-                  })}
-                </p>
-                <p>
-                  {tr(language, {
-                    ro: 'Apasă pe ★ lângă orice post radio sau flux pentru a-l păstra aici.',
-                    en: 'Click the ★ icon next to any Live Radio station or stream to pin it here.',
-                    it: 'Clicca su ★ accanto a qualsiasi stazione radio o flusso per salvarlo qui.',
-                  })}
-                </p>
-              </div>
-            ) : (
-              favorites.map((st) => (
-                <div
-                  key={st.url}
-                  className="playlist-card"
-                  style={{ padding: '8px 10px' }}
-                  onClick={() => playStation(st)}
-                >
-                  <div className="queue-item-icon" style={{ width: 28, height: 28 }}>
-                    {st.kind === 'video' ? <Film size={14} /> : <Radio size={14} />}
-                  </div>
-                  <div className="playlist-card-info">
-                    <span className="queue-item-name" style={{ fontSize: 12.5 }}>
-                      {st.name}
-                    </span>
-                    <span className="queue-item-meta">
-                      {[
-                        /^[A-Z]{2}$/.test(st.country) ? countryNames.of(st.country) : st.country,
-                        st.bitrate > 0 ? `${st.bitrate} kbps` : '',
-                        st.tags,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="queue-mini-btn accent"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setFavorites((prev) => toggleFavoriteStream(prev, st));
-                    }}
-                    title="Remove from Favorites"
-                  >
-                    <Star size={13} fill="currentColor" />
-                  </button>
-                  <button
-                    type="button"
-                    className="drawer-chip-btn accent"
-                    style={{ height: 26, padding: '0 10px' }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      playStation(st);
-                    }}
-                  >
-                    <Play size={11} fill="currentColor" />
-                    Play
-                  </button>
+        {/* Station Action Dialog (Android RadioStationActionSheet adapted) */}
+        {actionStation && (
+          <div className="sradio-suboverlay" onClick={() => setActionStation(null)}>
+            <div className="sradio-subdialog" onClick={(e) => e.stopPropagation()}>
+              <div className="sradio-subhead">
+                <div style={{ minWidth: 0 }}>
+                  <h3>{actionStation.name}</h3>
+                  <p className="sradio-submeta">{actionStation.tags || actionStation.country || 'Radio'}</p>
                 </div>
-              ))
-            )}
+                <button type="button" className="sradio-icon-btn" onClick={() => setActionStation(null)}>
+                  <X size={15} />
+                </button>
+              </div>
+
+              <div className="sradio-action-list">
+                <button
+                  type="button"
+                  className="sradio-suboption"
+                  onClick={() => {
+                    const s = actionStation;
+                    setActionStation(null);
+                    void playStation(s);
+                  }}
+                >
+                  <Play size={14} />
+                  <span>{tr(language, { ro: 'Redă acum', en: 'Play now', it: 'Riproduci ora' })}</span>
+                </button>
+                <button
+                  type="button"
+                  className="sradio-suboption"
+                  onClick={() => {
+                    setFavorites((prev) => toggleFavoriteStream(prev, actionStation));
+                    setActionStation(null);
+                  }}
+                >
+                  <Heart size={14} fill={isFavorite(actionStation) ? 'currentColor' : 'none'} />
+                  <span>
+                    {isFavorite(actionStation)
+                      ? tr(language, { ro: 'Elimină de la favorite', en: 'Remove favorite', it: 'Rimuovi preferito' })
+                      : tr(language, { ro: 'Adaugă la favorite', en: 'Add to favorites', it: 'Aggiungi ai preferiti' })}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="sradio-suboption"
+                  onClick={() => {
+                    setCollectionTarget(actionStation);
+                    setActionStation(null);
+                  }}
+                >
+                  <FolderPlus size={14} />
+                  <span>{tr(language, { ro: 'Adaugă la colecție', en: 'Add to collection', it: 'Aggiungi alla raccolta' })}</span>
+                </button>
+
+                <div className="sradio-preset-inline">
+                  <span>{tr(language, { ro: 'Atribuie preset:', en: 'Assign preset:', it: 'Assegna preset:' })}</span>
+                  <div className="sradio-chip-row">
+                    {[0, 1, 2, 3, 4, 5].map((i) => {
+                      const assigned = Boolean(quickSlots[i]?.url && quickSlots[i]?.url === actionStation.url);
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          className={`sradio-chip ${assigned ? 'is-active' : ''}`}
+                          onClick={() => {
+                            assignPreset(i, actionStation);
+                            setActionStation(null);
+                          }}
+                        >
+                          {i + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {actionStation.url && (
+                  <button
+                    type="button"
+                    className="sradio-suboption"
+                    onClick={async () => {
+                      await writeClipboard(actionStation.url);
+                      setCopiedId(actionStation.id);
+                      setTimeout(() => setCopiedId(null), 1500);
+                    }}
+                  >
+                    <Copy size={14} />
+                    <span>
+                      {copiedId === actionStation.id
+                        ? tr(language, { ro: 'URL copiat', en: 'URL copied', it: 'URL copiato' })
+                        : tr(language, { ro: 'Copiază URL stream', en: 'Copy stream URL', it: 'Copia URL stream' })}
+                    </span>
+                  </button>
+                )}
+
+                {actionStation.homepage && (
+                  <button
+                    type="button"
+                    className="sradio-suboption"
+                    onClick={() => {
+                      window.open(actionStation.homepage, '_blank', 'noopener,noreferrer');
+                      setActionStation(null);
+                    }}
+                  >
+                    <ExternalLink size={14} />
+                    <span>{tr(language, { ro: 'Deschide site-ul oficial', en: 'Open official website', it: 'Apri il sito ufficiale' })}</span>
+                  </button>
+                )}
+
+                {tab === 'recent' && (
+                  <button
+                    type="button"
+                    className="sradio-suboption is-danger"
+                    onClick={() => {
+                      setRecentRadios((prev) => removeRecentRadio(prev, actionStation));
+                      setActionStation(null);
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    <span>{tr(language, { ro: 'Elimină din istoric', en: 'Remove from history', it: 'Rimuovi dalla cronologia' })}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Assign Preset Picker Dialog */}
+        {assigningPresetIdx !== null && (
+          <div className="sradio-suboverlay" onClick={() => setAssigningPresetIdx(null)}>
+            <div className="sradio-subdialog" onClick={(e) => e.stopPropagation()}>
+              <div className="sradio-subhead">
+                <h3>
+                  {tr(language, { ro: 'Alege post pentru Preset', en: 'Choose station for Preset', it: 'Scegli stazione per Preset' })}{' '}
+                  {assigningPresetIdx + 1}
+                </h3>
+                <button type="button" className="sradio-icon-btn" onClick={() => setAssigningPresetIdx(null)}>
+                  <X size={15} />
+                </button>
+              </div>
+              <div className="sradio-sublist">
+                {presetCandidatePool.slice(0, 40).map((st) => (
+                  <button
+                    key={st.url}
+                    type="button"
+                    className="sradio-suboption"
+                    onClick={() => {
+                      assignPreset(assigningPresetIdx, st);
+                      setAssigningPresetIdx(null);
+                    }}
+                  >
+                    <span>{st.name}</span>
+                    {quickSlots[assigningPresetIdx]?.url === st.url && <Check size={14} />}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Add to Collection Dialog */}
+        {collectionTarget && (
+          <div className="sradio-suboverlay" onClick={() => setCollectionTarget(null)}>
+            <div className="sradio-subdialog" onClick={(e) => e.stopPropagation()}>
+              <div className="sradio-subhead">
+                <h3>{tr(language, { ro: 'Adaugă la o colecție', en: 'Add to collection', it: 'Aggiungi alla raccolta' })}</h3>
+                <button type="button" className="sradio-icon-btn" onClick={() => setCollectionTarget(null)}>
+                  <X size={15} />
+                </button>
+              </div>
+              <div className="sradio-sublist">
+                {collections.map((col) => {
+                  const has = col.stations.some(
+                    (s) => s.url === collectionTarget.url || s.id === collectionTarget.id
+                  );
+                  return (
+                    <button
+                      key={col.id}
+                      type="button"
+                      className={`sradio-suboption ${has ? 'is-active' : ''}`}
+                      onClick={() => {
+                        handleToggleStationInCollection(col.id, collectionTarget);
+                        setCollectionTarget(null);
+                      }}
+                    >
+                      <span>
+                        {col.name} <small>({col.stations.length})</small>
+                      </span>
+                      {has ? <Check size={14} /> : <Star size={13} />}
+                    </button>
+                  );
+                })}
+              </div>
+              <form
+                className="sradio-create-col"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newCollectionName.trim()) return;
+                  handleCreateCollection(newCollectionName, collectionTarget);
+                  setCollectionTarget(null);
+                }}
+              >
+                <input
+                  type="text"
+                  className="sradio-search-input"
+                  value={newCollectionName}
+                  onChange={(e) => setNewCollectionName(e.target.value.slice(0, 40))}
+                  placeholder={tr(language, { ro: 'Sau creează o colecție nouă…', en: 'Or create a new collection…', it: 'Oppure crea una nuova raccolta…' })}
+                />
+                <button type="submit" className="sradio-accent-btn" disabled={!newCollectionName.trim()}>
+                  <Plus size={14} />
+                </button>
+              </form>
+            </div>
           </div>
         )}
       </div>

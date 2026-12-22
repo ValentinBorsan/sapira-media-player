@@ -1,0 +1,2177 @@
+/* ==========================================================================
+   SAPIRA DESKTOP — DESIGN TOKENS, PURE & CLASSIC, 5 THEMES, 3 TYPOGRAPHIES
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/plus-jakarta-sans-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('/fonts/jetbrains-mono-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ── 1. Classic Interface (Deep Hi-Fi Dark) ─────────────────────────────── */
+:root,
+:root[data-interface='classic'] {
+  color-scheme: dark;
+  --bg: #070d1a;
+  --surface-1: #0c1426;
+  --surface-2: #121c33;
+  --surface-3: #1a2744;
+  --border: rgba(186, 214, 255, 0.11);
+  --border-2: rgba(186, 214, 255, 0.20);
+  --border-3: rgba(186, 214, 255, 0.32);
+
+  --text: #f3f7ff;
+  --text-dim: #a5b4cd;
+  --text-faint: #6c7d99;
+  --text-primary: var(--text);
+  --text-secondary: var(--text-dim);
+  --text-muted: var(--text-faint);
+  --text-tertiary: var(--text-faint);
+
+  --void-950: #070d1a;
+  --void-900: #0c1426;
+  --void-850: #121c33;
+  --void-800: #1a2744;
+
+  --glass-bg: rgba(12, 20, 38, 0.86);
+  --glass-bg-strong: rgba(8, 14, 28, 0.96);
+  --glass-border: rgba(186, 214, 255, 0.14);
+  --on-accent: #07101f;
+
+  --stage-bg: radial-gradient(56% 52% at 32% 48%, rgba(var(--accent-rgb), 0.08) 0%, transparent 72%),
+    linear-gradient(180deg, #081020 0%, #050a15 100%);
+  --dock-bg: rgba(11, 18, 34, 0.88);
+  --dock-shadow: 0 14px 36px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --art-drop-shadow: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.48));
+  --art-aura-filter: none;
+}
+
+/* ── 2. Pure Interface (Editorial Warm Ivory) ──────────────────────────── */
+:root[data-interface='pure'],
+.sapira-shell[data-interface='pure'],
+.sapira-shell[data-interface='pure'][data-theme] {
+  color-scheme: light;
+  --bg: #f6f3ec;
+  --surface-1: #ffffff;
+  --surface-2: #efeae0;
+  --surface-3: #e5dfd2;
+  --border: rgba(24, 28, 38, 0.10);
+  --border-2: rgba(24, 28, 38, 0.18);
+  --border-3: rgba(24, 28, 38, 0.28);
+
+  --text: #181c26;
+  --text-dim: #525969;
+  --text-faint: #7a8191;
+  --text-primary: var(--text);
+  --text-secondary: var(--text-dim);
+  --text-muted: var(--text-faint);
+  --text-tertiary: var(--text-faint);
+
+  --void-950: #f6f3ec;
+  --void-900: #ffffff;
+  --void-850: #efeae0;
+  --void-800: #e5dfd2;
+
+  --glass-bg: rgba(255, 255, 255, 0.90);
+  --glass-bg-strong: rgba(255, 255, 255, 0.97);
+  --glass-border: rgba(24, 28, 38, 0.12);
+  --on-accent: #ffffff;
+
+  --stage-bg: radial-gradient(56% 52% at 30% 48%, rgba(var(--accent-rgb), 0.08) 0%, transparent 72%),
+    linear-gradient(180deg, #f8f5ef 0%, #f3efe6 100%);
+  --dock-bg: rgba(255, 255, 255, 0.92);
+  --dock-shadow: 0 8px 26px rgba(24, 28, 38, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --art-drop-shadow: drop-shadow(0 16px 28px rgba(24, 28, 38, 0.14));
+}
+
+/* ── 3. Five Official Chromatic Themes (Classic) ───────────────────────── */
+:root[data-interface='classic'][data-theme='sapphire'],
+:root[data-theme='sapphire'] {
+  --accent: #6cb4ff;
+  --accent-rgb: 108, 180, 255;
+  --accent-2: #a5b4fc;
+  --accent-2-rgb: 165, 180, 252;
+  --prism-cyan: #6cb4ff;
+  --prism-violet: #a5b4fc;
+  --glass-border-hover: rgba(108, 180, 255, 0.45);
+  --on-accent: #061224;
+}
+
+:root[data-interface='classic'][data-theme='emerald'] {
+  --accent: #4ade9d;
+  --accent-rgb: 74, 222, 157;
+  --accent-2: #5eead4;
+  --accent-2-rgb: 94, 234, 212;
+  --prism-cyan: #4ade9d;
+  --prism-violet: #5eead4;
+  --glass-border-hover: rgba(74, 222, 157, 0.45);
+  --on-accent: #041d14;
+}
+
+:root[data-interface='classic'][data-theme='amber'] {
+  --accent: #f6b756;
+  --accent-rgb: 246, 183, 86;
+  --accent-2: #fde08d;
+  --accent-2-rgb: 253, 224, 141;
+  --prism-cyan: #f6b756;
+  --prism-violet: #fde08d;
+  --glass-border-hover: rgba(246, 183, 86, 0.45);
+  --on-accent: #221403;
+}
+
+:root[data-interface='classic'][data-theme='ruby'] {
+  --accent: #fb7185;
+  --accent-rgb: 251, 113, 133;
+  --accent-2: #fda4af;
+  --accent-2-rgb: 253, 164, 175;
+  --prism-cyan: #fb7185;
+  --prism-violet: #fda4af;
+  --glass-border-hover: rgba(251, 113, 133, 0.45);
+  --on-accent: #26060d;
+}
+
+:root[data-interface='classic'][data-theme='violet'] {
+  --accent: #c084fc;
+  --accent-rgb: 192, 132, 252;
+  --accent-2: #e879f9;
+  --accent-2-rgb: 232, 121, 249;
+  --prism-cyan: #c084fc;
+  --prism-violet: #e879f9;
+  --glass-border-hover: rgba(192, 132, 252, 0.45);
+  --on-accent: #1a0729;
+}
+
+/* ── 4. Five Official Chromatic Themes (Pure — WCAG AA ≥ 4.5:1) ────────── */
+:root[data-interface='pure'][data-theme='sapphire'],
+.sapira-shell[data-interface='pure'][data-theme='sapphire'] {
+  --accent: #2d63b8;
+  --accent-rgb: 45, 99, 184;
+  --accent-2: #4f6fd6;
+  --accent-2-rgb: 79, 111, 214;
+  --prism-cyan: #2d63b8;
+  --prism-violet: #4f6fd6;
+  --glass-border-hover: rgba(45, 99, 184, 0.42);
+  --on-accent: #ffffff;
+}
+
+:root[data-interface='pure'][data-theme='emerald'],
+.sapira-shell[data-interface='pure'][data-theme='emerald'] {
+  --accent: #0f7657;
+  --accent-rgb: 15, 118, 87;
+  --accent-2: #148b6d;
+  --accent-2-rgb: 20, 139, 109;
+  --prism-cyan: #0f7657;
+  --prism-violet: #148b6d;
+  --glass-border-hover: rgba(15, 118, 87, 0.42);
+  --on-accent: #ffffff;
+}
+
+:root[data-interface='pure'][data-theme='amber'],
+.sapira-shell[data-interface='pure'][data-theme='amber'] {
+  --accent: #9a570e;
+  --accent-rgb: 154, 87, 14;
+  --accent-2: #b96e1c;
+  --accent-2-rgb: 185, 110, 28;
+  --prism-cyan: #9a570e;
+  --prism-violet: #b96e1c;
+  --glass-border-hover: rgba(154, 87, 14, 0.42);
+  --on-accent: #ffffff;
+}
+
+:root[data-interface='pure'][data-theme='ruby'],
+.sapira-shell[data-interface='pure'][data-theme='ruby'] {
+  --accent: #b81d46;
+  --accent-rgb: 184, 29, 70;
+  --accent-2: #d63661;
+  --accent-2-rgb: 214, 54, 97;
+  --prism-cyan: #b81d46;
+  --prism-violet: #d63661;
+  --glass-border-hover: rgba(184, 29, 70, 0.42);
+  --on-accent: #ffffff;
+}
+
+:root[data-interface='pure'][data-theme='violet'],
+.sapira-shell[data-interface='pure'][data-theme='violet'] {
+  --accent: #6d3cc2;
+  --accent-rgb: 109, 60, 194;
+  --accent-2: #8a56db;
+  --accent-2-rgb: 138, 86, 219;
+  --prism-cyan: #6d3cc2;
+  --prism-violet: #8a56db;
+  --glass-border-hover: rgba(109, 60, 194, 0.42);
+  --on-accent: #ffffff;
+}
+
+/* ── 5. Three Typography Systems ───────────────────────────────────────── */
+:root[data-typography='editorial'] {
+  --font-display: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-body: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: var(--font-body);
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+:root[data-typography='modern'] {
+  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: var(--font-body);
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+:root[data-typography='technical'] {
+  --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: var(--font-body);
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+/* ── 6. Global Pure/Classic Shell Overrides ────────────────────────────── */
+html,
+body,
+.sapira-shell {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+.sapira-shell {
+  background: var(--stage-bg) !important;
+}
+
+[data-interface='pure'] .titlebar {
+  background: rgba(246, 243, 236, 0.95) !important;
+  border-bottom: 1px solid var(--border) !important;
+  box-shadow: none !important;
+  color: var(--text) !important;
+}
+
+[data-interface='pure'] .titlebar .brand-text,
+[data-interface='pure'] .titlebar .brand-sub,
+[data-interface='pure'] .titlebar button,
+[data-interface='pure'] .icon-btn,
+[data-interface='pure'] .drawer-chip-btn {
+  color: var(--text) !important;
+}
+
+[data-interface='pure'] .titlebar .sh-modes,
+[data-interface='pure'] .titlebar .sh-mode-bar,
+[data-interface='pure'] .titlebar .sh-mode-switch,
+[data-interface='pure'] .titlebar .source-pill-bar,
+[data-interface='pure'] .titlebar .nav-pill-btn,
+[data-interface='pure'] .titlebar .interface-pill-toggle {
+  background: #ffffff !important;
+  border: 1px solid rgba(24, 28, 38, 0.14) !important;
+  color: #181c26 !important;
+  box-shadow: 0 1px 3px rgba(24, 28, 38, 0.05) !important;
+}
+
+[data-interface='pure'] .titlebar .sh-mode-btn {
+  background: transparent !important;
+  color: #525969 !important;
+}
+
+[data-interface='pure'] .titlebar .sh-mode-btn:hover {
+  color: #181c26 !important;
+  background: rgba(24, 28, 38, 0.05) !important;
+}
+
+[data-interface='pure'] .titlebar .sh-mode-btn.active,
+[data-interface='pure'] .titlebar .nav-pill-btn.active,
+[data-interface='pure'] .titlebar .source-pill-btn.active {
+  background: rgba(var(--accent-rgb), 0.13) !important;
+  color: var(--accent) !important;
+  border-color: rgba(var(--accent-rgb), 0.35) !important;
+}
+
+[data-interface='pure'] .titlebar .nav-pill-badge {
+  background: rgba(var(--accent-rgb), 0.16) !important;
+  color: var(--accent) !important;
+}
+
+[data-interface='pure'] .resonance-format-pill {
+  background: #ffffff !important;
+  border-color: rgba(24, 28, 38, 0.16) !important;
+  color: #525969 !important;
+}
+
+[data-interface='pure'] .osd-pill {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(24, 28, 38, 0.14) !important;
+  color: #181c26 !important;
+  box-shadow: 0 8px 24px rgba(24, 28, 38, 0.10) !important;
+}
+
+/* Sapira Pure — Empty Stage ("Ce deschidem?") clean editorial surfaces & WCAG AA contrast */
+[data-interface='pure'] .empty-stage .record-sleeve {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+[data-interface='pure'] .empty-stage .record-platter {
+  box-shadow: 0 18px 42px rgba(24, 28, 38, 0.16) !important;
+}
+
+[data-interface='pure'] .empty-stage .scene-eyebrow {
+  background: rgba(var(--accent-rgb), 0.08) !important;
+  border: 1px solid rgba(var(--accent-rgb), 0.24) !important;
+  color: var(--accent) !important;
+}
+
+[data-interface='pure'] .empty-stage .editorial-title {
+  color: #181c26 !important;
+}
+
+[data-interface='pure'] .empty-stage .editorial-subtitle {
+  color: #525969 !important;
+}
+
+[data-interface='pure'] .empty-stage .resume-chip {
+  background: #ffffff !important;
+  border: 1px solid rgba(var(--accent-rgb), 0.26) !important;
+  color: #181c26 !important;
+  box-shadow: 0 1px 4px rgba(24, 28, 38, 0.05) !important;
+}
+
+[data-interface='pure'] .empty-stage .resume-chip svg,
+[data-interface='pure'] .empty-stage .resume-chip strong {
+  color: var(--accent) !important;
+}
+
+[data-interface='pure'] .empty-stage .resume-chip:hover {
+  border-color: var(--accent) !important;
+  background: rgba(var(--accent-rgb), 0.06) !important;
+}
+
+[data-interface='pure'] .empty-stage .btn-bright {
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  border: 1px solid transparent !important;
+  box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.24) !important;
+}
+
+[data-interface='pure'] .empty-stage .btn-bright:hover {
+  filter: brightness(1.06);
+}
+
+[data-interface='pure'] .empty-stage .btn-ghost {
+  background: #ffffff !important;
+  color: #181c26 !important;
+  border: 1px solid rgba(24, 28, 38, 0.16) !important;
+  box-shadow: 0 1px 3px rgba(24, 28, 38, 0.05) !important;
+}
+
+[data-interface='pure'] .empty-stage .btn-ghost:hover {
+  border-color: rgba(var(--accent-rgb), 0.45) !important;
+  color: var(--accent) !important;
+  background: rgba(var(--accent-rgb), 0.05) !important;
+}
+
+[data-interface='pure'] .empty-stage .hint-item {
+  color: #525969 !important;
+}
+
+[data-interface='pure'] .empty-stage .hint-item kbd {
+  background: #ffffff !important;
+  color: #181c26 !important;
+  border: 1px solid rgba(24, 28, 38, 0.18) !important;
+  box-shadow: 0 1px 2px rgba(24, 28, 38, 0.05) !important;
+}
+
+[data-interface='pure'] .modal-backdrop {
+  background: rgba(24, 28, 38, 0.24) !important;
+}
+
+[data-interface='pure'] .settings-modal,
+[data-interface='pure'] .shortcuts-modal,
+[data-interface='pure'] .modal-panel,
+[data-interface='pure'] .podcast-modal,
+[data-interface='pure'] .queue-drawer,
+[data-interface='pure'] .studio-popover,
+[data-interface='pure'] dialog.desktop-jamendo,
+[data-interface='pure'] dialog.cinema-catalog {
+  color-scheme: light !important;
+  background: #ffffff !important;
+  color: #181c26 !important;
+  border-color: rgba(24, 28, 38, 0.14) !important;
+  box-shadow: 0 22px 60px rgba(24, 28, 38, 0.14) !important;
+}
+
+[data-interface='pure'] dialog.desktop-jamendo::backdrop,
+[data-interface='pure'] dialog.cinema-catalog::backdrop {
+  background: rgba(24, 28, 38, 0.26) !important;
+}
+
+[data-interface='pure'] .drawer-input,
+[data-interface='pure'] .cinema-catalog input,
+[data-interface='pure'] .podcast-search-form input {
+  background: #ffffff !important;
+  color: #181c26 !important;
+  border: 1px solid rgba(24, 28, 38, 0.18) !important;
+}
+
+[data-interface='pure'] .drawer-input::placeholder,
+[data-interface='pure'] .cinema-catalog input::placeholder,
+[data-interface='pure'] .podcast-search-form input::placeholder {
+  color: #7a8191 !important;
+}
+
+[data-interface='pure'] .drawer-chip-btn,
+[data-interface='pure'] .podcast-cat-chip,
+[data-interface='pure'] .cinema-catalog-tabs button {
+  background: #f6f3ec !important;
+  color: #181c26 !important;
+  border: 1px solid rgba(24, 28, 38, 0.14) !important;
+}
+
+[data-interface='pure'] .drawer-chip-btn:hover,
+[data-interface='pure'] .podcast-cat-chip:hover,
+[data-interface='pure'] .cinema-catalog-tabs button:hover {
+  background: #efeae0 !important;
+  border-color: rgba(var(--accent-rgb), 0.42) !important;
+}
+
+[data-interface='pure'] .drawer-chip-btn.accent,
+[data-interface='pure'] .podcast-cat-chip.active,
+[data-interface='pure'] .cinema-catalog-tabs button[aria-pressed='true'] {
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  border-color: transparent !important;
+}
+
+[data-interface='pure'] .drawer-tab {
+  color: #525969 !important;
+}
+
+[data-interface='pure'] .drawer-tab:hover {
+  color: #181c26 !important;
+  background: rgba(24, 28, 38, 0.05) !important;
+}
+
+[data-interface='pure'] .drawer-tab.active {
+  background: rgba(var(--accent-rgb), 0.14) !important;
+  color: var(--accent) !important;
+  border-color: rgba(var(--accent-rgb), 0.34) !important;
+}
+
+[data-interface='pure'] .jamendo-mix,
+[data-interface='pure'] .cinema-film-card,
+[data-interface='pure'] .cinema-availability,
+[data-interface='pure'] .cinema-key {
+  background: #f6f3ec !important;
+  color: #181c26 !important;
+  border-color: rgba(24, 28, 38, 0.12) !important;
+}
+
+[data-interface='pure'] .cinema-catalog-header h2,
+[data-interface='pure'] .cinema-film-card h3,
+[data-interface='pure'] .jamendo-mix strong {
+  color: #181c26 !important;
+}
+
+[data-interface='pure'] .cinema-film-card a {
+  color: var(--accent) !important;
+}
+
+/* ── 7. Pure / Classic Compact Mode Toggle in TitleBar ─────────────────── */
+.interface-pill-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  background: var(--surface-1);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.interface-pill-toggle:hover {
+  border-color: var(--accent);
+}
+
+.interface-pill-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.45);
+}
+
+/* ── 8. Resonance Motion Stage (2-Column Editorial Desktop Layout) ─────── */
+.resonance-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(320px, 1.05fr) minmax(300px, 0.95fr);
+  align-items: center;
+  gap: clamp(28px, 4.5vw, 68px);
+  padding: clamp(18px, 3vh, 42px) clamp(28px, 5vw, 76px) clamp(98px, 12vh, 124px);
+  max-width: 1380px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.resonance-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* Decorative aura hue adaptation per theme (metal layers remain untouched) */
+:root[data-theme='sapphire'] { --art-aura-filter: none; }
+:root[data-theme='emerald']  { --art-aura-filter: hue-rotate(-58deg) saturate(0.92); }
+:root[data-theme='amber']    { --art-aura-filter: hue-rotate(155deg) saturate(0.95); }
+:root[data-theme='ruby']     { --art-aura-filter: hue-rotate(128deg) saturate(0.95); }
+:root[data-theme='violet']   { --art-aura-filter: hue-rotate(48deg) saturate(0.95); }
+
+.resonance-theme-aura {
+  filter: var(--art-aura-filter);
+}
+
+/* Uniform fixed optical stage box — zero shift when switching any of the 7 artworks */
+.resonance-viewport {
+  position: relative;
+  width: min(100%, 460px);
+  height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  filter: var(--art-drop-shadow);
+}
+
+/* Sapira Desktop Artwork Fix v1.1 — exact 4:3 (800×600) stage & GPU layer animations */
+.sapira-artwork-fix {
+  position: relative;
+  width: min(100%, 460px);
+  max-height: 100%;
+  aspect-ratio: 4 / 3;
+  isolation: isolate;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.sapira-artwork-fix .sapira-layer {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.sapira-artwork-fix .sapira-layer img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: fill;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.sapira-artwork-fix .sapira-layer.spin img {
+  animation: sapira-artwork-spin 8s linear infinite;
+  animation-play-state: paused;
+  will-change: transform;
+}
+
+.sapira-artwork-fix .sapira-layer.reel img {
+  animation-duration: 3.6s;
+}
+
+.sapira-artwork-fix .sapira-layer.halo img {
+  animation: sapira-artwork-halo 6s ease-in-out infinite;
+  animation-play-state: paused;
+  will-change: opacity;
+}
+
+.sapira-artwork-fix .sapira-layer.ring img {
+  animation: sapira-artwork-spin 18s linear infinite;
+  animation-play-state: paused;
+  will-change: transform;
+}
+
+.sapira-artwork-fix[data-motion='subtle'] .sapira-layer.spin img {
+  animation-duration: 13s;
+}
+
+.sapira-artwork-fix[data-motion='subtle'] .sapira-layer.reel img {
+  animation-duration: 6s;
+}
+
+.sapira-artwork-fix[data-motion='subtle'] .sapira-layer.ring img {
+  animation-duration: 28s;
+}
+
+.sapira-artwork-fix[data-playing='true'] .sapira-layer img {
+  animation-play-state: running;
+}
+
+.sapira-artwork-fix[data-reduced='true'] .sapira-layer img {
+  animation: none !important;
+}
+
+.sapira-artwork-fix[data-reduced='true'] .sapira-layer {
+  transition: none !important;
+}
+
+.sapira-artwork-fix .sapira-layer.band {
+  transition: scale 100ms ease-out;
+  will-change: scale;
+}
+
+.sapira-artwork-fix[data-scene='master-reel'] .sapira-layer {
+  transition: rotate 110ms ease-out;
+}
+
+.sapira-artwork-fix[data-theme='pure'] .sapira-layer.halo {
+  opacity: 0.68;
+}
+
+.sapira-artwork-fix[data-theme='pure'] .sapira-layer.orbit-back,
+.sapira-artwork-fix[data-theme='pure'] .sapira-layer.orbit-front {
+  opacity: 0.84;
+}
+
+@keyframes sapira-artwork-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sapira-artwork-halo {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sapira-artwork-fix .sapira-layer img {
+    animation: none !important;
+  }
+  .sapira-artwork-fix .sapira-layer {
+    transition: none !important;
+  }
+}
+
+.resonance-contextual-badge {
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.16) 0%, rgba(var(--accent-rgb), 0.02) 72%);
+  border: 1px solid rgba(var(--accent-rgb), 0.30);
+}
+
+.resonance-contextual-badge.is-book {
+  border-radius: 28px;
+}
+
+.resonance-embedded-cover {
+  width: 320px;
+  height: 320px;
+  object-fit: cover;
+  border-radius: 22px;
+  border: 1px solid var(--border-2);
+}
+
+.resonance-canvas-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.resonance-layer {
+  position: absolute;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.resonance-layer-full {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.resonance-layer-anim {
+  will-change: transform, opacity;
+}
+
+.resonance-cover-overlay {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  width: 68px;
+  height: 68px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid var(--border-2);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
+  z-index: 12;
+}
+
+/* Cassette subtle UI track label */
+.resonance-cassette-label {
+  position: absolute;
+  left: 50%;
+  top: 29.5%;
+  transform: translateX(-50%);
+  width: 52%;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(243, 247, 255, 0.82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  z-index: 9;
+}
+
+/* Scene Selector Pill + Grid Popover Trigger */
+.resonance-selector-bar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.resonance-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+}
+
+.resonance-step-btn {
+  width: 30px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.resonance-step-btn:hover {
+  color: var(--text);
+  background: rgba(var(--accent-rgb), 0.14);
+}
+
+.resonance-scene-name {
+  min-width: 118px;
+  padding: 0 10px;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.resonance-grid-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border-2);
+  background: var(--glass-bg);
+  color: var(--text-dim);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.resonance-grid-btn:hover,
+.resonance-grid-btn[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.resonance-picker-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 340px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--border-2);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(20px);
+  z-index: 40;
+}
+
+.resonance-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.resonance-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.resonance-picker-item:hover {
+  border-color: var(--border-3);
+}
+
+.resonance-picker-item[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+}
+
+.resonance-picker-thumb {
+  width: 32px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* Right Metadata Column (Editorial Hi-Fi) */
+.resonance-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.resonance-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.resonance-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(var(--accent-rgb), 0.15);
+  border: 1px solid rgba(var(--accent-rgb), 0.32);
+  color: var(--accent);
+}
+
+.resonance-format-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid var(--border-2);
+  background: var(--surface-1);
+  color: var(--text-dim);
+}
+
+.resonance-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.6vw, 3.2rem);
+  font-weight: 400;
+  line-height: 1.08;
+  color: var(--text);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+[data-typography='editorial'] .resonance-title {
+  font-style: italic;
+}
+
+[data-typography='modern'] .resonance-title,
+[data-typography='technical'] .resonance-title {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.resonance-step-btn:focus:not(:focus-visible),
+.resonance-grid-btn:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.resonance-step-btn:focus-visible,
+.resonance-grid-btn:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+.resonance-meta-block {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+}
+
+.resonance-meta-cover {
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--border-2);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+  flex-shrink: 0;
+}
+
+.resonance-meta-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: 1rem;
+  max-width: 100%;
+}
+
+.resonance-meta-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.resonance-meta-line span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resonance-divider {
+  width: 100%;
+  max-width: 420px;
+  height: 1px;
+  background: var(--border);
+  margin: 2px 0;
+}
+
+.resonance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.resonance-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-2);
+  background: var(--surface-1);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.resonance-action-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.resonance-action-btn.is-primary-outline {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.resonance-tech-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 24px;
+  padding-top: 4px;
+  font-size: 0.82rem;
+}
+
+.resonance-tech-key {
+  color: var(--text-faint);
+}
+
+.resonance-tech-val {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+/* ── 9. Refined Playback Dock & Zero Hardcoded Theme Colors ────────────── */
+.player-dock {
+  background: var(--dock-bg) !important;
+  border: 1px solid var(--border-2) !important;
+  box-shadow: var(--dock-shadow) !important;
+}
+
+.timeline-row.is-live-row {
+  justify-content: space-between;
+  padding-inline: 4px;
+}
+
+.dock-live-indicator {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--accent) !important;
+}
+
+/* Strictly enforce active theme tokens on Play/Pause, Scrubber, Volume, Focus, Active Tabs */
+.sapira-shell .player-dock .play-btn,
+.sapira-shell[data-theme] .player-dock .play-btn,
+.sapira-shell[data-plugin-console-dock] .player-dock .play-btn,
+.sapira-shell[data-plugin-prismatic-style] .player-dock .play-btn {
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 4px 16px rgba(var(--accent-rgb), 0.34) !important;
+}
+
+.sapira-shell .player-dock .play-btn:hover,
+.sapira-shell[data-theme] .player-dock .play-btn:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 6px 20px rgba(var(--accent-rgb), 0.44) !important;
+}
+
+.sapira-shell .player-dock .scrubber-fill,
+.sapira-shell[data-theme] .player-dock .scrubber-fill,
+.sapira-shell[data-plugin-console-dock] .player-dock .scrubber-fill,
+.sapira-shell[data-plugin-prismatic-style] .player-dock .scrubber-fill {
+  background: var(--accent) !important;
+}
+
+.sapira-shell .player-dock .scrubber-thumb {
+  background: var(--accent) !important;
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.25) !important;
+}
+
+.sapira-shell .player-dock .sap-meter-wrap .volume-slider {
+  accent-color: var(--accent) !important;
+}
+
+.sapira-shell .player-dock .time-label {
+  color: var(--text-dim) !important;
+}
+
+.sapira-shell .player-dock .time-label.time-jump-btn {
+  color: var(--accent) !important;
+}
+
+.sapira-shell button:focus-visible,
+.sapira-shell input:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+[data-interface='pure'] .player-dock {
+  color: var(--text) !important;
+}
+
+[data-interface='pure'] .player-dock button,
+[data-interface='pure'] .player-dock .time-label,
+[data-interface='pure'] .player-dock .volume-pct {
+  color: var(--text-dim) !important;
+}
+
+[data-interface='pure'] .player-dock .scrubber-track {
+  background: rgba(24, 28, 38, 0.14) !important;
+}
+
+[data-interface='pure'] .player-dock .scrubber-tooltip {
+  background: var(--surface-1);
+  border-color: var(--border-2);
+  color: var(--text);
+  box-shadow: 0 6px 18px rgba(24, 28, 38, 0.12);
+}
+
+[data-interface='pure'] .lyrics-stage {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: var(--border-2);
+  box-shadow: 0 12px 38px rgba(24, 28, 38, 0.07);
+}
+
+[data-interface='pure'] .lyrics-action-pill,
+[data-interface='pure'] .lyrics-close-btn {
+  color: var(--text-dim);
+  background: var(--surface-1);
+  border-color: var(--border-2);
+}
+
+[data-interface='pure'] .lyrics-action-pill:hover,
+[data-interface='pure'] .lyrics-close-btn:hover {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--accent);
+}
+
+[data-interface='pure'] .lyrics-sync-pill.is-synced {
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.1);
+  border-color: rgba(var(--accent-rgb), 0.28);
+}
+
+[data-interface='pure'] .lyric-line-time,
+[data-interface='pure'] .lyrics-stage-icon {
+  color: var(--accent);
+}
+
+[data-interface='pure'] .lyrics-empty-title,
+[data-interface='pure'] .lyrics-empty-sub {
+  color: var(--text);
+}
+
+/* ── 10. Settings Modal Appearance Controls ────────────────────────────── */
+.seg-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 6px;
+}
+
+.seg-option {
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-2);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.seg-option[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.seg-option small {
+  font-size: 0.68rem;
+  opacity: 0.82;
+}
+
+/* ── 11. Responsive Desktop (1024×768 → 2560×1440) ─────────────────────── */
+@media (max-width: 1080px) {
+  .resonance-stage {
+    gap: 24px;
+    padding: 16px 24px 108px;
+  }
+  .resonance-viewport {
+    width: min(100%, 360px);
+  }
+  .resonance-title {
+    font-size: clamp(1.7rem, 3.2vw, 2.4rem);
+  }
+}
+
+@media (max-width: 820px) {
+  .resonance-stage {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+    overflow-y: auto;
+    padding: 14px 20px 118px;
+  }
+  .resonance-right {
+    align-items: center;
+  }
+  .resonance-badges,
+  .resonance-actions {
+    justify-content: center;
+  }
+  .resonance-tech-grid {
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resonance-layer-anim {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ── 12. Adapted Android Sapira Radio Hub Modal (Pure & Classic) ───────── */
+.sradio-modal {
+  position: relative;
+  width: min(860px, calc(100vw - 32px));
+  height: min(740px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: var(--surface-1);
+  color: var(--text);
+  border: 1px solid var(--border-2);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+[data-interface='pure'] .sradio-modal {
+  background: #ffffff;
+  color: #181c26;
+  border-color: rgba(24, 28, 38, 0.14);
+  box-shadow: 0 24px 64px rgba(24, 28, 38, 0.16);
+}
+
+.sradio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sradio-header-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sradio-header-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+}
+
+.sradio-header h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.sradio-header p {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.sradio-close-btn,
+.sradio-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.sradio-close-btn:hover,
+.sradio-icon-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.sradio-icon-btn.is-accent {
+  color: var(--accent);
+}
+
+.sradio-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.sradio-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 22px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.sradio-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.sradio-tab:hover {
+  color: var(--text);
+  border-color: var(--border-2);
+}
+
+.sradio-tab.is-active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+.sradio-tab-count {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.sradio-tab:not(.is-active) .sradio-tab-count {
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+}
+
+.sradio-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px 8px;
+  flex-shrink: 0;
+}
+
+.sradio-search-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.sradio-search-ico {
+  position: absolute;
+  left: 12px;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.sradio-search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 32px 0 36px;
+  border-radius: 11px;
+  border: 1px solid var(--border-2);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  outline: none;
+  transition: border-color 140ms ease;
+}
+
+.sradio-subdialog .sradio-search-input,
+.sradio-create-col .sradio-search-input,
+.sradio-url-wrap .sradio-search-input,
+.sradio-col-rename .sradio-search-input {
+  padding: 0 12px;
+}
+
+[data-interface='pure'] .sradio-search-input {
+  background: #f8f6f1;
+  color: #181c26;
+  border-color: rgba(24, 28, 38, 0.18);
+}
+
+.sradio-search-input:focus {
+  border-color: var(--accent);
+}
+
+.sradio-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.sradio-country-btn,
+.sradio-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border-2);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.sradio-country-btn:hover,
+.sradio-filter-toggle:hover,
+.sradio-filter-toggle.is-open {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.sradio-filter-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+
+.sradio-filter-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 22px 8px;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.sradio-reset-btn,
+.sradio-text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 7px;
+}
+
+.sradio-reset-btn:hover,
+.sradio-text-btn:hover {
+  background: rgba(var(--accent-rgb), 0.10);
+}
+
+.sradio-filters-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 22px 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.sradio-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sradio-filter-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.sradio-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sradio-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  background: var(--surface-1);
+  color: var(--text);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.sradio-chip:hover {
+  border-color: var(--accent);
+}
+
+.sradio-chip.is-active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+.sradio-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 22px 18px;
+}
+
+.sradio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sradio-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.sradio-row:hover {
+  background: var(--surface-2);
+}
+
+.sradio-row.is-active {
+  background: rgba(var(--accent-rgb), 0.11);
+  border-color: rgba(var(--accent-rgb), 0.32);
+}
+
+.sradio-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.sradio-logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sradio-logo.is-active {
+  color: var(--accent);
+  border-color: rgba(var(--accent-rgb), 0.40);
+}
+
+.sradio-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sradio-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sradio-row-title-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.sradio-row-title {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sradio-row.is-active .sradio-row-title {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sradio-row-meta {
+  font-size: 0.76rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sradio-live-pill {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  flex-shrink: 0;
+}
+
+.sradio-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.sradio-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 56px 24px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 0.86rem;
+}
+
+.sradio-accent-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sradio-accent-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Presets 3×2 Grid */
+.sradio-presets-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.sradio-presets-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sradio-presets-head p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+
+.sradio-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sradio-preset-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid var(--border-2);
+  background: var(--surface-2);
+  overflow: hidden;
+  min-height: 112px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.sradio-preset-card.has-station {
+  background: rgba(var(--accent-rgb), 0.06);
+}
+
+.sradio-preset-card.is-active {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.13);
+}
+
+.sradio-preset-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 44px 14px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sradio-preset-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sradio-preset-num {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.sradio-preset-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.sradio-preset-sub {
+  font-size: 0.74rem;
+  color: var(--text-dim);
+}
+
+.sradio-preset-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Collections */
+.sradio-collections-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.sradio-create-col {
+  display: flex;
+  gap: 8px;
+}
+
+.sradio-col-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sradio-col-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sradio-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sradio-col-head strong {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.sradio-col-head span {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.sradio-col-rename {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.sradio-col-stations {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.sradio-col-station-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sradio-col-play {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.84rem;
+  padding: 5px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sradio-col-play:hover {
+  background: var(--surface-1);
+  color: var(--accent);
+}
+
+/* URL & Stream Tab */
+.sradio-url-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.sradio-url-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sradio-url-row,
+.sradio-url-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sradio-error-text {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #ef4444;
+}
+
+.sradio-hint-text {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+/* Sub-dialogs (Country Picker, Station Actions, Assign Preset, Add to Collection) */
+.sradio-suboverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 12, 22, 0.56);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 30;
+}
+
+[data-interface='pure'] .sradio-suboverlay {
+  background: rgba(24, 28, 38, 0.24);
+}
+
+.sradio-subdialog {
+  width: min(420px, 100%);
+  max-height: min(520px, 90%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--surface-1);
+  color: var(--text);
+  border: 1px solid var(--border-2);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42);
+}
+
+[data-interface='pure'] .sradio-subdialog {
+  background: #ffffff;
+  color: #181c26;
+  border-color: rgba(24, 28, 38, 0.14);
+  box-shadow: 0 20px 48px rgba(24, 28, 38, 0.16);
+}
+
+.sradio-subhead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sradio-subhead h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sradio-submeta {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-dim);
+}
+
+.sradio-sublist,
+.sradio-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  max-height: 360px;
+}
+
+.sradio-suboption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sradio-suboption > span {
+  flex: 1;
+}
+
+.sradio-suboption small {
+  color: var(--text-dim);
+}
+
+.sradio-suboption:hover {
+  background: var(--surface-2);
+}
+
+.sradio-suboption.is-active {
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sradio-suboption.is-danger {
+  color: #ef4444;
+}
+
+.sradio-preset-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 11px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.76rem;
+  color: var(--text-dim);
+}
+
+@media (max-width: 720px) {
+  .sradio-presets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sradio-url-meta-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Windows DWM / DirectComposition Performance Profile
+   Eliminates stacked multi-pass backdrop-filter blurs that cause input lag
+   and low FPS on Windows 10/11 integrated GPUs and virtualized displays,
+   while preserving crisp Pure & Classic visual fidelity.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html[data-platform='win32'] .titlebar,
+html[data-platform='win32'] .controls-dock,
+html[data-platform='win32'] .modal-backdrop,
+html[data-platform='win32'] .sp-backdrop,
+html[data-platform='win32'] .rel-backdrop,
+html[data-platform='win32'] .cp-overlay,
+html[data-platform='win32'] .sp-popover,
+html[data-platform='win32'] .sp-panel,
+html[data-platform='win32'] .rel-panel,
+html[data-platform='win32'] .cp-dialog,
+html[data-platform='win32'] .queue-drawer,
+html[data-platform='win32'] .dock-popover,
+html[data-platform='win32'] .osd-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-platform='win32'] .modal-backdrop,
+html[data-platform='win32'] .sp-backdrop,
+html[data-platform='win32'] .rel-backdrop,
+html[data-platform='win32'] .cp-overlay {
+  background: rgba(6, 10, 18, 0.72);
+}
+
+html[data-platform='win32'] .sapira-shell[data-interface='pure'] .modal-backdrop,
+html[data-platform='win32'] .sapira-shell[data-interface='pure'] .sp-backdrop,
+html[data-platform='win32'] .sapira-shell[data-interface='pure'] .rel-backdrop,
+html[data-platform='win32'] .sapira-shell[data-interface='pure'] .cp-overlay,
+html[data-platform='win32'] .rel-backdrop[data-interface-mode='pure'],
+html[data-platform='win32'] .cp-overlay[data-interface-mode='pure'] {
+  background: rgba(28, 33, 42, 0.42);
+}
+
+html[data-platform='win32'] .cp-results,
+html[data-platform='win32'] .rel-body,
+html[data-platform='win32'] .sp-body {
+  contain: layout style;
+}

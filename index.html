@@ -9,9 +9,15 @@
     />
     <title>Sapira Media Player</title>
     <link rel="icon" type="image/png" href="./sapira-logo.png" />
+    <style>
+      #root:has(>.sapira-boot){min-height:100vh;display:grid;place-items:center;background:#0b101c;color:#f3f5fa}
+      .sapira-boot{display:flex;align-items:center;gap:14px;font:400 28px Georgia,serif;letter-spacing:.04em}
+      .sapira-boot-mark{width:24px;height:24px;display:grid;place-items:center;border:2px solid #8bc2fc;border-radius:6px;color:#8bc2fc;font:18px Arial,sans-serif}
+      .sapira-boot small{display:block;margin-top:3px;color:#aeb9ca;font:700 8px Arial,sans-serif;letter-spacing:.19em}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="sapira-boot" role="status" aria-label="Sapira Media Player"><span class="sapira-boot-mark" aria-hidden="true">▶</span><span>SAPIRA<small>MEDIA PLAYER</small></span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

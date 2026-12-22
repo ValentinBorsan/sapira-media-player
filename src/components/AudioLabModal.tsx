@@ -3,14 +3,12 @@ import {
   Activity,
   Copy,
   Gauge,
-  Power,
   RotateCcw,
   Save,
   Scissors,
   Shield,
   SlidersHorizontal,
   Trash2,
-  X,
 } from 'lucide-react';
 import {
   type AudioLabState,
@@ -26,6 +24,7 @@ import {
   type StudioFxMode,
 } from '../utils/audioLab';
 import { tr, type SapiraLanguage } from '../utils/i18n';
+import { PanelModal, PanelTabs, PanelToggle, type PanelTabItem } from './SapiraPanelKit';
 
 interface AudioLabModalProps {
   open: boolean;
@@ -584,165 +583,181 @@ export function AudioLabModal({
   const corrPct = ((corr + 1) / 2) * 100;
   const grDb = telemetry?.reductionDb ?? 0;
 
+  const labTabItems: Array<PanelTabItem<LabTab>> = [
+    {
+      id: 'eq',
+      label: tr(language, { ro: 'Equalizer (8 benzi)', en: 'Equalizer (8-Band)', it: 'Equalizer (8 bande)' }),
+      icon: <SlidersHorizontal size={14} />,
+    },
+    {
+      id: 'dynamics',
+      label: tr(language, { ro: 'DSP și dinamică', en: 'DSP & Dynamics', it: 'DSP e Dinamica' }),
+      icon: <Gauge size={14} />,
+    },
+    {
+      id: 'presets',
+      label: tr(language, { ro: 'Preseturi și semnal', en: 'Presets & Signal', it: 'Preset e Segnale' }),
+      icon: <Activity size={14} />,
+    },
+  ];
+
   return (
-    <div className="modal-backdrop" onClick={onClose} onKeyDown={(e) => e.stopPropagation()}>
-      <div
-        className="modal-panel audiolab-pro"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Audio Lab Pro"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Top Mastering Header */}
-        <div className="audiolab-header">
-          <div className="audiolab-title-group">
+    <PanelModal
+      open={open}
+      size="wide"
+      title="Audio Lab"
+      subtitle={tr(language, {
+        ro: 'Equalizer parametric (8 benzi) · Dinamică · Motor Stereo DSP',
+        en: '8-Band Parametric EQ · Dynamics · Stereo DSP Engine',
+        it: 'EQ Parametrico (8 bande) · Dinamica · Motore Stereo DSP',
+      })}
+      ariaLabel="Audio Lab Pro"
+      onClose={onClose}
+      headerActions={
+        <>
+          <PanelToggle
+            checked={state.enabled && !compareFlat}
+            labelOn={tr(language, { ro: 'DSP activ', en: 'DSP on', it: 'DSP attivo' })}
+            labelOff={tr(language, { ro: 'Bypass', en: 'Bypass', it: 'Bypass' })}
+            onToggle={() => {
+              setCompareFlat(false);
+              onChange({ ...state, enabled: !state.enabled });
+            }}
+          />
+
+          <div className="sp-segment" role="group" aria-label="A/B compare">
             <button
               type="button"
-              className={`audiolab-power-btn ${state.enabled && !compareFlat ? 'is-on' : ''}`}
-              onClick={() => {
-                setCompareFlat(false);
-                onChange({ ...state, enabled: !state.enabled });
-              }}
-              title={state.enabled ? 'Bypass DSP' : 'Enable DSP'}
+              className={`sp-segment-btn ${activeSlot === 'A' ? 'is-active' : ''}`}
+              style={{ minWidth: 32 }}
+              onClick={() => switchSlot('A')}
             >
-              <Power size={13} />
-              <span>{state.enabled && !compareFlat ? 'DSP ON' : 'BYPASS'}</span>
+              A
             </button>
-            <div>
-              <h2>Audio Lab Pro</h2>
-              <span className="audiolab-sub">8-Band Parametric · Dynamics · Stereo Engine</span>
-            </div>
+            <button
+              type="button"
+              className={`sp-segment-btn ${activeSlot === 'B' ? 'is-active' : ''}`}
+              style={{ minWidth: 32 }}
+              onClick={() => switchSlot('B')}
+            >
+              B
+            </button>
+            <button
+              type="button"
+              className="sp-segment-btn"
+              style={{ minWidth: 32 }}
+              title={tr(language, {
+                ro: `Copiază ${activeSlot} în ${activeSlot === 'A' ? 'B' : 'A'}`,
+                en: `Copy ${activeSlot} to ${activeSlot === 'A' ? 'B' : 'A'}`,
+                it: `Copia ${activeSlot} in ${activeSlot === 'A' ? 'B' : 'A'}`,
+              })}
+              onClick={copyToOtherSlot}
+            >
+              <Copy size={12} />
+            </button>
           </div>
 
-          <div className="audiolab-header-tools">
-            {/* A/B Snapshot Switcher */}
-            <div className="audiolab-ab-group" role="group" aria-label="A/B compare">
-              <button
-                type="button"
-                className={`audiolab-ab-btn ${activeSlot === 'A' ? 'active' : ''}`}
-                onClick={() => switchSlot('A')}
-              >
-                A
-              </button>
-              <button
-                type="button"
-                className={`audiolab-ab-btn ${activeSlot === 'B' ? 'active' : ''}`}
-                onClick={() => switchSlot('B')}
-              >
-                B
-              </button>
-              <button
-                type="button"
-                className="audiolab-ab-btn"
-                title={tr(language, {
-                  ro: `Copiază ${activeSlot} în ${activeSlot === 'A' ? 'B' : 'A'}`,
-                  en: `Copy ${activeSlot} to ${activeSlot === 'A' ? 'B' : 'A'}`,
-                  it: `Copia ${activeSlot} in ${activeSlot === 'A' ? 'B' : 'A'}`,
-                })}
-                onClick={copyToOtherSlot}
-              >
-                <Copy size={11} />
-              </button>
+          <button
+            type="button"
+            className={`sp-btn is-sm ${compareFlat ? 'is-selected' : ''}`}
+            onClick={() => setCompareFlat((v) => !v)}
+          >
+            {compareFlat
+              ? tr(language, { ro: 'Compară: Plat', en: 'Compare: Flat', it: 'Confronto: Flat' })
+              : tr(language, { ro: 'Compară', en: 'Compare', it: 'Confronta' })}
+          </button>
+
+          <button
+            type="button"
+            className={`sp-btn is-sm ${state.limiterEnabled ? 'is-selected' : ''}`}
+            onClick={() => onChange({ ...state, enabled: true, limiterEnabled: !state.limiterEnabled })}
+            title={tr(language, {
+              ro: 'Limiter de siguranță la -0.6 dB (previne distorsiunea)',
+              en: 'Safety brickwall limiter at -0.6 dB (prevents clipping)',
+              it: 'Limiter di sicurezza a -0.6 dB',
+            })}
+          >
+            <Shield size={13} />
+            <span>LIM</span>
+          </button>
+
+          {onOpenAudioEditor && (
+            <button
+              type="button"
+              className="sp-btn is-sm is-selected"
+              onClick={() => {
+                onClose();
+                onOpenAudioEditor();
+              }}
+            >
+              <Scissors size={13} />
+              <span>{tr(language, { ro: 'Editor audio', en: 'Audio editor', it: 'Editor audio' })}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="sp-btn is-sm"
+            onClick={() => {
+              setCompareFlat(false);
+              onChange(defaultAudioLabState());
+            }}
+            title="Reset Audio Lab"
+          >
+            <RotateCcw size={13} />
+          </button>
+        </>
+      }
+      tabs={
+        <PanelTabs
+          items={labTabItems}
+          activeId={tab}
+          ariaLabel="Audio Lab"
+          onSelect={setTab}
+        />
+      }
+      footer={
+        <>
+          <div className="audiolab-mini-meters">
+            <span className="mini-label">OUT L/R</span>
+            <div className="mini-bars">
+              <div className="mini-bar">
+                <i style={{ width: `${meterPercent(telemetry?.left.rms ?? -Infinity)}%` }} />
+              </div>
+              <div className="mini-bar">
+                <i style={{ width: `${meterPercent(telemetry?.right.rms ?? -Infinity)}%` }} />
+              </div>
             </div>
+            <span className="mini-readout">
+              {formatDb(Math.max(telemetry?.left.peak ?? -Infinity, telemetry?.right.peak ?? -Infinity))} dB
+            </span>
+          </div>
 
-            <button
-              type="button"
-              className={`audiolab-chip ${compareFlat ? 'active' : ''}`}
-              onClick={() => setCompareFlat((v) => !v)}
-            >
-              {compareFlat
-                ? tr(language, { ro: 'Compară: Plat', en: 'Compare: Flat', it: 'Confronto: Flat' })
-                : tr(language, { ro: 'Compară', en: 'Compare', it: 'Confronta' })}
-            </button>
-
-            <button
-              type="button"
-              className={`audiolab-chip ${state.limiterEnabled ? 'active' : ''}`}
-              onClick={() => onChange({ ...state, enabled: true, limiterEnabled: !state.limiterEnabled })}
-              title={tr(language, {
-                ro: 'Limiter de siguranță la -0.6 dB (previne distorsiunea)',
-                en: 'Safety brickwall limiter at -0.6 dB (prevents clipping)',
-                it: 'Limiter di sicurezza a -0.6 dB',
-              })}
-            >
-              <Shield size={12} />
-              <span>LIM</span>
-            </button>
-
-            {onOpenAudioEditor && (
-              <button
-                type="button"
-                className="audiolab-chip accent"
-                onClick={() => {
-                  onClose();
-                  onOpenAudioEditor();
-                }}
-              >
-                <Scissors size={12} />
-                <span>{tr(language, { ro: 'Editor audio', en: 'Audio editor', it: 'Editor audio' })}</span>
+          <div className="audiolab-footer-stats">
+            <span>GR: {grDb.toFixed(1)} dB</span>
+            <span>CORR: {corr >= 0 ? `+${corr.toFixed(2)}` : corr.toFixed(2)}</span>
+            <span>PRE: {state.preamp > 0 ? `+${state.preamp}` : state.preamp} dB</span>
+            {clipHeld && (
+              <button type="button" className="mini-clip" onClick={() => setClipHeld(false)}>
+                CLIP
               </button>
             )}
-
-            <button
-              type="button"
-              className="audiolab-chip"
-              onClick={() => {
-                setCompareFlat(false);
-                onChange(defaultAudioLabState());
-              }}
-              title="Reset Audio Lab"
-            >
-              <RotateCcw size={12} />
-            </button>
-
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-              <X size={16} />
-            </button>
           </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="audiolab-tabs-row">
-          <div className="audiolab-segmented">
-            <button
-              type="button"
-              className={tab === 'eq' ? 'active' : ''}
-              onClick={() => setTab('eq')}
-            >
-              <SlidersHorizontal size={13} />
-              <span>{tr(language, { ro: 'EQ Parametric (8 Benzi)', en: 'Parametric EQ (8-Band)', it: 'EQ Parametrico (8 Bande)' })}</span>
-            </button>
-            <button
-              type="button"
-              className={tab === 'dynamics' ? 'active' : ''}
-              onClick={() => setTab('dynamics')}
-            >
-              <Gauge size={13} />
-              <span>{tr(language, { ro: 'Dinamică, Stereo & Spațiu', en: 'Dynamics, Stereo & Space', it: 'Dinamica, Stereo e Spazio' })}</span>
-            </button>
-            <button
-              type="button"
-              className={tab === 'presets' ? 'active' : ''}
-              onClick={() => setTab('presets')}
-            >
-              <Activity size={13} />
-              <span>{tr(language, { ro: 'Preseturi & Telemetrie', en: 'Presets & Telemetry', it: 'Preset e Telemetria' })}</span>
-            </button>
+        </>
+      }
+    >
+      <div className="audiolab-pro" style={{ background: 'transparent', border: 'none', boxShadow: 'none', width: '100%', maxHeight: 'none', overflow: 'visible' }}>
+        {isRemoteStream && !controller && (
+          <div className="sp-banner" style={{ margin: '0 0 12px' }}>
+            {tr(language, {
+              ro: 'Stream remote fără analizor: nivelurile reale sunt disponibile în Electron sau pe fișiere locale.',
+              en: 'Remote stream without analyser: real levels are available in Electron or on local files.',
+              it: 'Stream remoto senza analizzatore: livelli reali disponibili in Electron o su file locali.',
+            })}
           </div>
+        )}
 
-          {isRemoteStream && (
-            <span className="audiolab-remote-note">
-              {tr(language, {
-                ro: 'Stream remote: RTA live activ pe fișiere locale',
-                en: 'Remote stream: Live RTA active on local files',
-                it: 'Stream remoto: RTA live attivo su file locali',
-              })}
-            </span>
-          )}
-        </div>
-
-        {/* Main Scrollable Body */}
-        <div className="audiolab-body">
+        <div className="audiolab-body" style={{ padding: 0, overflow: 'visible' }}>
           {tab === 'eq' && (
             <div className="audiolab-eq-layout">
               {/* Interactive EQ + Live RTA Canvas */}
@@ -1317,36 +1332,7 @@ export function AudioLabModal({
             </div>
           )}
         </div>
-
-        {/* Always-Visible Slim Master Telemetry Footer */}
-        <div className="audiolab-footer">
-          <div className="audiolab-mini-meters">
-            <span className="mini-label">OUT L/R</span>
-            <div className="mini-bars">
-              <div className="mini-bar">
-                <i style={{ width: `${meterPercent(telemetry?.left.rms ?? -Infinity)}%` }} />
-              </div>
-              <div className="mini-bar">
-                <i style={{ width: `${meterPercent(telemetry?.right.rms ?? -Infinity)}%` }} />
-              </div>
-            </div>
-            <span className="mini-readout">
-              {formatDb(Math.max(telemetry?.left.peak ?? -Infinity, telemetry?.right.peak ?? -Infinity))} dB
-            </span>
-          </div>
-
-          <div className="audiolab-footer-stats">
-            <span>GR: {grDb.toFixed(1)} dB</span>
-            <span>CORR: {corr >= 0 ? `+${corr.toFixed(2)}` : corr.toFixed(2)}</span>
-            <span>PRE: {state.preamp > 0 ? `+${state.preamp}` : state.preamp} dB</span>
-            {clipHeld && (
-              <button type="button" className="mini-clip" onClick={() => setClipHeld(false)}>
-                CLIP
-              </button>
-            )}
-          </div>
-        </div>
       </div>
-    </div>
+    </PanelModal>
   );
 }

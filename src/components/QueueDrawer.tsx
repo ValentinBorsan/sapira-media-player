@@ -439,7 +439,17 @@ export const QueueDrawer = memo(function QueueDrawer({
                     <div
                       key={track.id}
                       className={`queue-item ${active ? 'active' : ''}`}
+                      role="button"
+                      tabIndex={0}
+                      data-remote-item="track"
                       onClick={() => onSelect(originalIndex)}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          onSelect(originalIndex);
+                        }
+                      }}
                     >
                       <div className="queue-item-icon">
                         {track.kind === 'image' ? (
@@ -737,7 +747,17 @@ export const QueueDrawer = memo(function QueueDrawer({
                   <div
                     key={`${track.path}-${originalIndex}`}
                     className="queue-item"
+                    role="button"
+                    tabIndex={0}
+                    data-remote-item="track"
                     onClick={() => onPlayPlaylist(activePlaylist.id, originalIndex)}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onPlayPlaylist(activePlaylist.id, originalIndex);
+                      }
+                    }}
                   >
                     <div className="queue-item-icon">
                       {track.kind === 'video' ? <Film size={15} /> : track.kind === 'image' ? <ImageIcon size={15} /> : <Music size={15} />}
@@ -801,7 +821,17 @@ export const QueueDrawer = memo(function QueueDrawer({
                   <div
                     key={item.path}
                     className="queue-item"
+                    role="button"
+                    tabIndex={0}
+                    data-remote-item="track"
                     onClick={() => onPlayRecent(item)}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onPlayRecent(item);
+                      }
+                    }}
                   >
                     <div className="queue-item-icon">
                       {item.isRemote ? (

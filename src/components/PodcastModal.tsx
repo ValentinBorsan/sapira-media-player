@@ -16,6 +16,7 @@ import {
 import { formatTime } from '../utils/format';
 import { tr, type SapiraLanguage } from '../utils/i18n';
 import { getSavedPosition } from '../utils/playbackMemory';
+import { StoriesLanguageFilter } from './StoriesLanguageFilter';
 import {
   fetchAndParsePodcastFeed,
   loadPodcastSubscriptions,
@@ -29,6 +30,7 @@ import {
 
 interface PodcastModalProps {
   open: boolean;
+  embedded?: boolean;
   language: SapiraLanguage;
   activeStreamUrl?: string | null;
   isPlaying: boolean;
@@ -55,6 +57,7 @@ function formatEpisodeDate(timestamp: number, language: SapiraLanguage): string 
 
 export function PodcastModal({
   open,
+  embedded = false,
   language,
   activeStreamUrl,
   isPlaying,
@@ -65,6 +68,9 @@ export function PodcastModal({
   const [tab, setTab] = useState<PodcastTab>('discover');
   const [subscriptions, setSubscriptions] = useState<PodcastShow[]>(() => loadPodcastSubscriptions());
   const [activeCategory, setActiveCategory] = useState<string>(language === 'ro' ? 'ro' : 'tech');
+  const [catalogCountry, setCatalogCountry] = useState<'us' | 'it' | 'ro'>(
+    language === 'ro' ? 'ro' : language === 'it' ? 'it' : 'us'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [shows, setShows] = useState<PodcastShow[]>([]);
   const [searching, setSearching] = useState(false);
@@ -80,6 +86,7 @@ export function PodcastModal({
   const [queuedNotice, setQueuedNotice] = useState('');
 
   const initialLoadedRef = useRef(false);
+  const searchIdRef = useRef(0);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const subFeedSet = useMemo(
@@ -88,15 +95,17 @@ export function PodcastModal({
   );
 
   const runSearch = useCallback(
-    async (term: string, countryOverride?: string) => {
+    async (term: string, country: string = catalogCountry) => {
       const q = term.trim();
       if (!q) return;
+      const searchId = ++searchIdRef.current;
       setSearching(true);
       setSearchError('');
       try {
-        const res = await searchPodcasts(q, language, countryOverride, 24);
-        setShows(res);
+        const res = await searchPodcasts(q, language, country, 24);
+        if (searchId === searchIdRef.current) setShows(res);
       } catch {
+        if (searchId !== searchIdRef.current) return;
         setSearchError(
           tr(language, {
             ro: 'Nu s-a putut încărca catalogul de podcasturi. Verifică conexiunea.',
@@ -105,10 +114,10 @@ export function PodcastModal({
           })
         );
       } finally {
-        setSearching(false);
+        if (searchId === searchIdRef.current) setSearching(false);
       }
     },
-    [language]
+    [language, catalogCountry]
   );
 
   useEffect(() => {
@@ -221,22 +230,12 @@ export function PodcastModal({
     );
   }, [episodeFilter, selectedFeed]);
 
-  if (!open) return null;
+  if (!open && !embedded) return null;
 
-  return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
-      <div
-        className="modal-panel podcast-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="podcast-modal-title"
-        onClick={(e) => e.stopPropagation()}
-      >
+  const inner = (
+    <>
         {/* Header */}
+        {(!embedded || selectedFeed) && (
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {selectedFeed ? (
@@ -272,6 +271,7 @@ export function PodcastModal({
               </p>
             </div>
           </div>
+          {!embedded && (
           <button
             type="button"
             className="icon-btn"
@@ -280,7 +280,9 @@ export function PodcastModal({
           >
             <X size={16} />
           </button>
+          )}
         </div>
+        )}
 
         {/* Loading Feed Overlay */}
         {loadingFeed && (
@@ -437,6 +439,7 @@ export function PodcastModal({
                           <button
                             type="button"
                             className="library-btn primary"
+                            data-remote-item="episode"
                             onClick={() => {
                               onPlayEpisode(selectedFeed.show, ep);
                               onClose();
@@ -553,21 +556,39 @@ export function PodcastModal({
                   </button>
                 </form>
 
-                <div className="podcast-categories">
-                  {PODCAST_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      className={`podcast-cat-chip ${activeCategory === cat.id ? 'active' : ''}`}
-                      onClick={() => {
-                        setActiveCategory(cat.id);
-                        setSearchQuery('');
-                        void runSearch(cat.query, cat.country);
-                      }}
-                    >
-                      {tr(language, cat.label)}
-                    </button>
-                  ))}
+                <div className="podcast-discover-filters">
+                  <div className="podcast-categories">
+                    {PODCAST_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        className={`podcast-cat-chip ${activeCategory === cat.id ? 'active' : ''}`}
+                        onClick={() => {
+                          setActiveCategory(cat.id);
+                          setSearchQuery('');
+                          if (cat.country === 'ro') setCatalogCountry('ro');
+                          void runSearch(cat.query, cat.country || catalogCountry);
+                        }}
+                      >
+                        {tr(language, cat.label)}
+                      </button>
+                    ))}
+                  </div>
+                  <StoriesLanguageFilter
+                    language={language}
+                    value={catalogCountry}
+                    options={[
+                      { value: 'us', label: 'English' },
+                      { value: 'it', label: 'Italiano' },
+                      { value: 'ro', label: 'Română' },
+                    ]}
+                    onChange={(value) => {
+                      const country = value as 'us' | 'it' | 'ro';
+                      setCatalogCountry(country);
+                      const category = PODCAST_CATEGORIES.find((cat) => cat.id === activeCategory);
+                      void runSearch(searchQuery.trim() && !activeCategory ? searchQuery : category?.query || searchQuery, country);
+                    }}
+                  />
                 </div>
 
                 <div className="podcast-grid-scroll">
@@ -594,6 +615,7 @@ export function PodcastModal({
                             <button
                               type="button"
                               className="podcast-card-main"
+                              data-remote-item="podcast"
                               onClick={() => void openShow(show)}
                             >
                               <div className="podcast-card-art">
@@ -660,6 +682,7 @@ export function PodcastModal({
                         <button
                           type="button"
                           className="library-btn primary"
+                          data-remote-item="podcast"
                           onClick={() => void openShow(show)}
                         >
                           {tr(language, { ro: 'Episoade', en: 'Episodes', it: 'Episodi' })}
@@ -717,6 +740,27 @@ export function PodcastModal({
             )}
           </>
         )}
+    </>
+  );
+
+  if (embedded) {
+    return <div className="stories-embedded-pane podcast-modal">{inner}</div>;
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      onClick={onClose}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <div
+        className="modal-panel podcast-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="podcast-modal-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {inner}
       </div>
     </div>
   );

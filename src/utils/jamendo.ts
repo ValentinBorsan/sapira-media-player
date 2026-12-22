@@ -183,6 +183,12 @@ function normalizeTrack(raw: RawJamendoTrack): JamendoTrack | null {
   };
 }
 
+const JAMENDO_CACHE_TTL_MS = 5 * 60 * 1000;
+const jamendoSearchCache = new Map<
+  string,
+  { ts: number; value: { tracks: JamendoTrack[]; nextOffset: number | null } }
+>();
+
 export async function searchJamendoTracks(opts: {
   clientId: string;
   query?: string;
@@ -215,9 +221,15 @@ export async function searchJamendoTracks(opts: {
     else params.set('order', opts.order ?? 'popularity_total');
   }
 
+  const cacheKey = params.toString();
+  const cached = jamendoSearchCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < JAMENDO_CACHE_TTL_MS) {
+    return cached.value;
+  }
+
   let res: Response;
   try {
-    res = await fetch(`${JAMENDO_API_BASE}?${params.toString()}`, { signal: opts.signal });
+    res = await fetch(`${JAMENDO_API_BASE}?${cacheKey}`, { signal: opts.signal });
   } catch (err) {
     if ((err as Error)?.name === 'AbortError') throw err;
     throw new JamendoError('Network error', 'network');
@@ -236,7 +248,16 @@ export async function searchJamendoTracks(opts: {
   const tracks = rawResults
     .map(normalizeTrack)
     .filter((t): t is JamendoTrack => t !== null);
-  return { tracks, nextOffset: rawResults.length >= JAMENDO_PAGE_SIZE ? offset + rawResults.length : null };
+  const value = {
+    tracks,
+    nextOffset: rawResults.length >= JAMENDO_PAGE_SIZE ? offset + rawResults.length : null,
+  };
+  if (jamendoSearchCache.size > 60) {
+    const oldestKey = jamendoSearchCache.keys().next().value;
+    if (oldestKey) jamendoSearchCache.delete(oldestKey);
+  }
+  jamendoSearchCache.set(cacheKey, { ts: Date.now(), value });
+  return value;
 }
 
 export function formatJamendoDuration(sec: number): string {

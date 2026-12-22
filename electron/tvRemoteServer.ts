@@ -2,9 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { networkInterfaces } from 'node:os';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const qr: { toDataURL(text: string, opts?: Record<string, unknown>): Promise<string> } = require('qrcode');
-
 export type TvRemoteAction =
   | 'togglePlay'
   | 'prev'
@@ -20,6 +17,10 @@ export type TvRemoteAction =
   | 'subDelayPlus'
   | 'openRadio'
   | 'openJamendo'
+  | 'openMusic'
+  | 'openStories'
+  | 'openPodcasts'
+  | 'openCinema'
   | 'navUp'
   | 'navDown'
   | 'navLeft'
@@ -39,6 +40,7 @@ export interface TvRemoteState {
   bigScreen: boolean;
   subDelayMs: number;
   theme: string;
+  interfaceMode: 'classic' | 'pure';
   language: string;
 }
 
@@ -67,6 +69,7 @@ let latestState: TvRemoteState = {
   bigScreen: false,
   subDelayMs: 0,
   theme: 'sapphire',
+  interfaceMode: 'classic',
   language: 'ro',
 };
 
@@ -85,6 +88,10 @@ const VALID_ACTIONS = new Set<TvRemoteAction>([
   'subDelayPlus',
   'openRadio',
   'openJamendo',
+  'openMusic',
+  'openStories',
+  'openPodcasts',
+  'openCinema',
   'navUp',
   'navDown',
   'navLeft',
@@ -133,60 +140,79 @@ export function stopTvRemoteServer(): void {
   remoteRoute = '';
 }
 
-function buildRemoteHtml(nonce: string): string {
+export function buildRemoteHtml(nonce: string): string {
   return `<!doctype html>
-<html lang="ro" data-theme="sapphire">
+<html lang="ro" data-interface="classic" data-theme="sapphire">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Sapira TV Remote</title>
 <style>
-:root{--bg1:#0c1730;--bg2:#04060e;--card:rgba(12,18,34,.86);--btn:rgba(19,27,48,.92);--border:rgba(147,197,253,.22);--accent:#93c5fd;--accent2:#67e8f9;--text:#eef6ff;--dim:#8ba3be;--radius:15px;--play-bg:linear-gradient(135deg,#93c5fd,#67e8f9);--play-fg:#040814;--glow:rgba(147,197,253,.32)}
-:root[data-theme="violet"]{--bg1:#211138;--bg2:#07040e;--card:rgba(20,12,34,.88);--btn:rgba(31,18,52,.92);--border:rgba(227,180,255,.24);--accent:#e3b4ff;--accent2:#f472b6;--dim:#b79cc9;--play-bg:linear-gradient(135deg,#f472b6,#c084fc);--glow:rgba(227,180,255,.34)}
-:root[data-theme="emerald"]{--bg1:#0a2920;--bg2:#030b09;--card:rgba(9,24,20,.88);--btn:rgba(14,38,31,.92);--border:rgba(131,242,202,.24);--accent:#83f2ca;--accent2:#34d399;--dim:#88bca9;--play-bg:linear-gradient(135deg,#34d399,#5eead4);--glow:rgba(52,211,153,.34)}
-:root[data-theme="amber"]{--bg1:#2b1b0a;--bg2:#0a0603;--card:rgba(28,18,9,.88);--btn:rgba(44,28,14,.92);--border:rgba(255,209,140,.26);--accent:#ffd18c;--accent2:#f59e0b;--dim:#c4a580;--play-bg:linear-gradient(135deg,#fb923c,#fde047);--glow:rgba(251,191,36,.34)}
-:root[data-theme="monochrome"]{--bg1:#1b1f27;--bg2:#050608;--card:rgba(20,23,29,.9);--btn:rgba(32,36,44,.94);--border:rgba(226,232,240,.2);--accent:#e2e8f0;--accent2:#ffffff;--dim:#94a3b8;--play-bg:linear-gradient(135deg,#cbd5e1,#ffffff);--glow:rgba(226,232,240,.28)}
-:root[data-theme="cybernova"]{--bg1:#061b33;--bg2:#02040b;--card:rgba(6,13,28,.92);--btn:rgba(8,18,38,.94);--border:rgba(0,245,255,.36);--accent:#00f5ff;--accent2:#ff2bd6;--text:#e6fbff;--dim:#6fa9bf;--radius:6px;--play-bg:linear-gradient(135deg,#00f5ff,#7c3aed 55%,#ff2bd6);--play-fg:#02040b;--glow:rgba(0,245,255,.45)}
+:root{color-scheme:dark;--bg:#070d1a;--card:#0c1426;--btn:#121c33;--border:rgba(186,214,255,.2);--text:#f3f7ff;--dim:#a5b4cd;--muted:#7586a3;--accent:#6cb4ff;--accent-rgb:108,180,255;--on-accent:#07101f;--radius:18px;--shadow:0 18px 46px rgba(0,0,0,.3)}
+:root[data-interface="classic"][data-theme="emerald"]{--accent:#4ade9d;--accent-rgb:74,222,157;--on-accent:#041d14}
+:root[data-interface="classic"][data-theme="amber"]{--accent:#f6b756;--accent-rgb:246,183,86;--on-accent:#221403}
+:root[data-interface="classic"][data-theme="ruby"]{--accent:#fb7185;--accent-rgb:251,113,133;--on-accent:#26060d}
+:root[data-interface="classic"][data-theme="violet"]{--accent:#c084fc;--accent-rgb:192,132,252;--on-accent:#1a0729}
+:root[data-interface="pure"]{color-scheme:light;--bg:#f6f3ec;--card:#fff;--btn:#f5f2eb;--border:rgba(24,28,38,.18);--text:#181c26;--dim:#525969;--muted:#687181;--accent:#2d63b8;--accent-rgb:45,99,184;--on-accent:#fff;--shadow:0 12px 32px rgba(24,28,38,.08)}
+:root[data-interface="pure"][data-theme="emerald"]{--accent:#0f7657;--accent-rgb:15,118,87}
+:root[data-interface="pure"][data-theme="amber"]{--accent:#9a570e;--accent-rgb:154,87,14}
+:root[data-interface="pure"][data-theme="ruby"]{--accent:#b81d46;--accent-rgb:184,29,70}
+:root[data-interface="pure"][data-theme="violet"]{--accent:#6d3cc2;--accent-rgb:109,60,194}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100dvh;background:radial-gradient(circle at 20% 0%,var(--bg1),var(--bg2) 64%);color:var(--text);font:500 15px/1.35 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;display:flex;flex-direction:column;padding:18px;gap:14px;max-width:460px;margin-inline:auto;transition:background .3s ease}
-:root[data-theme="cybernova"] body{background-image:radial-gradient(circle at 18% 8%,rgba(0,245,255,.16),transparent 48%),radial-gradient(circle at 86% 90%,rgba(255,43,214,.16),transparent 52%),linear-gradient(rgba(0,245,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,245,255,.04) 1px,transparent 1px);background-size:100% 100%,100% 100%,30px 30px,30px 30px}
-.top{display:flex;align-items:center;justify-content:space-between}
-.brand{font-size:12px;letter-spacing:.22em;color:var(--accent);font-weight:700}
-.pill{font-size:11px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--accent)}
-.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
-.title{font-size:18px;font-weight:700;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:root[data-theme="cybernova"] .title{text-transform:uppercase;letter-spacing:.05em;text-shadow:0 0 14px rgba(0,245,255,.4)}
-.sub{font-size:12.5px;color:var(--dim);margin:0 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bar{height:5px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
-.fill{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .35s linear}
-.times{display:flex;justify-content:space-between;font:600 11px ui-monospace,monospace;color:var(--dim);margin-top:6px}
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-button{appearance:none;border:1px solid var(--border);background:var(--btn);color:var(--text);border-radius:var(--radius);padding:15px 10px;font:600 13.5px inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;transition:transform .12s,border-color .15s,background .15s}
-:root[data-theme="cybernova"] button{text-transform:uppercase;letter-spacing:.06em;font-size:12px}
-button:active{transform:scale(.96);border-color:var(--accent);box-shadow:0 0 18px var(--glow)}
-.play{background:var(--play-bg);color:var(--play-fg);border:0;font-weight:800;font-size:15px;box-shadow:0 0 24px var(--glow)}
-.small{min-height:44px;padding:10px;font-size:12.5px}
-.lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:2px 0 -6px}
-.dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:250px;margin:0 auto;width:100%}
-.dpad button{min-height:48px;padding:10px;font-size:15px}
-.dpad .ok{background:rgba(255,255,255,.1);border-color:var(--accent);color:var(--accent);font-weight:800}
+html{min-height:100%;background:var(--bg)}
+body{margin:0 auto;min-height:100dvh;max-width:510px;padding:20px 18px 28px;display:flex;flex-direction:column;gap:14px;color:var(--text);background:radial-gradient(circle at 50% -12%,rgba(var(--accent-rgb),.14),transparent 48%),var(--bg);font:500 15px/1.35 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;transition:background-color .2s ease,color .2s ease}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
+.brand{font-size:12px;letter-spacing:.18em;color:var(--text);font-weight:800;white-space:nowrap}
+.brand-mark{color:var(--accent)}
+.top-meta{display:flex;align-items:center;gap:7px}
+.mode{font:700 10px ui-monospace,monospace;letter-spacing:.08em;color:var(--dim)}
+.pill{font-size:10px;font-weight:800;letter-spacing:.06em;padding:6px 9px;border-radius:99px;background:rgba(var(--accent-rgb),.11);border:1px solid rgba(var(--accent-rgb),.3);color:var(--accent);white-space:nowrap}
+.pill.offline{color:var(--muted);background:var(--btn);border-color:var(--border)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.eyebrow{display:block;color:var(--accent);font:700 10px ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;margin-bottom:12px}
+.title{font-size:clamp(20px,6vw,27px);line-height:1.15;font-weight:750;margin:0 0 7px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sub{font-size:13px;color:var(--dim);margin:0 0 20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:7px;border-radius:99px;background:rgba(var(--accent-rgb),.15);overflow:hidden}
+.fill{height:100%;width:0%;border-radius:inherit;background:var(--accent);transition:width .35s linear}
+.times{display:flex;justify-content:space-between;font:600 11px ui-monospace,monospace;color:var(--dim);margin-top:9px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.sections-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.sections-grid button{min-height:46px;padding:8px 3px;font-size:12px}
+button{appearance:none;border:1px solid var(--border);background:var(--btn);color:var(--text);border-radius:14px;padding:12px 7px;font:650 13px/1.25 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:54px;min-width:0;touch-action:manipulation;transition:transform .12s ease,border-color .15s ease,background-color .15s ease}
+button span{font-size:11px;font-weight:550;color:var(--dim)}
+button:active{transform:scale(.96);border-color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button:disabled{opacity:.7;cursor:default}
+.play{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:800;font-size:15px;box-shadow:0 8px 20px rgba(var(--accent-rgb),.28)}
+.small{min-height:48px;font-size:12px}
+.lbl{font:700 10px ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin:7px 0 -5px}
+.dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:245px;margin:0 auto;width:100%}
+.dpad button{min-height:52px;padding:9px;font-size:17px}
+.dpad .ok{background:rgba(var(--accent-rgb),.12);border-color:rgba(var(--accent-rgb),.5);color:var(--accent);font-weight:800}
 .dpad .sp{visibility:hidden}
+@media(max-width:360px){body{padding-inline:12px}.grid3{gap:6px}button{font-size:12px}.mode{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="top"><span class="brand">SAPIRA · TV REMOTE</span><span class="pill" id="st">LAN LIVE</span></div>
+<div class="top"><span class="brand"><span class="brand-mark">◈</span> SAPIRA · REMOTE</span><div class="top-meta"><span class="mode" id="mode">CLASSIC</span><span class="pill" id="st">LAN LIVE</span></div></div>
 <div class="card">
+  <span class="eyebrow" id="l-now">NOW PLAYING</span>
   <p class="title" id="t">Sapira Media Player</p>
   <p class="sub" id="s">Connected</p>
   <div class="bar"><div class="fill" id="f"></div></div>
   <div class="times"><span id="c">0:00</span><span id="d">0:00</span></div>
 </div>
-<div class="grid3">
-  <button class="small" data-a="openRadio">📻 Radio</button>
-  <button class="small" data-a="openJamendo">🎵 Jamendo</button>
-  <button class="small" id="bs" data-a="toggleBigScreen">📺 TV Mode</button>
+<div class="lbl" id="l-sections">SECTIONS</div>
+<div class="sections-grid">
+  <button data-a="openMusic" id="l-music">Music</button>
+  <button data-a="openRadio">Radio</button>
+  <button data-a="openJamendo">Jamendo</button>
+  <button data-a="openStories">Stories</button>
+  <button data-a="openPodcasts" id="l-podcasts">Podcasts</button>
+  <button data-a="openCinema">Cinema</button>
 </div>
+<button class="small" id="bs" data-a="toggleBigScreen">📺 TV Mode</button>
 <div class="lbl" id="l-nav">Navigation</div>
 <div class="dpad">
   <button class="sp" tabindex="-1"></button>
@@ -221,9 +247,9 @@ button:active{transform:scale(.96);border-color:var(--accent);box-shadow:0 0 18p
 </div>
 <script nonce="${nonce}">
 const L={
-  ro:{nav:'Navigare Canale',playSec:'Redare',prev:'Înapoi',next:'Următor',play:'▶ Redă',pause:'⏸ Pauză',fs:'Ecran complet',vol:'Volum & Subtitrări',mute:'🔇 Mut',muted:'Mut',tvOn:'📺 TV Activ',tvOff:'📺 Mod TV',playing:'● REDARE',ready:'● PREGĂTIT'},
-  it:{nav:'Navigazione Canali',playSec:'Riproduzione',prev:'Prec.',next:'Succ.',play:'▶ Play',pause:'⏸ Pausa',fs:'Schermo intero',vol:'Volume & Sottotitoli',mute:'🔇 Muto',muted:'Muto',tvOn:'📺 TV Attiva',tvOff:'📺 Mod. TV',playing:'● IN RIPROD.',ready:'● PRONTO'},
-  en:{nav:'Channel Navigation',playSec:'Playback',prev:'Prev',next:'Next',play:'▶ Play',pause:'⏸ Pause',fs:'Fullscreen',vol:'Volume & Subtitles',mute:'🔇 Mute',muted:'Muted',tvOn:'📺 TV ON',tvOff:'📺 TV Mode',playing:'● PLAYING',ready:'● READY'}
+  ro:{now:'ACUM REDĂ',sections:'SECȚIUNI',music:'Muzică',podcasts:'Podcasturi',nav:'Navigare canale',playSec:'Redare',prev:'Înapoi',next:'Următor',play:'▶ Redă',pause:'⏸ Pauză',fs:'Ecran complet',vol:'Volum și subtitrări',mute:'🔇 Mut',muted:'Mut',tvOn:'📺 TV activ',tvOff:'📺 Mod TV',playing:'● REDARE',ready:'● PREGĂTIT'},
+  it:{now:'IN RIPRODUZIONE',sections:'SEZIONI',music:'Musica',podcasts:'Podcast',nav:'Navigazione canali',playSec:'Riproduzione',prev:'Prec.',next:'Succ.',play:'▶ Play',pause:'⏸ Pausa',fs:'Schermo intero',vol:'Volume e sottotitoli',mute:'🔇 Muto',muted:'Muto',tvOn:'📺 TV attiva',tvOff:'📺 Mod. TV',playing:'● IN RIPROD.',ready:'● PRONTO'},
+  en:{now:'NOW PLAYING',sections:'SECTIONS',music:'Music',podcasts:'Podcasts',nav:'Channel navigation',playSec:'Playback',prev:'Prev',next:'Next',play:'▶ Play',pause:'⏸ Pause',fs:'Fullscreen',vol:'Volume and subtitles',mute:'🔇 Mute',muted:'Muted',tvOn:'📺 TV on',tvOff:'📺 TV mode',playing:'● PLAYING',ready:'● READY'}
 };
 const fmt=s=>{if(!Number.isFinite(s)||s<=0)return'0:00';s=Math.floor(s);const m=Math.floor(s/60),r=s%60;return m+':'+String(r).padStart(2,'0')};
 async function send(a){try{await fetch('./cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:a})});pull();}catch{}}
@@ -231,10 +257,18 @@ document.querySelectorAll('button[data-a]').forEach(b=>b.addEventListener('click
 async function pull(){
   try{
     const r=await fetch('./state',{cache:'no-store'});
-    if(!r.ok)return;
+    if(!r.ok)throw Error('Remote offline');
     const x=await r.json();
-    if(x.theme)document.documentElement.dataset.theme=x.theme;
+    const root=document.documentElement;
+    root.dataset.interface=x.interfaceMode==='pure'?'pure':'classic';
+    root.dataset.theme=['sapphire','emerald','amber','ruby','violet'].includes(x.theme)?x.theme:'sapphire';
+    root.lang=['ro','en','it'].includes(x.language)?x.language:'en';
     const d=L[x.language]||L.en;
+    document.getElementById('mode').textContent=root.dataset.interface.toUpperCase();
+    document.getElementById('l-now').textContent=d.now;
+    document.getElementById('l-sections').textContent=d.sections;
+    document.getElementById('l-music').textContent=d.music;
+    document.getElementById('l-podcasts').textContent=d.podcasts;
     document.getElementById('l-nav').textContent=d.nav;
     document.getElementById('l-play').textContent=d.playSec;
     document.getElementById('l-prev').textContent=d.prev;
@@ -251,8 +285,10 @@ async function pull(){
     document.getElementById('pb').textContent=x.isPlaying?d.pause:d.play;
     document.getElementById('vb').textContent=x.muted?d.muted:'Vol '+Math.round((x.volume||0)*100)+'%';
     document.getElementById('bs').textContent=x.bigScreen?d.tvOn:d.tvOff;
-    document.getElementById('st').textContent=x.isPlaying?d.playing:d.ready;
-  }catch{document.getElementById('st').textContent='OFFLINE';}
+    const status=document.getElementById('st');
+    status.classList.remove('offline');
+    status.textContent=x.isPlaying?d.playing:d.ready;
+  }catch{const status=document.getElementById('st');status.textContent='OFFLINE';status.classList.add('offline');}
 }
 pull();
 setInterval(pull,1200);
@@ -364,6 +400,10 @@ export async function startTvRemoteServer(): Promise<TvRemoteSessionInfo | { err
       return { error: 'Could not bind LAN port.' };
     }
     const url = `http://${host}:${addr.port}${remoteRoute}`;
+    // QR generation is only needed when the remote is enabled. Keep its module
+    // off the desktop startup path.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const qr: { toDataURL(text: string, opts?: Record<string, unknown>): Promise<string> } = require('qrcode');
     const qrDataUrl = await qr.toDataURL(url, { margin: 1, width: 220 });
     remoteServer = server;
     remoteSession = {

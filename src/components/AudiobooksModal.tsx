@@ -4,6 +4,7 @@ import {
   Bookmark,
   BookmarkCheck,
   Clock,
+  ExternalLink,
   Headphones,
   ListPlus,
   Loader2,
@@ -17,19 +18,49 @@ import { AUDIO_SOURCE_ADAPTERS } from '../plugins/sourceRegistry';
 import { formatTime } from '../utils/format';
 import { tr, type SapiraLanguage } from '../utils/i18n';
 import { getSavedPosition } from '../utils/playbackMemory';
+import { StoriesLanguageFilter } from './StoriesLanguageFilter';
+import externalCatalog from '../data/externalAudiobooks.json';
 import type { PodcastEpisode } from '../utils/podcasts';
+import {
+  computeRealBookProgress,
+  loadAudiobookProgressMap,
+} from '../utils/storiesStore';
 
 interface AudiobooksModalProps {
   open: boolean;
+  embedded?: boolean;
   language: SapiraLanguage;
   activeStreamUrl?: string | null;
   isPlaying: boolean;
   onClose: () => void;
-  onPlayChapter: (book: LibriVoxBook, chapter: PodcastEpisode) => void;
+  onPlayChapter: (
+    book: LibriVoxBook,
+    chapter: PodcastEpisode,
+    allChapters?: PodcastEpisode[],
+    chapterIndex?: number
+  ) => void;
   onQueueChapter: (book: LibriVoxBook, chapter: PodcastEpisode) => void;
 }
 
 const SAVED_BOOKS_KEY = 'sapira.librivox.saved.v1';
+type AudiobookSource = 'librivox' | 'liberliber' | 'cartiaudio';
+type ExternalAudiobook = { source: 'liberliber' | 'cartiaudio'; title: string; author: string; url: string };
+const EXTERNAL_BOOKS = externalCatalog as ExternalAudiobook[];
+
+function foldSearch(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function openExternalAudiobook(book: ExternalAudiobook): void {
+  try {
+    const url = new URL(book.url);
+    const expectedHost = book.source === 'liberliber' ? 'liberliber.it' : 'cartiaudio.eu';
+    if (url.protocol !== 'https:' || ![expectedHost, `www.${expectedHost}`].includes(url.hostname)) return;
+    window.open(url.href, '_blank', 'noopener,noreferrer');
+  } catch {
+    // Ignore malformed catalog entries.
+  }
+}
 
 const COVER_PALETTES: Array<[string, string, string]> = [
   ['#1e2952', '#0b1024', '#93c5fd'],
@@ -70,9 +101,11 @@ function saveSavedBooks(books: LibriVoxBook[]): void {
 function EditorialBookCover({
   book,
   large = false,
+  sourceLabel = 'LIBRIVOX',
 }: {
-  book: LibriVoxBook;
+  book: Pick<LibriVoxBook, 'id' | 'title' | 'author' | 'coverUrl'>;
   large?: boolean;
+  sourceLabel?: string;
 }) {
   const [c1, c2, accent] = bookPalette(book.id + book.title);
   const coverUrl = book.coverUrl;
@@ -101,7 +134,7 @@ function EditorialBookCover({
         />
       )}
       <span className="ab-cover-spine" />
-      <span className="ab-cover-seal">LIBRIVOX</span>
+      <span className="ab-cover-seal">{sourceLabel}</span>
       <strong className="ab-cover-title">{book.title}</strong>
       <span className="ab-cover-author">{book.author}</span>
     </div>
@@ -110,6 +143,7 @@ function EditorialBookCover({
 
 export function AudiobooksModal({
   open,
+  embedded = false,
   language,
   activeStreamUrl,
   isPlaying,
@@ -118,12 +152,18 @@ export function AudiobooksModal({
   onQueueChapter,
 }: AudiobooksModalProps) {
   const [tab, setTab] = useState<'discover' | 'saved'>('discover');
+  const [catalogSource, setCatalogSource] = useState<AudiobookSource>('librivox');
+  const [externalVisibleCount, setExternalVisibleCount] = useState(36);
   const [savedBooks, setSavedBooks] = useState<LibriVoxBook[]>(() => loadSavedBooks());
   const [query, setQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState('recent');
+  const [activeCategory, setActiveCategory] = useState('catalog');
   const [langFilter, setLangFilter] = useState<string>('all');
   const [books, setBooks] = useState<LibriVoxBook[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState('');
+  const [nextOffset, setNextOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
   const [lastSearch, setLastSearch] = useState<{ title?: string; genre?: string }>({});
 
@@ -133,8 +173,17 @@ export function AudiobooksModal({
   const [queuedNotice, setQueuedNotice] = useState('');
 
   const initRef = useRef(false);
+  const fetchIdRef = useRef(0);
+  const librivoxLanguageRef = useRef('all');
 
   const savedSet = useMemo(() => new Set(savedBooks.map((b) => b.id)), [savedBooks]);
+  const externalMatches = useMemo(() => {
+    if (catalogSource === 'librivox') return [];
+    const term = foldSearch(query);
+    return EXTERNAL_BOOKS.filter((book) =>
+      book.source === catalogSource && (!term || foldSearch(`${book.title} ${book.author}`).includes(term))
+    );
+  }, [catalogSource, query]);
 
   const toggleSaveBook = useCallback((book: LibriVoxBook) => {
     setSavedBooks((prev) => {
@@ -146,26 +195,61 @@ export function AudiobooksModal({
   }, []);
 
   const runFetch = useCallback(
-    async (opts: { title?: string; genre?: string }) => {
+    async (opts: { title?: string; genre?: string }, selectedLanguage = langFilter, append = false) => {
+      const fetchId = ++fetchIdRef.current;
       setLastSearch(opts);
-      setLoading(true);
-      setError('');
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+        setBooks([]);
+        setNextOffset(0);
+        setHasMore(false);
+        setError('');
+      }
+      setMoreError('');
       try {
-        const res = await AUDIO_SOURCE_ADAPTERS.librivox.search({ ...opts, limit: 30 });
-        setBooks(res);
+        const pageLimit = selectedLanguage === 'all' || selectedLanguage === 'English' ? 60 : 200;
+        const maxPages = selectedLanguage === 'all' || selectedLanguage === 'English' ? 1 : 3;
+        const collected: LibriVoxBook[] = [];
+        let offset = append ? nextOffset : 0;
+        let more = false;
+        for (let page = 0; page < maxPages; page++) {
+          if (page > 0) await new Promise((resolve) => window.setTimeout(resolve, 300));
+          if (fetchId !== fetchIdRef.current) return;
+          const result = await AUDIO_SOURCE_ADAPTERS.librivox.searchPage({ ...opts, limit: pageLimit, offset });
+          if (fetchId !== fetchIdRef.current) return;
+          collected.push(...result.books.filter((book) =>
+            selectedLanguage === 'all' || book.language.toLowerCase() === selectedLanguage.toLowerCase()
+          ));
+          offset += pageLimit;
+          more = result.rawCount === pageLimit;
+          if (!more || collected.length >= 24) break;
+        }
+        setBooks((previous) => {
+          if (!append) return collected;
+          const seen = new Set(previous.map((book) => book.id));
+          return [...previous, ...collected.filter((book) => !seen.has(book.id))];
+        });
+        setNextOffset(offset);
+        setHasMore(more);
       } catch {
-        setError(
-          tr(language, {
+        if (fetchId !== fetchIdRef.current) return;
+        const message = tr(language, {
             ro: 'Nu s-a putut accesa catalogul LibriVox. Verifică conexiunea la internet.',
             en: 'Could not reach the LibriVox catalog. Check your internet connection.',
             it: 'Impossibile raggiungere il catalogo LibriVox. Controlla la connessione.',
-          })
-        );
+          });
+        if (append) setMoreError(message);
+        else setError(message);
       } finally {
-        setLoading(false);
+        if (fetchId === fetchIdRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
-    [language]
+    [language, langFilter, nextOffset]
   );
 
   useEffect(() => {
@@ -210,20 +294,26 @@ export function AudiobooksModal({
   const visibleBooks = useMemo(() => {
     const base = tab === 'saved' ? savedBooks : books;
     if (langFilter === 'all') return base;
-    return base.filter((b) => b.language.toLowerCase().includes(langFilter.toLowerCase()));
+    return base.filter((b) => b.language.toLowerCase() === langFilter.toLowerCase());
   }, [books, langFilter, savedBooks, tab]);
 
-  if (!open) return null;
+  if (!open && !embedded) return null;
 
-  return (
-    <div className="modal-backdrop" onClick={onClose} onKeyDown={(e) => e.stopPropagation()}>
-      <div
-        className="modal-panel ab-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="LibriVox Audiobooks"
-        onClick={(e) => e.stopPropagation()}
-      >
+  const progressMap = loadAudiobookProgressMap();
+  const selectedBookProgress = selectedBook ? progressMap[selectedBook.id] : undefined;
+  const realBookProgress = selectedBook
+    ? computeRealBookProgress(chapters, selectedBookProgress)
+    : null;
+  const resumeChapterIdx =
+    selectedBookProgress && chapters.length > 0
+      ? Math.max(
+          0,
+          chapters.findIndex((c) => c.audioUrl === selectedBookProgress.lastChapterUrl)
+        )
+      : 0;
+
+  const inner = (
+    <>
         {/* Header */}
         <div className="ab-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -232,7 +322,7 @@ export function AudiobooksModal({
                 type="button"
                 className="icon-btn"
                 onClick={() => setSelectedBook(null)}
-                aria-label="Back"
+                aria-label={tr(language, { ro: 'Înapoi', en: 'Back', it: 'Indietro' })}
               >
                 <ArrowLeft size={16} />
               </button>
@@ -243,22 +333,30 @@ export function AudiobooksModal({
             )}
             <div>
               <h2 className="ab-heading">
-                {selectedBook ? selectedBook.title : 'LibriVox Audiobooks'}
+                {selectedBook
+                  ? selectedBook.title
+                  : tr(language, { ro: 'Cărți audio', en: 'Audiobooks', it: 'Audiolibri' })}
               </h2>
               <p className="library-subtitle">
                 {selectedBook
                   ? `${selectedBook.author} · ${selectedBook.language}`
-                  : tr(language, {
-                      ro: 'Sală de lectură audio · 100% Domeniu Public',
-                      en: 'Audio Reading Room · 100% Public Domain',
-                      it: 'Sala di lettura audio · 100% Pubblico Dominio',
-                    })}
+                  : catalogSource === 'librivox'
+                    ? tr(language, {
+                        ro: 'LibriVox · Cărți audio din domeniul public',
+                        en: 'LibriVox · Public domain audiobooks',
+                        it: 'LibriVox · Audiolibri di pubblico dominio',
+                      })
+                    : `${catalogSource === 'liberliber' ? 'Liber Liber' : 'CartiAudio'} · ${tr(language, {
+                        ro: 'Deschide titlurile pe site-ul sursei',
+                        en: 'Open titles on the source website',
+                        it: 'Apri i titoli sul sito della fonte',
+                      })}`}
               </p>
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {!selectedBook && (
+            {!selectedBook && catalogSource === 'librivox' && (
               <div className="audiolab-segmented">
                 <button
                   type="button"
@@ -275,15 +373,17 @@ export function AudiobooksModal({
                 >
                   <Bookmark size={12} />
                   <span>
-                    {tr(language, { ro: 'Cărțile mele', en: 'Saved', it: 'Salvati' })}
+                    {tr(language, { ro: 'Favorite', en: 'Favorites', it: 'Preferiti' })}
                     {savedBooks.length > 0 ? ` (${savedBooks.length})` : ''}
                   </span>
                 </button>
               </div>
             )}
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-              <X size={16} />
-            </button>
+            {!embedded && (
+              <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+                <X size={16} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -313,23 +413,49 @@ export function AudiobooksModal({
                   <p className="ab-detail-desc">{selectedBook.description}</p>
                 )}
 
+                {realBookProgress && (
+                  <div className="stories-book-progress" style={{ margin: '8px 0 4px' }}>
+                    <div className="stories-book-progress-meta">
+                      <span>
+                        {tr(language, { ro: 'Progres carte', en: 'Book progress', it: 'Avanzamento libro' })}
+                      </span>
+                      <span>
+                        {Math.round(realBookProgress.ratio * 100)}% ({formatTime(realBookProgress.listenedSec)} / {formatTime(realBookProgress.totalSec)})
+                      </span>
+                    </div>
+                    <div className="stories-book-progress-track">
+                      <div
+                        className="stories-book-progress-fill"
+                        style={{ width: `${Math.round(realBookProgress.ratio * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div className="podcast-hero-actions">
                   {chapters.length > 0 && (
                     <button
                       type="button"
                       className="library-btn primary"
                       onClick={() => {
-                        onPlayChapter(selectedBook, chapters[0]);
+                        const targetIdx = selectedBookProgress ? resumeChapterIdx : 0;
+                        onPlayChapter(selectedBook, chapters[targetIdx], chapters, targetIdx);
                         onClose();
                       }}
                     >
                       <Play size={13} />
                       <span>
-                        {tr(language, {
-                          ro: 'Ascultă capitolul 1',
-                          en: 'Listen Chapter 1',
-                          it: 'Ascolta Capitolo 1',
-                        })}
+                        {selectedBookProgress
+                          ? tr(language, {
+                              ro: `Continuă (Cap. ${resumeChapterIdx + 1})`,
+                              en: `Continue (Ch. ${resumeChapterIdx + 1})`,
+                              it: `Continua (Cap. ${resumeChapterIdx + 1})`,
+                            })
+                          : tr(language, {
+                              ro: 'Ascultă capitolul 1',
+                              en: 'Listen Chapter 1',
+                              it: 'Ascolta Capitolo 1',
+                            })}
                       </span>
                     </button>
                   )}
@@ -444,8 +570,9 @@ export function AudiobooksModal({
                         <button
                           type="button"
                           className="library-btn primary"
+                          data-remote-item="chapter"
                           onClick={() => {
-                            onPlayChapter(selectedBook, ch);
+                            onPlayChapter(selectedBook, ch, chapters, idx);
                             onClose();
                           }}
                         >
@@ -477,11 +604,44 @@ export function AudiobooksModal({
           <div className="podcast-discover-body">
             {tab === 'discover' && (
               <>
+                <div className="ab-source-row" role="group" aria-label={tr(language, { ro: 'Sursa cărților audio', en: 'Audiobook source', it: 'Fonte audiolibri' })}>
+                  {([
+                    ['librivox', 'LibriVox'],
+                    ['liberliber', 'Liber Liber'],
+                    ['cartiaudio', 'CartiAudio'],
+                  ] as const).map(([source, label]) => (
+                    <button
+                      key={source}
+                      type="button"
+                      className={`stories-language-option ${catalogSource === source ? 'active' : ''}`}
+                      aria-pressed={catalogSource === source}
+                      onClick={() => {
+                        if (source === catalogSource) return;
+                        setCatalogSource(source);
+                        setTab('discover');
+                        setQuery('');
+                        setExternalVisibleCount(36);
+                        setActiveCategory('catalog');
+                        if (source === 'librivox') {
+                          setLangFilter(librivoxLanguageRef.current);
+                          void runFetch({}, librivoxLanguageRef.current);
+                        } else {
+                          fetchIdRef.current++;
+                          setLoading(false);
+                          setLoadingMore(false);
+                          setLangFilter(source === 'liberliber' ? 'Italian' : 'Romanian');
+                        }
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <form
                   className="podcast-search-form"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (query.trim()) {
+                    if (catalogSource === 'librivox' && query.trim()) {
                       setActiveCategory('');
                       void runFetch({ title: query.trim() });
                     }
@@ -493,21 +653,28 @@ export function AudiobooksModal({
                       type="search"
                       className="library-search-input"
                       value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder={tr(language, {
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        if (catalogSource !== 'librivox') setExternalVisibleCount(36);
+                      }}
+                      placeholder={catalogSource === 'librivox' ? tr(language, {
                         ro: 'Caută o carte clasică (ex. Sherlock, Dracula, Odyssey, Jules Verne)…',
                         en: 'Search classic audiobooks (e.g. Sherlock, Dracula, Odyssey, Verne)…',
                         it: 'Cerca audiolibri classici (es. Sherlock, Dracula, Odyssey)…',
+                      }) : tr(language, {
+                        ro: 'Caută titlu sau autor în această sursă…',
+                        en: 'Search titles or authors in this source…',
+                        it: 'Cerca titoli o autori in questa fonte…',
                       })}
                     />
                   </div>
-                  <button type="submit" className="library-btn primary" disabled={loading || !query.trim()}>
+                  {catalogSource === 'librivox' && <button type="submit" className="library-btn primary" disabled={loading || !query.trim()}>
                     {loading ? <Loader2 size={14} className="spin" /> : <Search size={14} />}
                     <span>{tr(language, { ro: 'Caută', en: 'Search', it: 'Cerca' })}</span>
-                  </button>
+                  </button>}
                 </form>
 
-                <div className="ab-filters-row">
+                {catalogSource === 'librivox' ? <div className="ab-filters-row">
                   <div className="podcast-categories" style={{ padding: 0 }}>
                     {LIBRIVOX_CATEGORIES.map((cat) => (
                       <button
@@ -525,25 +692,77 @@ export function AudiobooksModal({
                     ))}
                   </div>
 
-                  <select
-                    className="ab-lang-select"
+                  <StoriesLanguageFilter
+                    language={language}
                     value={langFilter}
-                    onChange={(e) => setLangFilter(e.target.value)}
-                    aria-label="Language filter"
-                  >
-                    <option value="all">{tr(language, { ro: 'Toate limbile', en: 'All languages', it: 'Tutte le lingue' })}</option>
-                    <option value="English">English</option>
-                    <option value="Romanian">Română</option>
-                    <option value="Italian">Italiano</option>
-                    <option value="French">Français</option>
-                    <option value="German">Deutsch</option>
-                  </select>
-                </div>
+                    options={[
+                      { value: 'all', label: tr(language, { ro: 'Toate limbile', en: 'All languages', it: 'Tutte le lingue' }) },
+                      { value: 'English', label: 'English' },
+                      { value: 'Romanian', label: 'Română' },
+                      { value: 'Italian', label: 'Italiano' },
+                      { value: 'French', label: 'Français' },
+                      { value: 'German', label: 'Deutsch' },
+                    ]}
+                    onChange={(value) => {
+                      setLangFilter(value);
+                      librivoxLanguageRef.current = value;
+                      if (tab === 'discover') void runFetch(lastSearch, value);
+                    }}
+                  />
+                </div> : <p className="ab-external-note">
+                  {catalogSource === 'liberliber' ? 'Italiano' : 'Română'} · {externalMatches.length} {tr(language, { ro: 'titluri gratuite', en: 'free titles', it: 'titoli gratuiti' })} · {tr(language, {
+                    ro: 'Ascultarea se face pe site-ul sursei.',
+                    en: 'Listen on the source website.',
+                    it: 'Ascolta sul sito della fonte.',
+                  })}
+                </p>}
               </>
             )}
 
             <div className="podcast-grid-scroll">
-              {loading && tab === 'discover' ? (
+              {catalogSource !== 'librivox' ? (
+                externalMatches.length === 0 ? (
+                  <p className="library-empty">
+                    {tr(language, { ro: 'Niciun titlu găsit în această sursă.', en: 'No titles found in this source.', it: 'Nessun titolo trovato in questa fonte.' })}
+                  </p>
+                ) : (
+                  <>
+                    <div className="ab-book-grid">
+                      {externalMatches.slice(0, externalVisibleCount).map((book) => (
+                        <article key={book.url} className="ab-book-card">
+                          <button
+                            type="button"
+                            className="ab-book-main"
+                            data-remote-item="book"
+                            onClick={() => openExternalAudiobook(book)}
+                            aria-label={`${tr(language, { ro: 'Deschide pe site', en: 'Open on website', it: 'Apri sul sito' })}: ${book.title}`}
+                          >
+                            <EditorialBookCover
+                              book={{ id: book.url, title: book.title, author: book.author }}
+                              sourceLabel={book.source === 'liberliber' ? 'LIBER LIBER' : 'CARTIAUDIO'}
+                            />
+                            <div className="ab-book-meta">
+                              <strong>{book.title}</strong>
+                              <span>{book.author}</span>
+                              <small className="ab-external-link-label">
+                                <ExternalLink size={12} />
+                                {tr(language, { ro: 'Deschide pe site', en: 'Open on website', it: 'Apri sul sito' })}
+                              </small>
+                            </div>
+                          </button>
+                        </article>
+                      ))}
+                    </div>
+                    {externalMatches.length > externalVisibleCount && (
+                      <div className="library-more-wrap">
+                        <button type="button" className="library-btn" onClick={() => setExternalVisibleCount((count) => count + 36)}>
+                          {tr(language, { ro: 'Mai multe cărți', en: 'More books', it: 'Altri libri' })}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )
+              ) : loading && tab === 'discover' ? (
                 <p className="library-empty">
                   {tr(language, { ro: 'Se încarcă biblioteca LibriVox…', en: 'Loading LibriVox catalog…', it: 'Caricamento catalogo LibriVox…' })}
                 </p>
@@ -562,7 +781,13 @@ export function AudiobooksModal({
                         en: 'No saved books yet. Click the bookmark icon on any title.',
                         it: 'Nessun libro salvato. Clicca il segnalibro su qualsiasi titolo.',
                       })
-                    : tr(language, { ro: 'Nicio carte găsită.', en: 'No audiobooks found.', it: 'Nessun audiolibro trovato.' })}
+                    : langFilter === 'all'
+                      ? tr(language, { ro: 'Nicio carte găsită.', en: 'No audiobooks found.', it: 'Nessun audiolibro trovato.' })
+                      : tr(language, {
+                          ro: 'Nicio carte în această limbă în loturile parcurse. Continuă căutarea în catalog sau caută un titlu.',
+                          en: 'No books in this language in the scanned batches. Continue through the catalog or search for a title.',
+                          it: 'Nessun libro in questa lingua nei lotti esaminati. Continua nel catalogo o cerca un titolo.',
+                        })}
                 </p>
               ) : (
                 <div className="ab-book-grid">
@@ -573,6 +798,7 @@ export function AudiobooksModal({
                         <button
                           type="button"
                           className="ab-book-main"
+                          data-remote-item="book"
                           onClick={() => void openBook(book)}
                         >
                           <EditorialBookCover book={book} />
@@ -603,9 +829,44 @@ export function AudiobooksModal({
                   })}
                 </div>
               )}
+              {catalogSource === 'librivox' && tab === 'discover' && moreError && <p className="library-empty" role="alert">{moreError}</p>}
+              {catalogSource === 'librivox' && tab === 'discover' && hasMore && !loading && !error && (
+                <div className="library-more-wrap">
+                  <button
+                    type="button"
+                    className="library-btn"
+                    disabled={loadingMore}
+                    onClick={() => void runFetch(lastSearch, langFilter, true)}
+                  >
+                    {loadingMore && <Loader2 size={14} className="spin" />}
+                    {tr(language, {
+                      ro: loadingMore ? 'Se caută…' : 'Mai multe cărți',
+                      en: loadingMore ? 'Searching…' : 'More books',
+                      it: loadingMore ? 'Ricerca…' : 'Altri libri',
+                    })}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
+    </>
+  );
+
+  if (embedded) {
+    return <div className="stories-embedded-pane ab-modal">{inner}</div>;
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose} onKeyDown={(e) => e.stopPropagation()}>
+      <div
+        className="modal-panel ab-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="LibriVox Audiobooks"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {inner}
       </div>
     </div>
   );

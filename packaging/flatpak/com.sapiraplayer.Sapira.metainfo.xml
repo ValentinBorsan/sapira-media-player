@@ -50,6 +50,31 @@
   </screenshots>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.6.4" date="2026-12-22">
+      <description>
+        <p>Improved Stories browsing with accessible audiobook language controls, paginated LibriVox catalog results, and regional podcast catalog selection.</p>
+      </description>
+    </release>
+    <release version="0.6.3" date="2026-12-22">
+      <description>
+        <p>Faster live radio stream connection: fixed CORS attribute reset during render, removed duplicate stream handshake, added 4.5s fast mirror failover watchdog, low-latency HLS live tuning, and parallel Radio Browser mirror racing.</p>
+      </description>
+    </release>
+    <release version="0.6.2" date="2026-12-21">
+      <description>
+        <p>Faster Radio Browser and Jamendo catalog loading with sticky fastest-mirror routing and 5-minute in-memory caching, plus Windows 10/11 DirectComposition rendering optimizations.</p>
+      </description>
+    </release>
+    <release version="0.6.1" date="2026-12-21">
+      <description>
+        <p>Windows 10/11 &amp; Microsoft Store rendering and responsiveness optimizations (native DirectComposition path and lighter overlay compositing), building on the 0.6.0 Desktop Studio release.</p>
+      </description>
+    </release>
+    <release version="0.6.0" date="2026-12-21">
+      <description>
+        <p>Major Sapira Desktop consolidation release: Sapira Pure and Classic visual identities with 5 chromatic themes and 3 typography systems, Resonance Motion animated artwork collection, Sapira Stories (Podcasts &amp; Audiobooks with Sapira Broadcast and Sapira Folio), unified PDF/EPUB/PPTX document viewers with Project Gutenberg library, Official Extensions v1.1 (Sessions, Seasons, Media Inspector), redesigned Welcome screen with optional Bass companion, What's New &amp; Update panels, and the redesigned Command Palette.</p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-15">
       <description>
         <p>Added native PowerPoint (.pptx) presenter viewer with Laser Pointer, timer, PNG export, and Presentation Font Loader; offline EPUB e-book reader; refined PDF Reader; desktop plugins (Mastering Suite, Video Stats HUD, Tactile UI SFX, Voice Memo Studio, Prismatic Dock &amp; Color); and Timeline Hover Preview, Frame-by-Frame Snapshot/Contact Sheet 3x3, Zoom/Pan/21:9 De-Letterbox, and Night Cinema Voice Boost.</p>

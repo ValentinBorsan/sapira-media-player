@@ -1,0 +1,62 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Sapira Desktop — Welcome Screen & Bass Companion (Pure & Classic)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.empty-stage {
+  position: relative;
+}
+
+.sapira-welcome-companion-slot {
+  position: absolute;
+  right: 40px;
+  bottom: 28px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  pointer-events: none;
+  user-select: none;
+}
+
+.sapira-welcome-companion-img {
+  display: block;
+  width: min(12vw, 180px);
+  max-width: 180px;
+  min-width: 100px;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  filter: none;
+  animation: none;
+}
+
+/* Pure & Classic Welcome Screen polish matching Sapira-Desktop-Welcome-Kit */
+.sapira-shell[data-interface='pure'] .empty-stage .record-sleeve {
+  background: linear-gradient(145deg, #f3f0e8 0%, #eae5da 100%);
+  border: 1px solid rgba(18, 24, 38, 0.08);
+  box-shadow: 0 18px 44px rgba(18, 24, 38, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.sapira-shell[data-interface='pure'] .empty-stage .resume-chip {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.sapira-shell[data-interface='pure'] .empty-stage .resume-chip:hover {
+  border-color: var(--accent);
+}
+
+@media (max-width: 1149px), (max-height: 739px) {
+  .sapira-welcome-companion-slot {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sapira-welcome-companion-img {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -10,7 +10,6 @@ import {
   GripVertical,
   Heart,
   Image as ImageIcon,
-  Library,
   ListEnd,
   ListMusic,
   ListPlus,
@@ -48,9 +47,11 @@ import {
 import { getSavedPosition } from '../utils/playbackMemory';
 import type { SavedPlaylist } from '../utils/playlists';
 import { formatTime } from '../utils/format';
+import { PanelModal, PanelTabs, type PanelTabItem } from './SapiraPanelKit';
 
 interface LibraryModalProps {
   open: boolean;
+  initialFilter?: LibraryFilter;
   language: SapiraLanguage;
   queue: MediaTrack[];
   currentIndex: number;
@@ -71,6 +72,7 @@ const PAGE_STEP = 60;
 
 export function LibraryModal({
   open,
+  initialFilter,
   language,
   queue,
   currentIndex,
@@ -92,6 +94,9 @@ export function LibraryModal({
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<LibraryFilter>('all');
+  useEffect(() => {
+    if (open && initialFilter) setFilter(initialFilter);
+  }, [open, initialFilter]);
   const [sort, setSort] = useState<LibrarySort>('manual');
   const [limit, setLimit] = useState(PAGE_STEP);
   const [busy, setBusy] = useState(false);
@@ -538,75 +543,53 @@ export function LibraryModal({
           filteredRecords.length !== records.length ? ` · ${filteredRecords.length}` : ''
         }`;
 
-  return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
-      <div
-        className="modal-panel library-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="desktop-library-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Library size={18} style={{ color: 'var(--accent)' }} />
-            <div>
-              <h2 id="desktop-library-title" style={{ margin: 0 }}>
-                {tr(language, { ro: 'Bibliotecă', en: 'Library', it: 'Libreria' })}
-              </h2>
-              <p className="library-subtitle">
-                {tr(language, {
-                  ro: 'Colecția ta locală',
-                  en: 'Your local collection',
-                  it: 'La tua raccolta locale',
-                })}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onClose}
-            aria-label={tr(language, { ro: 'Închide', en: 'Close', it: 'Chiudi' })}
-          >
-            <X size={16} />
-          </button>
-        </div>
+  const libraryTabs: Array<PanelTabItem<LibraryFilter>> = [
+    { id: 'all', label: tr(language, { ro: 'Toate', en: 'All', it: 'Tutti' }) },
+    { id: 'audio', label: tr(language, { ro: 'Muzică', en: 'Music', it: 'Musica' }) },
+    { id: 'video', label: 'Video' },
+    { id: 'image', label: tr(language, { ro: 'Fotografii', en: 'Photos', it: 'Foto' }) },
+    { id: 'pdf', label: 'PDF' },
+    { id: 'favorite', label: tr(language, { ro: 'Favorite', en: 'Favorites', it: 'Preferiti' }) },
+    { id: 'playlists', label: tr(language, { ro: 'Playlisturi', en: 'Playlists', it: 'Playlist' }), badge: playlists.length },
+  ];
 
-        {/* Top Action Bar */}
-        <div className="library-actions-bar">
+  const activeTabId: LibraryFilter =
+    libraryTabs.some((t) => t.id === filter) ? filter : 'all';
+
+  return (
+    <PanelModal
+      open={open}
+      size="wide"
+      title={tr(language, { ro: 'Bibliotecă', en: 'Library', it: 'Libreria' })}
+      subtitle={statusText || summaryDefault}
+      ariaLabel={tr(language, { ro: 'Bibliotecă', en: 'Library', it: 'Libreria' })}
+      onClose={onClose}
+      headerActions={
+        <>
           <button
             type="button"
-            className="library-btn primary"
+            className="sp-btn is-sm"
+            disabled={busy || !window.sapira}
+            onClick={() => void handleAddFolder()}
+          >
+            <FolderPlus size={14} />
+            <span>{tr(language, { ro: '+ Folder', en: '+ Folder', it: '+ Cartella' })}</span>
+          </button>
+
+          <button
+            type="button"
+            className="sp-btn is-sm is-primary"
             disabled={busy || !window.sapira}
             onClick={() => void handleAddFiles()}
           >
             <FilePlus2 size={14} />
-            <span>{tr(language, { ro: 'Adaugă fișiere', en: 'Add files', it: 'Aggiungi file' })}</span>
-          </button>
-
-          <button
-            type="button"
-            className="library-btn"
-            onClick={() => {
-              onClose();
-              onOpenQueue();
-            }}
-          >
-            <ListMusic size={14} />
-            <span>{tr(language, { ro: 'Coadă', en: 'Queue', it: 'Coda' })}</span>
-            <span className="library-count-pill">{queue.length}</span>
+            <span>{tr(language, { ro: '+ Fișiere', en: '+ Files', it: '+ File' })}</span>
           </button>
 
           <div className="library-popover-wrap" ref={toolsRef}>
             <button
               type="button"
-              className={`library-btn ${toolsOpen ? 'active' : ''}`}
+              className={`sp-btn is-sm ${toolsOpen ? 'is-selected' : ''}`}
               aria-expanded={toolsOpen}
               onClick={() => setToolsOpen((v) => !v)}
             >
@@ -616,15 +599,6 @@ export function LibraryModal({
 
             {toolsOpen && (
               <div className="library-floating-menu" role="menu">
-                <button
-                  type="button"
-                  className="library-menu-item"
-                  disabled={busy || !window.sapira}
-                  onClick={() => void handleAddFolder()}
-                >
-                  <FolderPlus size={14} />
-                  <span>{tr(language, { ro: 'Adaugă folder', en: 'Add folder', it: 'Aggiungi cartella' })}</span>
-                </button>
                 <button
                   type="button"
                   className="library-menu-item"
@@ -654,16 +628,32 @@ export function LibraryModal({
           {busy && (
             <button
               type="button"
-              className="library-btn danger"
+              className="sp-btn is-sm is-danger"
               onClick={() => {
                 cancelScanRef.current = true;
               }}
             >
-              {tr(language, { ro: 'Anulează scanarea', en: 'Cancel scan', it: 'Annulla scansione' })}
+              {tr(language, { ro: 'Anulează', en: 'Cancel', it: 'Annulla' })}
             </button>
           )}
-        </div>
-
+        </>
+      }
+      tabs={
+        <PanelTabs
+          items={libraryTabs}
+          activeId={activeTabId}
+          ariaLabel={tr(language, { ro: 'Tip media', en: 'Media type', it: 'Tipo di media' })}
+          onSelect={(next) => {
+            setFilter(next);
+            setLimit(PAGE_STEP);
+            setStatusText('');
+            setUndoAction(null);
+          }}
+        />
+      }
+    >
+      <div className="sp-lib-workspace">
+        <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
         {/* Saved / Watched Folders Strip */}
         {folders.length > 0 && (
           <div className="library-folders-strip">
@@ -984,6 +974,7 @@ export function LibraryModal({
                     <button
                       type="button"
                       className="library-btn"
+                      data-remote-item="media"
                       onClick={() => void handlePrimaryAction(record)}
                     >
                       {record.kind === 'pdf' || record.kind === 'image'
@@ -1106,7 +1097,7 @@ export function LibraryModal({
                 <div className="library-more-wrap">
                   <button
                     type="button"
-                    className="library-btn"
+                    className="sp-btn is-sm"
                     onClick={() => setLimit((prev) => prev + PAGE_STEP)}
                   >
                     {tr(language, { ro: 'Mai multe', en: 'More', it: 'Altro' })} (
@@ -1117,7 +1108,62 @@ export function LibraryModal({
             </>
           )}
         </div>
+        </div>
+
+        {/* Compact Live Queue Preview Sidebar (Panel Kit v2.0) */}
+        <aside className="sp-inspector">
+          <div className="sp-field-top" style={{ marginBottom: 10 }}>
+            <span style={{ fontSize: '0.92rem', fontWeight: 650 }}>
+              {tr(language, { ro: 'Coadă', en: 'Queue', it: 'Coda' })} ({queue.length})
+            </span>
+            <button
+              type="button"
+              className="sp-btn is-sm"
+              onClick={() => {
+                onClose();
+                onOpenQueue();
+              }}
+            >
+              {tr(language, { ro: 'Vezi toate', en: 'View all', it: 'Vedi tutto' })}
+            </button>
+          </div>
+          {queue.length === 0 ? (
+            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--sp-muted)' }}>
+              {tr(language, {
+                ro: 'Coada de redare este goală.',
+                en: 'Playback queue is empty.',
+                it: 'La coda di riproduzione è vuota.',
+              })}
+            </p>
+          ) : (
+            <div>
+              {queue.slice(0, 8).map((item, idx) => {
+                const isNow = idx === currentIndex;
+                return (
+                  <div
+                    key={`${item.id}-${idx}`}
+                    className={`sp-lib-queue-item ${isNow ? 'is-now' : ''}`}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <b>{item.name}</b>
+                      <small>
+                        {isNow && isPlaying
+                          ? tr(language, { ro: 'În redare', en: 'Playing', it: 'In riproduzione' })
+                          : item.ext?.toUpperCase() || item.kind}
+                      </small>
+                    </div>
+                  </div>
+                );
+              })}
+              {queue.length > 8 && (
+                <small style={{ display: 'block', marginTop: 8, color: 'var(--sp-muted)' }}>
+                  +{queue.length - 8} {tr(language, { ro: 'în coadă', en: 'more in queue', it: 'altri in coda' })}
+                </small>
+              )}
+            </div>
+          )}
+        </aside>
       </div>
-    </div>
+    </PanelModal>
   );
 }

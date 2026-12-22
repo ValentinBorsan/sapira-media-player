@@ -1,0 +1,970 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Sapira Desktop — Document Viewers Kit v1.0
+   Shared Pure & Classic shell for PDF Reader, EPUB Reader & Books Catalog.
+   Maps directly to Sapira global theme tokens; zero hardcoded dark-in-Pure.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.docv-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+  display: flex;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+.docv-shell {
+  --dv-bg: var(--bg, #101724);
+  --dv-surface: var(--surface-1, #151e2c);
+  --dv-stage: #0c121c;
+  --dv-rail: var(--surface-2, #121b28);
+  --dv-ink: var(--text, #ecf0f7);
+  --dv-muted: var(--text-dim, #a8b5c7);
+  --dv-line: var(--border, #2c394b);
+  --dv-accent: var(--accent, #83b9fc);
+  --dv-on: #101a29;
+  --dv-selected: rgba(var(--accent-rgb, 131, 185, 252), 0.16);
+  --dv-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--dv-bg);
+  color: var(--dv-ink);
+}
+
+.sapira-shell[data-interface='pure'] .docv-shell,
+.docv-shell[data-interface='pure'] {
+  --dv-bg: #f4f2eb;
+  --dv-surface: #fffefa;
+  --dv-stage: #e8e7e1;
+  --dv-rail: #f2f1eb;
+  --dv-ink: #23282f;
+  --dv-muted: #5f6871;
+  --dv-line: #d6d7d2;
+  --dv-on: #ffffff;
+  --dv-selected: rgba(var(--accent-rgb, 36, 93, 156), 0.12);
+  --dv-shadow: 0 12px 32px rgba(38, 53, 65, 0.12);
+}
+
+.docv-shell:fullscreen {
+  width: 100vw;
+  height: 100vh;
+}
+
+/* ── Shared Buttons, Inputs & Controls ── */
+.docv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dv-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.docv-btn:hover:not(:disabled) {
+  background: var(--dv-selected);
+}
+
+.docv-btn:focus-visible,
+.docv-input:focus-visible,
+.docv-select:focus-visible {
+  outline: 2px solid var(--dv-accent);
+  outline-offset: 2px;
+}
+
+.docv-btn[aria-pressed='true'],
+.docv-btn[aria-current='true'] {
+  background: var(--dv-selected);
+  color: var(--dv-accent);
+  border-color: rgba(var(--accent-rgb, 88, 166, 255), 0.45);
+}
+
+.docv-btn.is-outline {
+  border-color: var(--dv-line);
+  background: var(--dv-surface);
+}
+
+.docv-btn.is-primary {
+  background: var(--dv-accent) !important;
+  color: var(--dv-on) !important;
+  border-color: var(--dv-accent) !important;
+  font-weight: 600;
+}
+
+.docv-btn.is-primary:hover:not(:disabled) {
+  background: var(--dv-accent) !important;
+  color: var(--dv-on) !important;
+  filter: brightness(1.08);
+}
+
+.docv-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.docv-btn.is-icon {
+  min-width: 36px;
+  padding: 6px 8px;
+}
+
+.docv-input,
+.docv-select {
+  background: var(--dv-surface);
+  color: var(--dv-ink);
+  border: 1px solid var(--dv-line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.docv-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--dv-line);
+  border-radius: 9px;
+  padding: 2px;
+  background: var(--dv-bg);
+}
+
+.docv-group .docv-btn {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+}
+
+.docv-group output {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  min-width: 44px;
+  text-align: center;
+  color: var(--dv-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Top Document Toolbar ── */
+.docv-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  min-height: 60px;
+  background: var(--dv-surface);
+  border-bottom: 1px solid var(--dv-line);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.docv-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  color: var(--dv-ink);
+  flex-shrink: 0;
+}
+
+.docv-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--dv-accent);
+  border: 1px solid var(--dv-line);
+  background: var(--dv-bg);
+  border-radius: 6px;
+  padding: 4px 7px;
+  flex-shrink: 0;
+}
+
+.docv-docmeta {
+  min-width: 140px;
+  flex: 1 1 180px;
+  overflow: hidden;
+}
+
+.docv-docmeta strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dv-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.docv-docmeta small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--dv-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.docv-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+/* ── Reading Progress Bar ── */
+.docv-progress {
+  height: 3px;
+  background: var(--dv-line);
+  flex-shrink: 0;
+}
+
+.docv-progress-fill {
+  height: 100%;
+  background: var(--dv-accent);
+  transition: width 0.2s ease;
+}
+
+/* ── 3-Column Workspace (Rail | Stage | Inspector) ── */
+.docv-work {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr) 0px;
+  overflow: hidden;
+  position: relative;
+}
+
+.docv-work.no-rail {
+  grid-template-columns: 0px minmax(0, 1fr) 0px;
+}
+
+.docv-work.has-panel {
+  grid-template-columns: 230px minmax(0, 1fr) 296px;
+}
+
+.docv-work.no-rail.has-panel {
+  grid-template-columns: 0px minmax(0, 1fr) 296px;
+}
+
+.docv-rail,
+.docv-panel {
+  min-width: 0;
+  min-height: 0;
+  background: var(--dv-rail);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.docv-rail {
+  border-right: 1px solid var(--dv-line);
+}
+
+.docv-panel {
+  border-left: 1px solid var(--dv-line);
+  background: var(--dv-surface);
+}
+
+.docv-railhead,
+.docv-panelhead {
+  height: 50px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--dv-line);
+  flex-shrink: 0;
+}
+
+.docv-railhead strong,
+.docv-panelhead strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dv-ink);
+}
+
+.docv-railcontent,
+.docv-panelcontent {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 12px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.docv-muted {
+  font-size: 12px;
+  color: var(--dv-muted);
+}
+
+.docv-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--dv-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── PDF Thumbnails ── */
+.docv-thumb {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  width: 100%;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dv-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.docv-thumb:hover {
+  background: var(--dv-selected);
+}
+
+.docv-thumb[aria-current='true'] {
+  background: var(--dv-selected);
+  border-color: var(--dv-accent);
+}
+
+.docv-thumb-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--dv-muted);
+  padding-top: 3px;
+  text-align: right;
+}
+
+.docv-thumb[aria-current='true'] .docv-thumb-num {
+  color: var(--dv-accent);
+  font-weight: 700;
+}
+
+.docv-thumb-box {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: 76px;
+}
+
+.docv-thumb-box canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ── EPUB TOC Items ── */
+.docv-chapter-btn {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dv-ink);
+  text-align: left;
+  font-size: 12.5px;
+  line-height: 1.38;
+  cursor: pointer;
+}
+
+.docv-chapter-btn:hover {
+  background: var(--dv-selected);
+}
+
+.docv-chapter-btn[aria-current='true'] {
+  background: var(--dv-selected);
+  border-color: rgba(var(--accent-rgb, 88, 166, 255), 0.45);
+  color: var(--dv-accent);
+  font-weight: 600;
+}
+
+.docv-chapter-btn small {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--dv-muted);
+  min-width: 22px;
+  flex-shrink: 0;
+}
+
+/* ── Central Stage ── */
+.docv-stage {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dv-stage);
+  position: relative;
+}
+
+.docv-stage.is-book {
+  background: var(--dv-surface);
+}
+
+.docv-stage-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 20px;
+  min-height: 40px;
+  font-size: 12px;
+  color: var(--dv-muted);
+  flex-shrink: 0;
+}
+
+.docv-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  position: relative;
+}
+
+.docv-pdf-surface {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 22px 24px;
+}
+
+/* Keep PDF crisp: zero border-radius clipping, no theme recoloring */
+.docv-pdf-paper canvas {
+  display: block;
+  border-radius: 0 !important;
+  box-shadow: var(--dv-shadow);
+  background: #ffffff;
+}
+
+/* ── EPUB Editorial Reader Surface (Independent Paper Theme) ── */
+.docv-reader {
+  --r-paper: #fffefa;
+  --r-text: #272727;
+  --r-sub: #626262;
+  --r-size: 20px;
+  --r-leading: 1.75;
+  --r-measure: 68ch;
+  --r-font: Georgia, 'Times New Roman', serif;
+
+  min-height: 100%;
+  background: var(--r-paper);
+  color: var(--r-text);
+  padding: 34px max(24px, 5%) 56px;
+  font-family: var(--r-font);
+  font-size: var(--r-size);
+  line-height: var(--r-leading);
+}
+
+.docv-reader[data-paper='white'] {
+  --r-paper: #ffffff;
+  --r-text: #272727;
+  --r-sub: #626262;
+}
+
+.docv-reader[data-paper='sepia'] {
+  --r-paper: #f0e5ce;
+  --r-text: #483b2d;
+  --r-sub: #75634c;
+}
+
+.docv-reader[data-paper='night'] {
+  --r-paper: #121823;
+  --r-text: #d9e2ed;
+  --r-sub: #9fb0c5;
+}
+
+.docv-reader-inner {
+  max-width: var(--r-measure);
+  margin: 0 auto;
+}
+
+.docv-running-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  color: var(--r-sub);
+  font-family: var(--font-body);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.24);
+  padding-bottom: 12px;
+  margin-bottom: 32px;
+}
+
+.docv-article img,
+.docv-article svg {
+  max-width: 100%;
+  max-height: 70vh;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 18px auto;
+  filter: none !important;
+}
+
+.docv-article p {
+  margin: 0 0 1.15em;
+}
+
+.docv-article h1,
+.docv-article h2,
+.docv-article h3 {
+  line-height: 1.2;
+  margin: 1.2em 0 0.65em;
+  color: var(--r-text);
+}
+
+.docv-article table {
+  max-width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+  font-size: 0.9em;
+}
+
+.docv-article td,
+.docv-article th {
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  padding: 6px 10px;
+}
+
+/* ── Inspector Controls & Results ── */
+.docv-panel-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--dv-muted);
+  margin-top: 8px;
+}
+
+.docv-panel-range {
+  width: 100%;
+  accent-color: var(--dv-accent);
+  cursor: pointer;
+}
+
+.docv-result-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--dv-line);
+  background: var(--dv-bg);
+  color: var(--dv-ink);
+  text-align: left;
+  cursor: pointer;
+  font-size: 12.5px;
+}
+
+.docv-result-btn:hover {
+  border-color: var(--dv-accent);
+  background: var(--dv-selected);
+}
+
+.docv-result-btn small {
+  color: var(--dv-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.docv-bookmark-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.docv-bookmark-row .docv-result-btn {
+  flex: 1;
+}
+
+/* ── Integrated Bottom Dock ── */
+.docv-dock {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  background: var(--dv-surface);
+  border-top: 1px solid var(--dv-line);
+  min-height: 58px;
+  padding: 8px 18px;
+  flex-shrink: 0;
+}
+
+.docv-dock-left,
+.docv-dock-right,
+.docv-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.docv-dock-right {
+  justify-content: flex-end;
+}
+
+.docv-nav {
+  justify-content: center;
+  background: var(--dv-bg);
+  border: 1px solid var(--dv-line);
+  border-radius: 10px;
+  padding: 2px 4px;
+  gap: 4px;
+}
+
+.docv-jump {
+  width: 48px;
+  text-align: center;
+  border: 0;
+  border-bottom: 1px solid var(--dv-line);
+  background: transparent;
+  color: var(--dv-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 3px 0;
+  -moz-appearance: textfield;
+}
+
+.docv-jump::-webkit-outer-spin-button,
+.docv-jump::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.docv-mini-audio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--dv-line);
+  background: var(--dv-bg);
+  font-size: 12px;
+  color: var(--dv-muted);
+}
+
+.docv-mini-audio span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Focus Mode ── */
+.docv-shell.is-focus .docv-bar,
+.docv-shell.is-focus .docv-rail,
+.docv-shell.is-focus .docv-panel,
+.docv-shell.is-focus .docv-stage-meta {
+  display: none;
+}
+
+.docv-shell.is-focus .docv-work {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+/* ── Books Catalog (Gutendex / Project Gutenberg) ── */
+.docv-catalog-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background: var(--dv-bg);
+  padding: 28px max(22px, 5vw) 40px;
+}
+
+.docv-catalog-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.docv-catalog-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.docv-catalog-head h1 {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.6vw, 40px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  margin: 0 0 6px;
+  color: var(--dv-ink);
+}
+
+.docv-catalog-head p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--dv-muted);
+}
+
+.docv-catalog-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.docv-catalog-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.docv-catalog-search input {
+  flex: 1;
+  min-height: 40px;
+}
+
+.docv-catalog-notice {
+  font-size: 12px;
+  color: var(--dv-muted);
+  margin: 0 0 18px;
+}
+
+.docv-catalog-notice a {
+  color: var(--dv-accent);
+  text-decoration: none;
+}
+
+.docv-catalog-notice a:hover {
+  text-decoration: underline;
+}
+
+.docv-books-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.docv-book-card {
+  background: var(--dv-surface);
+  border: 1px solid var(--dv-line);
+  border-radius: 12px;
+  padding: 15px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  min-height: 176px;
+}
+
+.docv-book-cover {
+  flex: 0 0 84px;
+  width: 84px;
+  height: 126px;
+  border-radius: 7px;
+  border: 1px solid var(--dv-line);
+  background: var(--dv-rail);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.docv-book-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.docv-book-cover-fallback {
+  width: 100%;
+  height: 100%;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--dv-rail);
+  color: var(--dv-ink);
+}
+
+.docv-book-cover-fallback strong {
+  font-family: var(--font-display);
+  font-size: 11px;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.docv-book-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-self: stretch;
+}
+
+.docv-book-info h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.26;
+  color: var(--dv-ink);
+  overflow-wrap: anywhere;
+}
+
+.docv-book-author {
+  font-size: 12.5px;
+  color: var(--dv-muted);
+}
+
+.docv-book-meta {
+  font-size: 11.5px;
+  color: var(--dv-muted);
+}
+
+.docv-book-actions {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.docv-book-actions .docv-btn {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.docv-book-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--dv-accent);
+  text-decoration: none;
+  padding: 5px 7px;
+  border-radius: 7px;
+}
+
+.docv-book-link:hover {
+  background: var(--dv-selected);
+}
+
+.docv-state-box {
+  border: 1px solid var(--dv-line);
+  border-radius: 12px;
+  background: var(--dv-surface);
+  color: var(--dv-muted);
+  padding: 36px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.docv-state-box.is-error {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.docv-loadmore-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+/* ── Responsive Breakpoints ── */
+@media (max-width: 1180px) {
+  .docv-books-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 950px) {
+  .docv-work,
+  .docv-work.has-panel {
+    grid-template-columns: 184px minmax(0, 1fr) 0px;
+  }
+  .docv-work.no-rail,
+  .docv-work.no-rail.has-panel {
+    grid-template-columns: 0px minmax(0, 1fr) 0px;
+  }
+  .docv-work.has-panel .docv-panel {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(296px, 90vw);
+    z-index: 20;
+    box-shadow: var(--dv-shadow);
+  }
+}
+
+@media (max-width: 680px) {
+  .docv-books-grid {
+    grid-template-columns: 1fr;
+  }
+  .docv-work,
+  .docv-work.no-rail,
+  .docv-work.has-panel,
+  .docv-work.no-rail.has-panel {
+    grid-template-columns: 0px minmax(0, 1fr) 0px;
+  }
+  .docv-work:not(.no-rail) .docv-rail {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: min(220px, 82vw);
+    z-index: 22;
+    box-shadow: var(--dv-shadow);
+  }
+  .docv-dock {
+    grid-template-columns: 1fr auto;
+  }
+  .docv-dock-left {
+    display: none;
+  }
+}

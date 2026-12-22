@@ -164,10 +164,18 @@ export function createTrackFromStreamUrl(
     duration?: number;
     fallbacks?: string[];
     country?: string;
-    source?: 'jamendo' | 'podcast' | 'openverse';
+    source?: 'jamendo' | 'podcast' | 'audiobook' | 'openverse';
     licenseUrl?: string;
     licenseType?: string;
     pageUrl?: string;
+    showTitle?: string;
+    description?: string;
+    publishedAt?: number;
+    narrator?: string;
+    bookId?: string;
+    chapterIndex?: number;
+    chapterCount?: number;
+    bookTotalDurationSec?: number;
   }
 ): MediaTrack | null {
   const trimmed = rawUrl.trim();
@@ -189,7 +197,9 @@ export function createTrackFromStreamUrl(
         ? 'MP3'
         : extra?.source === 'podcast'
           ? (rawExt ? rawExt.toUpperCase() : 'PODCAST')
-          : canonicalSource
+          : extra?.source === 'audiobook'
+            ? (rawExt ? rawExt.toUpperCase() : 'BOOK')
+            : canonicalSource
         ? 'WEB'
         : rawExt
           ? rawExt.toUpperCase().slice(0, 5)
@@ -219,6 +229,14 @@ export function createTrackFromStreamUrl(
       remoteLicenseUrl: extra?.licenseUrl,
       remoteLicenseType: extra?.licenseType,
       remotePageUrl: extra?.pageUrl,
+      remoteShowTitle: extra?.showTitle,
+      remoteDescription: extra?.description,
+      remotePublishedAt: extra?.publishedAt,
+      remoteNarrator: extra?.narrator,
+      remoteBookId: extra?.bookId,
+      remoteChapterIndex: extra?.chapterIndex,
+      remoteChapterCount: extra?.chapterCount,
+      remoteBookTotalDurationSec: extra?.bookTotalDurationSec,
     };
   } catch {
     return null;

@@ -124,6 +124,7 @@ interface PlayerControlsProps {
   onOpenAudioLab?: () => void;
   onOpenCinemaPlus?: () => void;
   previewVideoSrc?: string | null;
+  isSpokenContent?: boolean;
 }
 
 const ASPECT_LABELS: Record<AspectMode, string> = {
@@ -208,6 +209,7 @@ export const PlayerControls = memo(function PlayerControls({
   onOpenAudioLab,
   onOpenCinemaPlus,
   previewVideoSrc = null,
+  isSpokenContent = false,
 }: PlayerControlsProps) {
   const scrubberRef = useRef<HTMLDivElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -330,6 +332,12 @@ export const PlayerControls = memo(function PlayerControls({
       onClick={(e) => e.stopPropagation()}
     >
       <div className="player-dock">
+        {isLiveStream ? (
+          <div className="timeline-row is-live-row">
+            <span className="time-label">{formatTime(currentTime)}</span>
+            <span className="dock-live-indicator">● LIVE</span>
+          </div>
+        ) : (
         <div className="timeline-row">
           {onOpenJumpPanel && safeDuration > 0 ? (
             <button
@@ -447,16 +455,9 @@ export const PlayerControls = memo(function PlayerControls({
             </div>
           </div>
 
-          <span className="time-label right">
-            {isLiveStream ? (
-              <span style={{ color: '#67e8f9', fontWeight: 600, letterSpacing: '0.08em' }}>
-                ● LIVE
-              </span>
-            ) : (
-              formatTime(safeDuration)
-            )}
-          </span>
+          <span className="time-label right">{formatTime(safeDuration)}</span>
         </div>
+        )}
 
         <div className="controls-row">
           <div className="controls-left">
@@ -491,23 +492,29 @@ export const PlayerControls = memo(function PlayerControls({
               </span>
             </div>
 
-            <button
-              className={`icon-btn ${shuffle ? 'active' : ''}`}
-              onClick={onToggleShuffle}
-              title="Shuffle"
-              aria-label="Toggle shuffle"
-            >
-              <Shuffle size={15} />
-            </button>
+            {!isLiveStream && (
+              <>
+                {!isSpokenContent && (
+                  <button
+                    className={`icon-btn ${shuffle ? 'active' : ''}`}
+                    onClick={onToggleShuffle}
+                    title="Shuffle"
+                    aria-label="Toggle shuffle"
+                  >
+                    <Shuffle size={15} />
+                  </button>
+                )}
 
-            <button
-              className={`icon-btn ${repeatMode !== 'off' ? 'active' : ''}`}
-              onClick={onCycleRepeat}
-              title={`Repeat: ${repeatMode}`}
-              aria-label="Cycle repeat mode"
-            >
-              {repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={15} />}
-            </button>
+                <button
+                  className={`icon-btn ${repeatMode !== 'off' ? 'active' : ''}`}
+                  onClick={onCycleRepeat}
+                  title={`Repeat: ${repeatMode}`}
+                  aria-label="Cycle repeat mode"
+                >
+                  {repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={15} />}
+                </button>
+              </>
+            )}
           </div>
 
           <div className="controls-center">
@@ -521,14 +528,20 @@ export const PlayerControls = memo(function PlayerControls({
               <SkipBack size={17} />
             </button>
 
-            <button
-              className="icon-btn"
-              onClick={() => onSeekRelative(-10)}
-              title="Rewind 10s (J)"
-              aria-label="Rewind 10 seconds"
-            >
-              <RotateCcw size={16} />
-            </button>
+            {!isLiveStream && (
+              <button
+                className="icon-btn"
+                onClick={() => onSeekRelative(isSpokenContent ? -15 : -10)}
+                title={
+                  isSpokenContent
+                    ? tr(language, { ro: 'Înapoi 15s (J)', en: 'Rewind 15s (J)', it: 'Indietro 15s (J)' })
+                    : 'Rewind 10s (J)'
+                }
+                aria-label={isSpokenContent ? 'Rewind 15 seconds' : 'Rewind 10 seconds'}
+              >
+                <RotateCcw size={16} />
+              </button>
+            )}
 
             <button
               className="play-btn"
@@ -543,14 +556,20 @@ export const PlayerControls = memo(function PlayerControls({
               )}
             </button>
 
-            <button
-              className="icon-btn"
-              onClick={() => onSeekRelative(10)}
-              title="Forward 10s (L)"
-              aria-label="Forward 10 seconds"
-            >
-              <RotateCw size={16} />
-            </button>
+            {!isLiveStream && (
+              <button
+                className="icon-btn"
+                onClick={() => onSeekRelative(isSpokenContent ? 30 : 10)}
+                title={
+                  isSpokenContent
+                    ? tr(language, { ro: 'Înainte 30s (L)', en: 'Forward 30s (L)', it: 'Avanti 30s (L)' })
+                    : 'Forward 10s (L)'
+                }
+                aria-label={isSpokenContent ? 'Forward 30 seconds' : 'Forward 10 seconds'}
+              >
+                <RotateCw size={16} />
+              </button>
+            )}
 
             <button
               className="icon-btn"
@@ -713,6 +732,7 @@ export const PlayerControls = memo(function PlayerControls({
               <Ellipsis size={18} />
             </button>
 
+            {!isLiveStream && (
             <div className="speed-wrap">
               <button
                 className={`speed-btn ${playbackRate !== 1 || speedMenuOpen ? 'active' : ''}`}
@@ -743,6 +763,7 @@ export const PlayerControls = memo(function PlayerControls({
                 </div>
               )}
             </div>
+            )}
 
             <button
               className={`icon-btn ${queueOpen ? 'active' : ''}`}

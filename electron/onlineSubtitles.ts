@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { app } from 'electron';
 
 export type OnlineSubtitleProvider = 'podnapisi' | 'opensubtitles';
 
@@ -37,7 +38,7 @@ export interface OnlineSubtitleDownloadResponse {
   error?: string;
 }
 
-const USER_AGENT = 'SapiraMediaPlayer v0.5.0';
+const USER_AGENT = `SapiraMediaPlayer v${app?.getVersion?.() || '0.6.4'}`;
 const SAPIRA_HUB_BASE = 'https://hybrid.sapiraplayer.com/hub';
 const MAX_SUBTITLE_BYTES = 4 * 1024 * 1024; // 4 MB safety cap
 const SUBTITLE_EXT_RE = /\.(srt|vtt|ass|ssa)$/i;

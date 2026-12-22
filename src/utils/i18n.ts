@@ -1,5 +1,16 @@
 export type SapiraLanguage = 'ro' | 'en' | 'it';
-export type SapiraTheme = 'sapphire' | 'violet' | 'emerald' | 'amber' | 'cybernova' | 'monochrome' | 'ambient';
+export type SapiraInterfaceMode = 'pure' | 'classic';
+export type SapiraTypography = 'editorial' | 'modern' | 'technical';
+export type SapiraMotionLevel = 'off' | 'subtle' | 'full';
+export type SapiraTheme = 'sapphire' | 'emerald' | 'amber' | 'ruby' | 'violet';
+
+export function normalizeSapiraTheme(raw: unknown): SapiraTheme {
+  if (raw === 'sapphire' || raw === 'emerald' || raw === 'amber' || raw === 'ruby' || raw === 'violet') {
+    return raw;
+  }
+  if (raw === 'cybernova') return 'violet';
+  return 'sapphire';
+}
 
 export interface ThemeMeta {
   id: SapiraTheme;
@@ -15,73 +26,53 @@ export interface ThemeMeta {
 export const SAPIRA_THEMES: ThemeMeta[] = [
   {
     id: 'sapphire',
-    labelRo: 'Sapira Signature',
-    labelEn: 'Sapira Signature',
-    labelIt: 'Sapira Signature',
-    swatch: 'linear-gradient(135deg, #e0f2fe 0%, #82c8ff 48%, #b4a7ff 100%)',
-    colors: ['rgb(224, 242, 254)', 'rgb(130, 200, 255)', 'rgb(180, 167, 255)'],
-    rgbPrimary: [130, 200, 255],
-    rgbSecondary: [180, 167, 255],
-  },
-  {
-    id: 'violet',
-    labelRo: 'Nebuloasă Violet',
-    labelEn: 'Cosmic Violet',
-    labelIt: 'Viola Nebulosa',
-    swatch: 'linear-gradient(135deg, #f472b6 0%, #a855f7 50%, #818cf8 100%)',
-    colors: ['rgb(244, 114, 182)', 'rgb(192, 132, 252)', 'rgb(129, 140, 248)'],
-    rgbPrimary: [192, 132, 252],
-    rgbSecondary: [244, 114, 182],
+    labelRo: 'Safir',
+    labelEn: 'Sapphire',
+    labelIt: 'Zaffiro',
+    swatch: 'linear-gradient(135deg, #3b82f6 0%, #60a5fa 55%, #93c5fd 100%)',
+    colors: ['rgb(224, 242, 254)', 'rgb(96, 165, 250)', 'rgb(147, 197, 253)'],
+    rgbPrimary: [96, 165, 250],
+    rgbSecondary: [165, 180, 252],
   },
   {
     id: 'emerald',
-    labelRo: 'Auroră Smarald',
-    labelEn: 'Emerald Prism',
-    labelIt: 'Smeraldo Prisma',
-    swatch: 'linear-gradient(135deg, #34d399 0%, #10b981 50%, #5eead4 100%)',
+    labelRo: 'Smarald',
+    labelEn: 'Emerald',
+    labelIt: 'Smeraldo',
+    swatch: 'linear-gradient(135deg, #059669 0%, #10b981 55%, #6ee7b7 100%)',
     colors: ['rgb(167, 243, 208)', 'rgb(52, 211, 153)', 'rgb(94, 234, 212)'],
     rgbPrimary: [52, 211, 153],
     rgbSecondary: [94, 234, 212],
   },
   {
     id: 'amber',
-    labelRo: 'Chihlimbar Solar',
-    labelEn: 'Solar Amber',
-    labelIt: 'Ambra Solare',
-    swatch: 'linear-gradient(135deg, #fb923c 0%, #f59e0b 50%, #fde047 100%)',
-    colors: ['rgb(253, 186, 116)', 'rgb(251, 191, 36)', 'rgb(254, 240, 138)'],
-    rgbPrimary: [251, 191, 36],
+    labelRo: 'Chihlimbar',
+    labelEn: 'Amber',
+    labelIt: 'Ambra',
+    swatch: 'linear-gradient(135deg, #d97706 0%, #f59e0b 55%, #fcd34d 100%)',
+    colors: ['rgb(253, 186, 116)', 'rgb(245, 158, 11)', 'rgb(252, 211, 77)'],
+    rgbPrimary: [245, 158, 11],
     rgbSecondary: [253, 186, 116],
   },
   {
-    id: 'cybernova',
-    labelRo: 'CyberNova 2099',
-    labelEn: 'CyberNova 2099',
-    labelIt: 'CyberNova 2099',
-    swatch: 'linear-gradient(135deg, #00f5ff 0%, #7c3aed 50%, #ff2bd6 100%)',
-    colors: ['rgb(0, 245, 255)', 'rgb(139, 92, 246)', 'rgb(255, 43, 214)'],
-    rgbPrimary: [0, 245, 255],
-    rgbSecondary: [255, 43, 214],
+    id: 'ruby',
+    labelRo: 'Rubin',
+    labelEn: 'Ruby',
+    labelIt: 'Rubino',
+    swatch: 'linear-gradient(135deg, #be123c 0%, #e11d48 55%, #fda4af 100%)',
+    colors: ['rgb(254, 205, 211)', 'rgb(244, 63, 94)', 'rgb(251, 113, 133)'],
+    rgbPrimary: [244, 63, 94],
+    rgbSecondary: [251, 113, 133],
   },
   {
-    id: 'monochrome',
-    labelRo: 'Monocrom Pur',
-    labelEn: 'Pure Monochrome',
-    labelIt: 'Monocromo Puro',
-    swatch: 'linear-gradient(135deg, #94a3b8 0%, #e2e8f0 55%, #ffffff 100%)',
-    colors: ['rgb(203, 213, 225)', 'rgb(226, 232, 240)', 'rgb(255, 255, 255)'],
-    rgbPrimary: [226, 232, 240],
-    rgbSecondary: [203, 213, 225],
-  },
-  {
-    id: 'ambient',
-    labelRo: 'Ambient din copertă',
-    labelEn: 'Ambient Artwork',
-    labelIt: 'Ambiente dalla copertina',
-    swatch: 'conic-gradient(from 135deg, #abc9ff, #e3b4ff, #ffd18c, #83f2ca, #abc9ff)',
-    colors: ['rgb(227, 180, 255)', 'rgb(171, 201, 255)', 'rgb(131, 242, 202)'],
-    rgbPrimary: [171, 201, 255],
-    rgbSecondary: [227, 180, 255],
+    id: 'violet',
+    labelRo: 'Violet',
+    labelEn: 'Violet',
+    labelIt: 'Viola',
+    swatch: 'linear-gradient(135deg, #7c3aed 0%, #a855f7 55%, #d8b4fe 100%)',
+    colors: ['rgb(233, 213, 255)', 'rgb(168, 85, 247)', 'rgb(192, 132, 252)'],
+    rgbPrimary: [168, 85, 247],
+    rgbSecondary: [216, 180, 254],
   },
 ];
 

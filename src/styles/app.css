@@ -1045,6 +1045,22 @@ button:focus-visible {
   border: 1px solid rgba(125, 211, 252, 0.28);
 }
 
+.sapira-shell[data-interface='pure'] .track-pill {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 10px rgba(18, 24, 38, 0.06);
+}
+
+.sapira-shell[data-interface='pure'] .track-pill-title {
+  color: var(--text);
+}
+
+.sapira-shell[data-interface='pure'] .format-badge {
+  color: var(--accent);
+  background: rgba(var(--accent-rgb, 37, 99, 235), 0.12);
+  border-color: rgba(var(--accent-rgb, 37, 99, 235), 0.26);
+}
+
 .titlebar-actions {
   display: flex;
   align-items: center;
@@ -3770,7 +3786,7 @@ kbd {
 .lyrics-stage {
   position: absolute;
   top: 66px;
-  bottom: 126px;
+  bottom: clamp(190px, 18vh, 260px);
   left: 50%;
   right: max(36px, calc(50% - 510px));
   z-index: 18;
@@ -3823,8 +3839,7 @@ kbd {
   justify-content: space-between;
   gap: 10px;
   padding: 8px 10px 10px 6px;
-  opacity: 0.72;
-  transition: opacity 0.22s ease;
+  opacity: 1;
 }
 
 .lyrics-stage:hover .lyrics-stage-bar {
@@ -3863,7 +3878,7 @@ kbd {
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(226, 232, 240, 0.85);
+  color: var(--text);
 }
 
 .lyrics-sync-pill {
@@ -3887,7 +3902,7 @@ kbd {
 
 .lyrics-source-inline {
   font-size: 11px;
-  color: rgba(148, 163, 196, 0.55);
+  color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3952,21 +3967,17 @@ kbd {
   scrollbar-width: none;
   mask-image: linear-gradient(
     180deg,
-    transparent 0%,
-    rgba(0, 0, 0, 0.5) 8%,
-    #000 20%,
-    #000 80%,
-    rgba(0, 0, 0, 0.5) 92%,
-    transparent 100%
+    rgba(0, 0, 0, 0.7) 0%,
+    #000 8%,
+    #000 92%,
+    rgba(0, 0, 0, 0.7) 100%
   );
   -webkit-mask-image: linear-gradient(
     180deg,
-    transparent 0%,
-    rgba(0, 0, 0, 0.5) 8%,
-    #000 20%,
-    #000 80%,
-    rgba(0, 0, 0, 0.5) 92%,
-    transparent 100%
+    rgba(0, 0, 0, 0.7) 0%,
+    #000 8%,
+    #000 92%,
+    rgba(0, 0, 0, 0.7) 100%
   );
 }
 
@@ -3997,7 +4008,7 @@ kbd {
   font-weight: 600;
   letter-spacing: -0.015em;
   line-height: 1.42;
-  color: rgba(226, 232, 240, 0.34);
+  color: var(--text-dim);
   padding: 8px 14px;
   border-radius: 14px;
   transform-origin: left center;
@@ -4011,38 +4022,40 @@ kbd {
 .lyric-line.unsynced {
   font-size: 16.5px;
   font-weight: 500;
-  color: rgba(226, 232, 240, 0.78);
+  color: var(--text);
   cursor: default;
 }
 
+.lyric-line.is-upcoming {
+  color: var(--text);
+}
+
 .lyric-line.is-near {
-  color: rgba(226, 232, 240, 0.54);
+  color: var(--text);
 }
 
 .lyric-line.is-mid {
-  color: rgba(186, 198, 224, 0.34);
+  color: var(--text-dim);
 }
 
 .lyric-line.is-far {
-  color: rgba(148, 163, 196, 0.2);
+  color: var(--text-dim);
 }
 
 .lyric-line.is-past {
-  color: rgba(148, 163, 196, 0.22);
+  color: var(--text-dim);
 }
 
 .lyric-line.is-clickable:hover {
-  color: rgba(255, 255, 255, 0.92);
-  background: rgba(255, 255, 255, 0.045);
+  color: var(--text);
+  background: rgba(var(--accent-rgb), 0.1);
 }
 
 .lyric-line.is-active {
-  color: #ffffff;
-  transform: scale(1.045);
-  text-shadow:
-    0 0 26px rgba(255, 255, 255, 0.26),
-    0 0 38px rgba(103, 232, 249, 0.32),
-    0 0 54px rgba(192, 132, 252, 0.2);
+  color: var(--text);
+  background: rgba(var(--accent-rgb), 0.13);
+  transform: translateX(4px);
+  text-shadow: none;
 }
 
 .lyric-line.is-active::before {
@@ -4053,8 +4066,8 @@ kbd {
   bottom: 24%;
   width: 3px;
   border-radius: 99px;
-  background: linear-gradient(180deg, #67e8f9, #c084fc);
-  box-shadow: 0 0 12px rgba(103, 232, 249, 0.75);
+  background: var(--accent);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.55);
 }
 
 .lyric-line-text {
@@ -4074,7 +4087,9 @@ kbd {
   flex-shrink: 0;
 }
 
-.lyric-line.is-clickable:hover .lyric-line-time {
+.lyric-line.is-clickable:hover .lyric-line-time,
+.lyric-line.is-clickable:focus-visible .lyric-line-time,
+.lyric-line.is-active .lyric-line-time {
   opacity: 1;
   transform: translateX(0);
 }
@@ -4188,7 +4203,7 @@ kbd {
     left: 46%;
     right: 20px;
     top: 60px;
-    bottom: 122px;
+    bottom: clamp(190px, 18vh, 260px);
     padding-left: 14px;
   }
 
@@ -7941,6 +7956,50 @@ dialog.desktop-jamendo #jamendo-panel .jm-mini {
   padding: 2px 20px 10px;
 }
 
+.podcast-discover-filters {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 2px 20px 10px;
+}
+
+.podcast-discover-filters .podcast-categories {
+  padding: 0;
+}
+
+.stories-language-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.stories-language-option {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.stories-language-option:hover,
+.stories-language-option:focus-visible {
+  color: var(--text);
+  border-color: rgba(var(--accent-rgb), 0.6);
+}
+
+.stories-language-option.active {
+  background: rgba(var(--accent-rgb), 0.16);
+  border-color: rgba(var(--accent-rgb), 0.55);
+  color: var(--accent);
+}
+
 .podcast-cat-chip {
   height: 28px;
   padding: 0 11px;
@@ -9252,15 +9311,26 @@ dialog.desktop-jamendo #jamendo-panel .jm-mini {
   padding: 2px 20px 10px;
 }
 
-.ab-lang-select {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border-2);
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: 11.5px;
-  cursor: pointer;
+.ab-source-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 14px 20px 2px;
+}
+
+.ab-external-note {
+  margin: 0;
+  padding: 2px 20px 12px;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ab-external-link-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .ab-book-grid {
@@ -12435,4 +12505,9 @@ dialog.desktop-jamendo #jamendo-panel .jm-mini {
   .openverse-results.is-images { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .openverse-body { padding: 14px; }
   .openverse-header { padding: 14px; }
+}
+[data-remote-item]:focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  scroll-margin-block: 20px;
 }

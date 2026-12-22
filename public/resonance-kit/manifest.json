@@ -1,0 +1,237 @@
+{
+  "schema": 1,
+  "status": "prototype-unregistered-layers",
+  "scenes": [
+    {
+      "id": "analog-vu",
+      "parts": [
+        {
+          "id": "backlight",
+          "file": "artwork/analog-vu/backlight.webp",
+          "width": 768,
+          "height": 512,
+          "alpha": true
+        },
+        {
+          "id": "chassis",
+          "file": "artwork/analog-vu/chassis.webp",
+          "width": 768,
+          "height": 512,
+          "alpha": true
+        },
+        {
+          "id": "needle",
+          "file": "artwork/analog-vu/needle.webp",
+          "width": 768,
+          "height": 512,
+          "alpha": true
+        },
+        {
+          "id": "status-led",
+          "file": "artwork/analog-vu/status-led.webp",
+          "width": 768,
+          "height": 512,
+          "alpha": true
+        }
+      ]
+    },
+    {
+      "id": "master-reel",
+      "parts": [
+        {
+          "id": "chassis",
+          "file": "artwork/master-reel/chassis.webp",
+          "width": 631,
+          "height": 623,
+          "alpha": true
+        },
+        {
+          "id": "level-strip",
+          "file": "artwork/master-reel/level-strip.webp",
+          "width": 632,
+          "height": 623,
+          "alpha": true
+        },
+        {
+          "id": "needle",
+          "file": "artwork/master-reel/needle.webp",
+          "width": 631,
+          "height": 623,
+          "alpha": true
+        },
+        {
+          "id": "reel",
+          "file": "artwork/master-reel/reel.webp",
+          "width": 632,
+          "height": 623,
+          "alpha": true
+        }
+      ]
+    },
+    {
+      "id": "resonance",
+      "parts": [
+        {
+          "id": "core",
+          "file": "artwork/resonance/core.webp",
+          "width": 631,
+          "height": 623,
+          "alpha": true
+        },
+        {
+          "id": "glass-ring",
+          "file": "artwork/resonance/glass-ring.webp",
+          "width": 632,
+          "height": 623,
+          "alpha": true
+        },
+        {
+          "id": "halo",
+          "file": "artwork/resonance/halo.webp",
+          "width": 632,
+          "height": 623,
+          "alpha": true
+        },
+        {
+          "id": "orbit",
+          "file": "artwork/resonance/orbit.webp",
+          "width": 631,
+          "height": 623,
+          "alpha": true
+        }
+      ]
+    },
+    {
+      "id": "signature",
+      "parts": [
+        {
+          "id": "base",
+          "file": "artwork/signature/base.webp",
+          "width": 627,
+          "height": 627,
+          "alpha": true
+        },
+        {
+          "id": "emblem",
+          "file": "artwork/signature/emblem.webp",
+          "width": 627,
+          "height": 627,
+          "alpha": true
+        },
+        {
+          "id": "halo",
+          "file": "artwork/signature/halo.webp",
+          "width": 627,
+          "height": 627,
+          "alpha": true
+        },
+        {
+          "id": "light-ring",
+          "file": "artwork/signature/light-ring.webp",
+          "width": 627,
+          "height": 627,
+          "alpha": true
+        }
+      ]
+    },
+    {
+      "id": "spectral-core",
+      "parts": [
+        {
+          "id": "pedestal",
+          "file": "artwork/spectral-core/pedestal.webp",
+          "width": 768,
+          "height": 512,
+          "alpha": true
+        },
+        {
+          "id": "prism-blue",
+          "file": "artwork/spectral-core/prism-blue.webp",
+          "width": 768,
+          "height": 512,
+          "alpha": true
+        },
+        {
+          "id": "prism-gold",
+          "file": "artwork/spectral-core/prism-gold.webp",
+          "width": 768,
+          "height": 512,
+          "alpha": true
+        },
+        {
+          "id": "spectrum-strip",
+          "file": "artwork/spectral-core/spectrum-strip.webp",
+          "width": 768,
+          "height": 512,
+          "alpha": true
+        }
+      ]
+    },
+    {
+      "id": "studio-master",
+      "parts": [
+        {
+          "id": "cassette-shell",
+          "file": "artwork/studio-master/cassette-shell.webp",
+          "width": 630,
+          "height": 623,
+          "alpha": true
+        },
+        {
+          "id": "level-strip",
+          "file": "artwork/studio-master/level-strip.webp",
+          "width": 630,
+          "height": 624,
+          "alpha": true
+        },
+        {
+          "id": "spool",
+          "file": "artwork/studio-master/spool.webp",
+          "width": 631,
+          "height": 623,
+          "alpha": true
+        },
+        {
+          "id": "tape-ribbon",
+          "file": "artwork/studio-master/tape-ribbon.webp",
+          "width": 631,
+          "height": 624,
+          "alpha": true
+        }
+      ]
+    },
+    {
+      "id": "vinyl",
+      "parts": [
+        {
+          "id": "disc",
+          "file": "artwork/vinyl/disc.webp",
+          "width": 631,
+          "height": 700,
+          "alpha": true
+        },
+        {
+          "id": "highlight",
+          "file": "artwork/vinyl/highlight.webp",
+          "width": 631,
+          "height": 547,
+          "alpha": true
+        },
+        {
+          "id": "platter",
+          "file": "artwork/vinyl/platter.webp",
+          "width": 630,
+          "height": 700,
+          "alpha": true
+        },
+        {
+          "id": "tonearm",
+          "file": "artwork/vinyl/tonearm.webp",
+          "width": 630,
+          "height": 547,
+          "alpha": true
+        }
+      ]
+    }
+  ]
+}

@@ -14,7 +14,6 @@ import {
   Search,
   Trash2,
   Upload,
-  X,
 } from 'lucide-react';
 import type {
   OnlineSubtitleResult,
@@ -33,6 +32,7 @@ import {
 import { formatTime } from '../utils/format';
 import { tr, type SapiraLanguage } from '../utils/i18n';
 import { parseSubtitles } from '../utils/subtitles';
+import { PanelModal, PanelSegmented, PanelTabs, type PanelTabItem } from './SapiraPanelKit';
 
 interface CinemaPlusModalProps {
   open: boolean;
@@ -341,321 +341,349 @@ export function CinemaPlusModal({
     }
   };
 
+  const cinemaTabItems: Array<PanelTabItem<CinemaTab>> = [
+    {
+      id: 'subtitles',
+      label: tr(language, { ro: 'Subtitrări', en: 'Subtitles', it: 'Sottotitoli' }),
+      icon: <Captions size={14} />,
+    },
+    ...(window.sapira?.searchOnlineSubtitles
+      ? [
+          {
+            id: 'online' as const,
+            label: tr(language, { ro: 'Online', en: 'Online', it: 'Online' }),
+            icon: <Globe size={14} />,
+          },
+        ]
+      : []),
+    {
+      id: 'picture',
+      label: tr(language, { ro: 'Imagine și zoom', en: 'Picture & Zoom', it: 'Immagine e Zoom' }),
+      icon: <Film size={14} />,
+    },
+    {
+      id: 'chapters',
+      label: tr(language, { ro: 'Capitole', en: 'Chapters', it: 'Capitoli' }),
+      icon: <ListOrdered size={14} />,
+      badge: embeddedChapters.length + manualChapters.length,
+    },
+    {
+      id: 'dialogue',
+      label: tr(language, { ro: 'Dialog și sincronizare', en: 'Dialogue & Sync', it: 'Dialoghi e Sync' }),
+      icon: <Search size={14} />,
+    },
+  ];
+
+  const previewPositionStyle: React.CSSProperties =
+    settings.position === 'top'
+      ? { top: '12%', bottom: 'auto' }
+      : settings.position === 'middle'
+        ? { top: '50%', bottom: 'auto', transform: 'translateY(-50%)' }
+        : { top: 'auto', bottom: '12%' };
+
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        className="settings-modal cinema-plus-shell"
-        style={{ width: 'min(760px, calc(100vw - 28px))', maxHeight: 'min(88vh, 780px)' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <input
-          ref={secondSubInputRef}
-          type="file"
-          accept=".srt,.vtt,.ass,.ssa"
-          hidden
-          onChange={handleSecondSubFile}
+    <PanelModal
+      open={open}
+      title="Cinema Plus"
+      subtitle={tr(language, {
+        ro: 'Imagine, subtitrări și redare video',
+        en: 'Picture, subtitles, and video playback',
+        it: 'Immagine, sottotitoli e riproduzione video',
+      })}
+      ariaLabel="Cinema Plus"
+      onClose={onClose}
+      headerActions={
+        onOpenVideoEditor ? (
+          <button
+            type="button"
+            className="sp-btn is-sm is-selected"
+            onClick={() => {
+              onClose();
+              onOpenVideoEditor();
+            }}
+          >
+            <Scissors size={13} />
+            <span>{tr(language, { ro: 'Editor video', en: 'Video editor', it: 'Editor video' })}</span>
+          </button>
+        ) : undefined
+      }
+      tabs={
+        <PanelTabs
+          items={cinemaTabItems}
+          activeId={tab}
+          ariaLabel="Cinema Plus"
+          onSelect={setTab}
         />
+      }
+      footer={
+        <>
+          <span>
+            {tr(language, {
+              ro: 'Formate de subtitrare: SRT · VTT · ASS · SSA',
+              en: 'Subtitle formats: SRT · VTT · ASS · SSA',
+              it: 'Formati sottotitoli: SRT · VTT · ASS · SSA',
+            })}
+          </span>
+          <button type="button" className="sp-btn is-sm" onClick={onClose}>
+            {tr(language, { ro: 'Închide', en: 'Close', it: 'Chiudi' })}
+          </button>
+        </>
+      }
+    >
+      <input
+        ref={secondSubInputRef}
+        type="file"
+        accept=".srt,.vtt,.ass,.ssa"
+        hidden
+        onChange={handleSecondSubFile}
+      />
 
-        <div className="shortcuts-header">
-          <div>
-            <span className="scene-eyebrow">SAPIRA · CINEMA STUDIO</span>
-            <h2
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 30,
-                fontWeight: 400,
-                margin: 0,
-              }}
-            >
-              Cinema Plus
-            </h2>
-          </div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            {onOpenVideoEditor && (
-              <button
-                type="button"
-                className="drawer-chip-btn accent"
-                onClick={() => {
-                  onClose();
-                  onOpenVideoEditor();
-                }}
-              >
-                <Scissors size={12} />
-                {tr(language, { ro: 'Editor video', en: 'Video editor', it: 'Editor video' })}
-              </button>
-            )}
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-              <X size={16} />
-            </button>
-          </div>
-        </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {tab === 'subtitles' && (
+          <div className="sp-cinema-grid">
+            {/* Left column: Tracks & Style */}
+            <div>
+              <section className="sp-section">
+                <h2 className="sp-section-title">
+                  {tr(language, { ro: 'Piste', en: 'Tracks', it: 'Tracce' })}
+                </h2>
 
-        <div className="cinema-tab-strip">
-          <div className="cinema-tab-bar" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'subtitles'}
-              className={`cinema-tab-btn ${tab === 'subtitles' ? 'is-active' : ''}`}
-              onClick={() => setTab('subtitles')}
-            >
-              <Captions size={13} />
-              <span>{tr(language, { ro: 'Subtitrări', en: 'Subtitles', it: 'Sottotitoli' })}</span>
-            </button>
-            {Boolean(window.sapira?.searchOnlineSubtitles) && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'online'}
-                className={`cinema-tab-btn ${tab === 'online' ? 'is-active' : ''}`}
-                onClick={() => setTab('online')}
-              >
-                <Globe size={13} />
-                <span>{tr(language, { ro: 'Online', en: 'Online', it: 'Online' })}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'picture'}
-              className={`cinema-tab-btn ${tab === 'picture' ? 'is-active' : ''}`}
-              onClick={() => setTab('picture')}
-            >
-              <Film size={13} />
-              <span>{tr(language, { ro: 'Imagine & Zoom', en: 'Picture & Zoom', it: 'Immagine & Zoom' })}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'chapters'}
-              className={`cinema-tab-btn ${tab === 'chapters' ? 'is-active' : ''}`}
-              onClick={() => setTab('chapters')}
-            >
-              <ListOrdered size={13} />
-              <span>{tr(language, { ro: 'Capitole', en: 'Chapters', it: 'Capitoli' })}</span>
-              <span className="drawer-count">{embeddedChapters.length + manualChapters.length}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'dialogue'}
-              className={`cinema-tab-btn ${tab === 'dialogue' ? 'is-active' : ''}`}
-              onClick={() => setTab('dialogue')}
-            >
-              <Search size={13} />
-              <span>{tr(language, { ro: 'Dialog & Sync', en: 'Dialogue & Sync', it: 'Dialoghi & Sync' })}</span>
-            </button>
-          </div>
-        </div>
+                <div className="sp-track-card">
+                  <div style={{ minWidth: 0 }}>
+                    <strong>
+                      {tr(language, { ro: 'Subtitrare principală', en: 'Primary subtitle', it: 'Sottotitolo principale' })}
+                    </strong>
+                    <small>
+                      {primaryCues.length > 0
+                        ? `${primaryCues.length} ${tr(language, { ro: 'replici încărcate', en: 'cues loaded', it: 'righe caricate' })}`
+                        : tr(language, { ro: 'Niciun fișier încărcat', en: 'No file loaded', it: 'Nessun file caricato' })}
+                    </small>
+                  </div>
+                  <button type="button" className="sp-btn is-sm is-primary" onClick={onLoadPrimarySubtitle}>
+                    <Upload size={13} />
+                    <span>{tr(language, { ro: 'Încarcă', en: 'Load', it: 'Carica' })}</span>
+                  </button>
+                </div>
 
-        <div className="settings-body" style={{ gap: 14 }}>
-          {tab === 'subtitles' && (
-            <>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <button type="button" className="drawer-chip-btn accent" onClick={onLoadPrimarySubtitle}>
-                  <Upload size={13} />
-                  {tr(language, {
-                    ro: 'Încarcă subtitrarea 1 (.srt/.vtt/.ass)',
-                    en: 'Load primary (.srt/.vtt/.ass)',
-                    it: 'Carica principale (.srt/.vtt/.ass)',
-                  })}
-                </button>
-                <button
-                  type="button"
-                  className="drawer-chip-btn"
-                  onClick={() => secondSubInputRef.current?.click()}
-                >
-                  <Upload size={13} />
-                  {secondaryName
-                    ? `2: ${secondaryName}`
-                    : tr(language, {
-                        ro: 'Încarcă a doua subtitrare (bilingv)',
-                        en: 'Load second subtitle (bilingual)',
-                        it: 'Carica secondo sottotitolo',
-                      })}
-                </button>
-                {secondaryCues.length > 0 && (
+                <div className="sp-track-card">
+                  <div style={{ minWidth: 0 }}>
+                    <strong>
+                      {tr(language, { ro: 'Subtitrare secundară', en: 'Secondary subtitle', it: 'Sottotitolo secondario' })}
+                    </strong>
+                    <small>
+                      {secondaryName
+                        ? `${secondaryName} (${secondaryCues.length})`
+                        : tr(language, { ro: 'Opțională · bilingv', en: 'Optional · bilingual', it: 'Opzionale · bilingue' })}
+                    </small>
+                  </div>
+                  <div style={{ display: 'inline-flex', gap: 6, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="sp-btn is-sm"
+                      onClick={() => secondSubInputRef.current?.click()}
+                    >
+                      <Upload size={13} />
+                      <span>{tr(language, { ro: 'Încarcă', en: 'Load', it: 'Carica' })}</span>
+                    </button>
+                    {secondaryCues.length > 0 && (
+                      <button
+                        type="button"
+                        className="sp-btn is-sm is-danger"
+                        onClick={() => onSetSecondarySubtitle([], null)}
+                        aria-label={tr(language, { ro: 'Elimină subtitrarea secundară', en: 'Remove secondary subtitle', it: 'Rimuovi sottotitolo secondario' })}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              <section className="sp-section">
+                <h2 className="sp-section-title">
+                  {tr(language, { ro: 'Stil', en: 'Style', it: 'Stile' })}
+                </h2>
+
+                <div className="sp-two" style={{ marginBottom: 14 }}>
+                  <div className="sp-field">
+                    <div className="sp-field-top">
+                      <span>{tr(language, { ro: 'Mărime', en: 'Size', it: 'Dimensione' })}</span>
+                      <span className="sp-value">{settings.scalePct}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={75}
+                      max={175}
+                      step={5}
+                      value={settings.scalePct}
+                      onChange={(e) =>
+                        onChangeSettings({ ...settings, scalePct: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+
+                  <div className="sp-field">
+                    <div className="sp-field-top">
+                      <span>{tr(language, { ro: 'Fundal', en: 'Backdrop', it: 'Sfondo' })}</span>
+                      <span className="sp-value">{settings.bgOpacity}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={settings.bgOpacity}
+                      onChange={(e) =>
+                        onChangeSettings({ ...settings, bgOpacity: Number(e.target.value) })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="sp-field">
+                  <div className="sp-field-top">
+                    <span>{tr(language, { ro: 'Culoare', en: 'Color', it: 'Colore' })}</span>
+                  </div>
+                  <PanelSegmented
+                    value={settings.color}
+                    ariaLabel={tr(language, { ro: 'Culoare subtitrare', en: 'Subtitle color', it: 'Colore sottotitoli' })}
+                    options={[
+                      { id: 'white', label: tr(language, { ro: 'Alb', en: 'White', it: 'Bianco' }) },
+                      { id: 'yellow', label: tr(language, { ro: 'Galben', en: 'Yellow', it: 'Giallo' }) },
+                      { id: 'cyan', label: 'Cyan' },
+                    ]}
+                    onChange={(color) => onChangeSettings({ ...settings, color })}
+                  />
+                </div>
+
+                <div className="sp-field">
+                  <div className="sp-field-top">
+                    <span>Font</span>
+                  </div>
+                  <PanelSegmented
+                    value={settings.font}
+                    ariaLabel="Font"
+                    options={[
+                      { id: 'sans', label: 'Sans' },
+                      { id: 'serif', label: 'Serif' },
+                      { id: 'mono', label: 'Mono' },
+                    ]}
+                    onChange={(font) => onChangeSettings({ ...settings, font })}
+                  />
+                </div>
+
+                <div className="sp-field">
+                  <div className="sp-field-top">
+                    <span>{tr(language, { ro: 'Poziție', en: 'Position', it: 'Posizione' })}</span>
+                  </div>
+                  <PanelSegmented
+                    value={settings.position}
+                    ariaLabel={tr(language, { ro: 'Poziție subtitrare', en: 'Subtitle position', it: 'Posizione sottotitoli' })}
+                    options={[
+                      { id: 'bottom', label: tr(language, { ro: 'Jos', en: 'Bottom', it: 'In basso' }) },
+                      { id: 'middle', label: tr(language, { ro: 'Centru', en: 'Middle', it: 'Centro' }) },
+                      { id: 'top', label: tr(language, { ro: 'Sus', en: 'Top', it: 'In alto' }) },
+                    ]}
+                    onChange={(position) => onChangeSettings({ ...settings, position })}
+                  />
+                </div>
+              </section>
+            </div>
+
+            {/* Right column: Live 16:10 Frame Preview & Track Sync */}
+            <div>
+              <section className="sp-section">
+                <h2 className="sp-section-title">
+                  {tr(language, { ro: 'Previzualizare', en: 'Preview', it: 'Anteprima' })}
+                </h2>
+                <div className="sp-sub-preview">
+                  <div
+                    className="sp-sub-caption"
+                    style={{
+                      ...previewPositionStyle,
+                      color: captionColorHex(settings.color),
+                      backgroundColor: `rgba(4, 6, 12, ${settings.bgOpacity / 100})`,
+                      fontFamily: captionFontFamily(settings.font),
+                      fontSize: `${Math.round((20 * settings.scalePct) / 100)}px`,
+                    }}
+                  >
+                    {tr(language, {
+                      ro: 'O clipă care rămâne în memorie.',
+                      en: 'A moment that stays in memory.',
+                      it: 'Un istante che resta nella memoria.',
+                    })}
+                  </div>
+                </div>
+                <div className="sp-preview-note">
+                  <span>
+                    {tr(language, { ro: 'Exemplu de subtitrare', en: 'Subtitle preview', it: 'Esempio sottotitolo' })}
+                  </span>
                   <button
                     type="button"
-                    className="drawer-chip-btn danger"
-                    onClick={() => onSetSecondarySubtitle([], null)}
+                    className="sp-btn is-sm is-ghost"
+                    onClick={() =>
+                      onChangeSettings({ ...defaultCinemaSettings(), picture: settings.picture })
+                    }
                   >
-                    <Trash2 size={13} />
+                    {tr(language, { ro: 'Resetează stilul', en: 'Reset style', it: 'Ripristina stile' })}
                   </button>
-                )}
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
-                <div className="fx-slider-row">
-                  <div className="fx-slider-label">
-                    <span>{tr(language, { ro: 'Mărime text', en: 'Text scale', it: 'Dimensione testo' })}</span>
-                    <span className="fx-slider-val">{settings.scalePct}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={75}
-                    max={175}
-                    step={5}
-                    value={settings.scalePct}
-                    onChange={(e) =>
-                      onChangeSettings({ ...settings, scalePct: Number(e.target.value) })
-                    }
-                    className="fx-range"
-                  />
                 </div>
+              </section>
 
-                <div className="fx-slider-row">
-                  <div className="fx-slider-label">
-                    <span>{tr(language, { ro: 'Opacitate fundal', en: 'Backdrop opacity', it: 'Opacità sfondo' })}</span>
-                    <span className="fx-slider-val">{settings.bgOpacity}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={settings.bgOpacity}
-                    onChange={(e) =>
-                      onChangeSettings({ ...settings, bgOpacity: Number(e.target.value) })
-                    }
-                    className="fx-range"
-                  />
-                </div>
-              </div>
+              <section className="sp-section">
+                <h2 className="sp-section-title">
+                  {tr(language, { ro: 'Sincronizare piste', en: 'Track synchronization', it: 'Sincronizzazione tracce' })}
+                </h2>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>
-                    {tr(language, { ro: 'Culoare:', en: 'Color:', it: 'Colore:' })}
-                  </span>
-                  <div className="pill-group">
-                    {(['white', 'yellow', 'cyan'] as const).map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        className={`pill-opt ${settings.color === c ? 'selected' : ''}`}
-                        onClick={() => onChangeSettings({ ...settings, color: c })}
-                      >
-                        {c.toUpperCase()}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>Font:</span>
-                  <div className="pill-group">
-                    {(['sans', 'serif', 'mono'] as const).map((f) => (
-                      <button
-                        key={f}
-                        type="button"
-                        className={`pill-opt ${settings.font === f ? 'selected' : ''}`}
-                        onClick={() => onChangeSettings({ ...settings, font: f })}
-                      >
-                        {f.toUpperCase()}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>
-                    {tr(language, { ro: 'Poziție:', en: 'Position:', it: 'Posizione:' })}
-                  </span>
-                  <div className="pill-group">
-                    {(['bottom', 'middle', 'top'] as const).map((pos) => (
-                      <button
-                        key={pos}
-                        type="button"
-                        className={`pill-opt ${settings.position === pos ? 'selected' : ''}`}
-                        onClick={() => onChangeSettings({ ...settings, position: pos })}
-                      >
-                        {pos.toUpperCase()}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
-                <div className="fx-slider-row">
-                  <div className="fx-slider-label">
-                    <span>{tr(language, { ro: 'Decalaj pistă 1 (s)', en: 'Primary delay (s)', it: 'Ritardo traccia 1 (s)' })}</span>
-                    <span className="fx-slider-val">
-                      {primaryOffset >= 0 ? `+${primaryOffset.toFixed(1)}s` : `${primaryOffset.toFixed(1)}s`}
+                <div className="sp-field">
+                  <div className="sp-field-top">
+                    <span>{tr(language, { ro: 'Pista principală', en: 'Primary track', it: 'Traccia principale' })}</span>
+                    <span className="sp-value">
+                      {primaryOffset >= 0 ? `+${primaryOffset.toFixed(1)} s` : `${primaryOffset.toFixed(1)} s`}
                     </span>
                   </div>
                   <input
                     type="range"
                     min={-15}
                     max={15}
-                    step={0.2}
+                    step={0.1}
                     value={primaryOffset}
                     onChange={(e) => onPrimaryOffsetChange(Number(e.target.value))}
-                    className="fx-range"
                   />
                 </div>
 
-                <div className="fx-slider-row">
-                  <div className="fx-slider-label">
-                    <span>{tr(language, { ro: 'Decalaj pistă 2 (s)', en: 'Second delay (s)', it: 'Ritardo traccia 2 (s)' })}</span>
-                    <span className="fx-slider-val">
-                      {secondaryOffset >= 0 ? `+${secondaryOffset.toFixed(1)}s` : `${secondaryOffset.toFixed(1)}s`}
+                <div className="sp-field">
+                  <div className="sp-field-top">
+                    <span>{tr(language, { ro: 'Pista secundară', en: 'Secondary track', it: 'Traccia secondaria' })}</span>
+                    <span className="sp-value">
+                      {secondaryOffset >= 0 ? `+${secondaryOffset.toFixed(1)} s` : `${secondaryOffset.toFixed(1)} s`}
                     </span>
                   </div>
                   <input
                     type="range"
                     min={-15}
                     max={15}
-                    step={0.2}
+                    step={0.1}
                     value={secondaryOffset}
                     onChange={(e) => onSecondaryOffsetChange(Number(e.target.value))}
-                    className="fx-range"
                     disabled={secondaryCues.length === 0}
                   />
                 </div>
-              </div>
 
-              <div
-                style={{
-                  padding: 16,
-                  borderRadius: 12,
-                  background: 'var(--surface-1)',
-                  border: '1px solid var(--border-2)',
-                  textAlign: 'center',
-                }}
-              >
-                <span
-                  style={{
-                    display: 'inline-block',
-                    padding: '5px 13px',
-                    borderRadius: 8,
-                    color: captionColorHex(settings.color),
-                    backgroundColor: `rgba(4, 6, 12, ${settings.bgOpacity / 100})`,
-                    fontFamily: captionFontFamily(settings.font),
-                    fontSize: `${Math.round((19 * settings.scalePct) / 100)}px`,
+                <button
+                  type="button"
+                  className="sp-btn is-sm"
+                  onClick={() => {
+                    onPrimaryOffsetChange(0);
+                    onSecondaryOffsetChange(0);
                   }}
                 >
-                  Sapira · Cinema Plus Preview
-                </span>
-              </div>
-
-              <button
-                type="button"
-                className="drawer-chip-btn"
-                style={{ alignSelf: 'flex-start' }}
-                onClick={() =>
-                  onChangeSettings({ ...defaultCinemaSettings(), picture: settings.picture })
-                }
-              >
-                {tr(language, {
-                  ro: 'Resetează stilul subtitrărilor',
-                  en: 'Reset subtitle style',
-                  it: 'Ripristina stile sottotitoli',
-                })}
-              </button>
-            </>
-          )}
+                  {tr(language, { ro: 'Resetează decalajele', en: 'Reset delays', it: 'Azzera ritardi' })}
+                </button>
+              </section>
+            </div>
+          </div>
+        )}
 
           {tab === 'picture' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -1334,8 +1362,7 @@ export function CinemaPlusModal({
               )}
             </>
           )}
-        </div>
       </div>
-    </div>
+    </PanelModal>
   );
 }

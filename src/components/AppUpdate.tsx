@@ -1,196 +1,311 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDownToLine,
   CheckCircle2,
-  Cpu,
   ExternalLink,
-  Palette,
+  Loader2,
+  RefreshCw,
   ShieldCheck,
-  Sliders,
-  Subtitles,
-  Tv2,
-  Video,
+  Sparkles,
+  Store,
   X,
 } from 'lucide-react';
-import type { UpdateProgressEvent, UpdateStatus } from '../../electron/appUpdates';
-import { tr, type SapiraLanguage } from '../utils/i18n';
+import { tr, type SapiraInterfaceMode, type SapiraLanguage } from '../utils/i18n';
+import {
+  CURRENT_FALLBACK_VERSION,
+  loadLastUpdateCheckAt,
+  loadUpdateAutoCheck,
+  saveLastUpdateCheckAt,
+  saveUpdateAutoCheck,
+} from '../utils/releaseNotes';
 
-export const updateCopy = {
-  en: ['Check for updates', 'Update available', 'Install update now', 'Later', 'Sapira is up to date.', 'Could not check for updates. Try again later.', 'Updates are managed by Microsoft Store.', 'Open Store', 'Installed', 'Update could not be installed.'],
-  ro: ['Verifică actualizările', 'Actualizare disponibilă', 'Instalează actualizarea acum', 'Mai târziu', 'Sapira este la zi.', 'Verificarea a eșuat. Încearcă din nou mai târziu.', 'Microsoft Store gestionează actualizările.', 'Deschide magazinul', 'Instalată', 'Actualizarea nu a putut fi instalată.'],
-  it: ['Controlla aggiornamenti', 'Aggiornamento disponibile', 'Installa aggiornamento ora', 'Più tardi', 'Sapira è aggiornato.', 'Verifica non riuscita. Riprova più tardi.', 'Microsoft Store gestisce gli aggiornamenti.', 'Apri lo Store', 'Installata', 'Impossibile installare l’aggiornamento.'],
+type UpdateStatus =
+  | { kind: 'current'; installed?: string }
+  | { kind: 'unavailable' | 'store'; installed?: string }
+  | {
+      kind: 'update';
+      installed: string;
+      version: string;
+      fileName: string;
+      sha256: string;
+      sizeBytes?: number;
+      notes?: string[];
+    };
+
+type UpdateProgress = {
+  phase: 'downloading' | 'verifying' | 'launching' | 'done' | 'error';
+  percent: number;
+  receivedBytes: number;
+  totalBytes: number;
+  message?: string;
 };
 
-const RELEASE_HIGHLIGHTS = [
-  {
-    icon: Cpu,
-    title: { ro: 'Sapira Adaptive Engine v2.0', en: 'Sapira Adaptive Engine v2.0', it: 'Sapira Adaptive Engine v2.0' },
-    text: {
-      ro: 'Decodare și encodare GPU, Zero-Copy Remux, HDR10 → SDR și audio Hi-Res FLAC / DSD.',
-      en: 'GPU decode/encode, Zero-Copy Remux, HDR10 → SDR tone-mapping, and Hi-Res FLAC / DSD audio.',
-      it: 'Decodifica/codifica GPU, Zero-Copy Remux, HDR10 → SDR e audio Hi-Res FLAC / DSD.',
-    },
-  },
-  {
-    icon: Sliders,
-    title: { ro: 'Codec Library', en: 'Codec Library', it: 'Libreria Codec' },
-    text: {
-      ro: 'Alegi manual codecul Video/Audio, profilul (Auto, Studio Max, Eco) sau un binar FFmpeg propriu.',
-      en: 'Pick preferred Video/Audio codecs, profile (Auto, Studio Max, Eco), or a custom FFmpeg binary.',
-      it: 'Scegli codec Video/Audio, profilo (Auto, Studio Max, Eco) o un binario FFmpeg personalizzato.',
-    },
-  },
-  {
-    icon: Tv2,
-    title: { ro: 'Mod Big Screen & Telecomandă QR', en: 'Big Screen Mode & QR Remote', it: 'Modalità TV & Telecomando QR' },
-    text: {
-      ro: 'Interfață 10-Foot pentru TV (F10), navigare D-Pad / Gamepad și telecomandă pe telefon prin Wi-Fi local.',
-      en: '10-Foot TV UI (F10), D-Pad / Gamepad navigation, and local Wi-Fi phone remote via QR code.',
-      it: 'Interfaccia TV 10-Foot (F10), navigazione D-Pad / Gamepad e telecomando QR su Wi-Fi locale.',
-    },
-  },
-  {
-    icon: Subtitles,
-    title: { ro: 'Auto-Subtitrări & Sincronizare', en: 'Auto-Subtitles & Sync', it: 'Sottotitoli Automatici' },
-    text: {
-      ro: 'Caută automat în Subs/, repară diacriticele Windows-1250 și sincronizează fin cu G / H (±100 ms).',
-      en: 'Scans Subs/ folders, fixes legacy encodings automatically, and fine-tunes sync with G / H (±100 ms).',
-      it: 'Cerca in Subs/, corregge la codifica caratteri e sincronizza con G / H (±100 ms).',
-    },
-  },
-  {
-    icon: Palette,
-    title: { ro: 'CyberNova 2099 & HoloCore 2099', en: 'CyberNova 2099 & HoloCore 2099', it: 'CyberNova 2099 & HoloCore 2099' },
-    text: {
-      ro: 'Temă completă HUD cu geometrie unghiulară și plugin de artwork holografic 60fps pe scena audio.',
-      en: 'Full angular HUD theme and 60fps holographic quantum-core stage artwork plugin.',
-      it: 'Tema HUD completo e plugin artwork olografico 60fps sulla scena audio.',
-    },
-  },
-  {
-    icon: Video,
-    title: { ro: 'Video Recorder & YouTube Studio', en: 'Video Recorder & YouTube Studio', it: 'Video Recorder & YouTube Studio' },
-    text: {
-      ro: 'Înregistrare locală .webm (cameră, ecran, clip video) și redare link-uri YouTube prin embed oficial.',
-      en: 'Local .webm recording (webcam, screen, video clip) and official privacy-enhanced YouTube embed player.',
-      it: 'Registrazione locale .webm (webcam, schermo, clip) e player YouTube embed ufficiale.',
-    },
-  },
-] as const;
+interface AppUpdateProps {
+  language: SapiraLanguage;
+  interfaceMode: SapiraInterfaceMode;
+  busy: boolean;
+  manual: number;
+  onOpenWhatsNew?: () => void;
+}
+
+const SKIP_KEY = 'sapira.update.skipped';
+
+export const updateCopy: Record<SapiraLanguage, [string]> = {
+  ro: ['Verifică actualizări'],
+  en: ['Check for updates'],
+  it: ['Controlla aggiornamenti'],
+};
 
 function fmtMb(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 MB';
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function AppUpdate({ language, busy, manual }: { language: SapiraLanguage; busy: boolean; manual: number }) {
-  const [status, setStatus] = useState<UpdateStatus>();
-  const [progress, setProgress] = useState<UpdateProgressEvent | null>(null);
-  const [installing, setInstalling] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const copy = updateCopy[language];
+function formatCheckTime(ts: number | null, language: SapiraLanguage): string {
+  if (!ts) {
+    return tr(language, { ro: 'Niciodată', en: 'Never', it: 'Mai' });
+  }
+  try {
+    const locale = language === 'ro' ? 'ro-RO' : language === 'it' ? 'it-IT' : 'en-US';
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(new Date(ts));
+  } catch {
+    return new Date(ts).toLocaleString();
+  }
+}
 
-  useEffect(() => {
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
+export function AppUpdate({
+  language,
+  interfaceMode,
+  busy,
+  manual,
+  onOpenWhatsNew,
+}: AppUpdateProps) {
+  const [status, setStatus] = useState<UpdateStatus | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [installing, setInstalling] = useState(false);
+  const [progress, setProgress] = useState<UpdateProgress | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [autoCheck, setAutoCheck] = useState<boolean>(() => loadUpdateAutoCheck());
+  const [lastCheckAt, setLastCheckAt] = useState<number | null>(() => loadLastUpdateCheckAt());
+
+  const runCheck = useCallback(
+    async (isManual: boolean) => {
+      const api = window.sapira;
+      if (isManual) {
+        setVisible(true);
+        setChecking(true);
+        setErrorMsg(null);
+        setProgress(null);
+        setInstalling(false);
+      }
+
+      if (!api?.checkUpdate) {
+        if (isManual) {
+          const fallbackInstalled = CURRENT_FALLBACK_VERSION;
+          setStatus({ kind: 'unavailable', installed: fallbackInstalled });
+          setChecking(false);
+        }
+        return;
+      }
+
       try {
-        const result = await window.sapira?.checkUpdate();
-        if (cancelled || !result) return;
-        if (
-          manual ||
-          (result.kind === 'update' && localStorage.getItem('sapira.update.dismissed') !== result.version)
-        ) {
-          setErrorMsg(null);
-          setProgress(null);
-          setInstalling(false);
-          setStatus(result);
+        const res = (await api.checkUpdate()) as UpdateStatus | null;
+        const now = Date.now();
+        saveLastUpdateCheckAt(now);
+        setLastCheckAt(now);
+
+        if (!res) {
+          if (isManual) {
+            setStatus({ kind: 'unavailable', installed: CURRENT_FALLBACK_VERSION });
+          }
+          setChecking(false);
+          return;
+        }
+
+        setStatus(res);
+        setChecking(false);
+
+        if (res.kind === 'update') {
+          let skipped: string | null = null;
+          try {
+            skipped = localStorage.getItem(SKIP_KEY);
+          } catch {
+            skipped = null;
+          }
+          if (isManual || (skipped !== res.version && !busy)) {
+            setVisible(true);
+          }
+        } else if (isManual) {
+          setVisible(true);
         }
       } catch {
-        if (manual && !cancelled) setStatus({ kind: 'unavailable' });
+        setChecking(false);
+        if (isManual) {
+          setStatus({ kind: 'unavailable', installed: status?.installed || CURRENT_FALLBACK_VERSION });
+          setVisible(true);
+        }
       }
-    }, manual ? 0 : 4000);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
+    },
+    [busy, status?.installed],
+  );
+
+  // Startup automatic check (only if enabled in preferences)
+  useEffect(() => {
+    if (!window.sapira?.checkUpdate) return;
+    if (!loadUpdateAutoCheck()) return;
+    const timer = window.setTimeout(() => {
+      void runCheck(false);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Manual trigger from Studio menu or Settings
+  useEffect(() => {
+    if (manual <= 0) return;
+    void runCheck(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [manual]);
 
+  // Listen to real installer/downloader progress events from Electron main process
   useEffect(() => {
-    const unsub = window.sapira?.onUpdateProgress?.((ev) => {
-      setProgress(ev);
-      if (ev.phase === 'error') {
+    if (!window.sapira?.onUpdateProgress) return;
+    return window.sapira.onUpdateProgress((p: UpdateProgress) => {
+      setProgress(p);
+      if (p.phase === 'error') {
         setInstalling(false);
-        setErrorMsg(ev.message || copy[9]);
-      } else if (ev.phase === 'done') {
+        setErrorMsg(
+          p.message ||
+            tr(language, {
+              ro: 'Descărcarea sau verificarea actualizării a eșuat. Verifică conexiunea și încearcă din nou.',
+              en: 'Update download or verification failed. Check your connection and try again.',
+              it: 'Download o verifica dell’aggiornamento non riuscita. Controlla la connessione e riprova.',
+            }),
+        );
+      } else if (p.phase === 'done') {
         setInstalling(false);
       }
     });
-    return () => {
-      unsub?.();
-    };
-  }, [copy]);
+  }, [language]);
 
-  const visible = Boolean(status && (!busy || manual));
+  const close = useCallback(() => {
+    if (installing) return;
+    if (status?.kind === 'update') {
+      try {
+        localStorage.setItem(SKIP_KEY, status.version);
+      } catch {
+        // ignore storage errors
+      }
+    }
+    setVisible(false);
+    setProgress(null);
+    setErrorMsg(null);
+  }, [installing, status]);
 
   useEffect(() => {
     if (!visible) return;
-    const onKey = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !installing) {
         e.preventDefault();
         e.stopPropagation();
         close();
       }
     };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [visible, installing, status]);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [visible, installing, close]);
 
-  function close() {
-    if (installing) return;
-    if (status?.kind === 'update') {
-      localStorage.setItem('sapira.update.dismissed', status.version);
-    }
-    setStatus(undefined);
-    setProgress(null);
-    setErrorMsg(null);
-  }
-
-  async function handleDirectInstall() {
+  async function handlePrimaryAction() {
     if (!status) return;
     setErrorMsg(null);
+
     if (status.kind === 'store') {
       try {
         await window.sapira?.openUpdate();
         close();
       } catch {
-        setErrorMsg(copy[9]);
+        setErrorMsg(
+          tr(language, {
+            ro: 'Nu am putut deschide Microsoft Store.',
+            en: 'Could not open Microsoft Store.',
+            it: 'Impossibile aprire Microsoft Store.',
+          }),
+        );
       }
       return;
     }
+
     if (status.kind !== 'update') return;
+
     if (!window.sapira?.installUpdate) {
       await window.sapira?.openUpdate();
       close();
       return;
     }
+
     setInstalling(true);
-    setProgress({ phase: 'downloading', percent: 0, receivedBytes: 0, totalBytes: status.sizeBytes || 0 });
-    const res = await window.sapira.installUpdate().catch(() => ({ ok: false, error: copy[9] }));
+    setProgress({
+      phase: 'downloading',
+      percent: 0,
+      receivedBytes: 0,
+      totalBytes: status.sizeBytes || 0,
+    });
+    const res = await window.sapira.installUpdate().catch(() => ({
+      ok: false,
+      error: tr(language, {
+        ro: 'Descărcarea sau verificarea actualizării a eșuat.',
+        en: 'Update download or verification failed.',
+        it: 'Download o verifica non riuscita.',
+      }),
+    }));
     if (!res.ok) {
       setInstalling(false);
-      setErrorMsg(res.error || copy[9]);
+      setErrorMsg(
+        res.error ||
+          tr(language, {
+            ro: 'Descărcarea sau verificarea actualizării a eșuat.',
+            en: 'Update download or verification failed.',
+            it: 'Download o verifica non riuscita.',
+          }),
+      );
     }
   }
 
-  if (!visible || !status) return null;
+  const handleToggleAutoCheck = (checked: boolean) => {
+    setAutoCheck(checked);
+    saveUpdateAutoCheck(checked);
+  };
 
-  const isUpdate = status.kind === 'update';
-  const phaseLabel =
-    progress?.phase === 'downloading'
+  if (!visible) return null;
+
+  const isUpdate = status?.kind === 'update';
+  const isStore = status?.kind === 'store';
+  const isCurrent = status?.kind === 'current';
+  const isUnavailable = status?.kind === 'unavailable';
+  const installedVer = (status?.installed || CURRENT_FALLBACK_VERSION).replace(/^v/i, '');
+
+  const isIndeterminate =
+    checking ||
+    progress?.phase === 'verifying' ||
+    progress?.phase === 'launching' ||
+    (progress?.phase === 'downloading' && (!progress.totalBytes || progress.totalBytes <= 0));
+
+  const progressPhaseText = checking
+    ? tr(language, {
+        ro: 'Se verifică serverul oficial de lansări…',
+        en: 'Checking official release server…',
+        it: 'Verifica sul server ufficiale dei rilasci…',
+      })
+    : progress?.phase === 'downloading'
       ? tr(language, {
-          ro: `Se descarcă pachetul… ${progress.percent}% (${fmtMb(progress.receivedBytes)}${progress.totalBytes > 0 ? ` / ${fmtMb(progress.totalBytes)}` : ''})`,
-          en: `Downloading package… ${progress.percent}% (${fmtMb(progress.receivedBytes)}${progress.totalBytes > 0 ? ` / ${fmtMb(progress.totalBytes)}` : ''})`,
-          it: `Download pacchetto… ${progress.percent}% (${fmtMb(progress.receivedBytes)}${progress.totalBytes > 0 ? ` / ${fmtMb(progress.totalBytes)}` : ''})`,
+          ro: `Se descarcă pachetul…${progress.totalBytes > 0 ? ` (${fmtMb(progress.receivedBytes)} / ${fmtMb(progress.totalBytes)})` : ''}`,
+          en: `Downloading package…${progress.totalBytes > 0 ? ` (${fmtMb(progress.receivedBytes)} / ${fmtMb(progress.totalBytes)})` : ''}`,
+          it: `Download pacchetto…${progress.totalBytes > 0 ? ` (${fmtMb(progress.receivedBytes)} / ${fmtMb(progress.totalBytes)})` : ''}`,
         })
       : progress?.phase === 'verifying'
         ? tr(language, {
@@ -200,159 +315,343 @@ export function AppUpdate({ language, busy, manual }: { language: SapiraLanguage
           })
         : progress?.phase === 'launching'
           ? tr(language, {
-              ro: 'Se deschide installer-ul verificat…',
+              ro: 'Se deschide pachetul verificat…',
               en: 'Launching verified installer…',
               it: 'Avvio programma di installazione…',
             })
           : progress?.phase === 'done'
             ? tr(language, {
                 ro: 'Installer-ul a fost deschis. Urmează pașii de pe ecran.',
-                en: 'Installer opened. Follow the on-screen steps to finish.',
+                en: 'Installer launched. Follow the on-screen steps to finish.',
                 it: 'Installer avviato. Segui i passaggi sullo schermo.',
               })
             : null;
 
+  const bannerClass = checking
+    ? 'rel-status'
+    : isCurrent || isStore || progress?.phase === 'done'
+      ? 'rel-status is-good'
+      : isUpdate
+        ? 'rel-status is-warn'
+        : 'rel-status is-error';
+
   return (
     <div
-      className="app-update-overlay"
+      className="rel-backdrop"
+      data-interface-mode={interfaceMode}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="app-update-title"
+      aria-labelledby="rel-update-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !installing) close();
+      }}
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <div className="app-update-card">
-        <header className="app-update-head">
-          <div className="app-update-brand">
-            <div className="app-update-icon">
-              {status.kind === 'current' ? <CheckCircle2 size={24} /> : <ArrowDownToLine size={24} />}
-            </div>
+      <div className="rel-panel is-update">
+        <header className="rel-head">
+          <div className="rel-head-left">
+            <img src="./sapira-prism.svg" alt="" className="rel-brand-mark" aria-hidden="true" />
             <div>
-              <div className="app-update-title-row">
-                <h2 id="app-update-title">{isUpdate ? copy[1] : copy[0]}</h2>
-                {isUpdate ? (
-                  <span className="app-update-ver-pill">
-                    v{status.installed} → v{status.version}
-                  </span>
-                ) : status.installed ? (
-                  <span className="app-update-ver-pill">v{status.installed}</span>
-                ) : null}
-              </div>
-              <p className="app-update-sub">
-                {isUpdate
+              <h2 id="rel-update-title" className="rel-title">
+                {tr(language, {
+                  ro: 'Actualizări Sapira',
+                  en: 'Sapira Updates',
+                  it: 'Aggiornamenti Sapira',
+                })}
+              </h2>
+              <p className="rel-subtitle">
+                {isStore
                   ? tr(language, {
-                      ro: `Pachet oficial verificat SHA-256 · ${status.fileName}`,
-                      en: `Official SHA-256 verified package · ${status.fileName}`,
-                      it: `Pacchetto ufficiale verificato SHA-256 · ${status.fileName}`,
+                      ro: 'Ediție distribuită prin Microsoft Store',
+                      en: 'Edition distributed via Microsoft Store',
+                      it: 'Edizione distribuita tramite Microsoft Store',
                     })
-                  : status.kind === 'store'
-                    ? copy[6]
-                    : status.kind === 'current'
-                      ? copy[4]
-                      : copy[5]}
+                  : tr(language, {
+                      ro: 'Verificare oficială cu semnătură SHA-256',
+                      en: 'Official release check with SHA-256 verification',
+                      it: 'Verifica ufficiale con controllo SHA-256',
+                    })}
               </p>
             </div>
           </div>
 
           {!installing && (
-            <button type="button" className="icon-btn" onClick={close} aria-label="Close">
-              <X size={18} />
+            <button
+              type="button"
+              className="rel-close"
+              onClick={close}
+              aria-label={tr(language, { ro: 'Închide', en: 'Close', it: 'Chiudi' })}
+            >
+              <X size={16} />
             </button>
           )}
         </header>
 
-        <div className="app-update-body">
-          {isUpdate && status.notes && status.notes.length > 0 && (
-            <div className="app-update-notes">
-              <div className="vrec-clips-title">
-                {tr(language, { ro: 'Note de versiune', en: 'Release Notes', it: 'Note di rilascio' })}
-              </div>
-              <ul>
-                {status.notes.map((line, i) => (
-                  <li key={i}>{line}</li>
-                ))}
-              </ul>
+        <div className="rel-body">
+          <div className={bannerClass} role="status" aria-live="polite">
+            <div className="rel-status-icon" aria-hidden="true">
+              {checking ? (
+                <Loader2 size={18} className="spin" />
+              ) : isStore ? (
+                <Store size={18} />
+              ) : isCurrent || progress?.phase === 'done' ? (
+                <CheckCircle2 size={18} />
+              ) : isUpdate ? (
+                <ArrowDownToLine size={18} />
+              ) : (
+                <AlertTriangle size={18} />
+              )}
             </div>
-          )}
-
-          <div className="app-update-highlights-head">
-            <div className="vrec-clips-title">
-              {tr(language, { ro: 'Ce este nou în Sapira', en: 'What’s New in Sapira', it: 'Novità in Sapira' })}
+            <div>
+              <strong>
+                {checking
+                  ? tr(language, {
+                      ro: 'Se verifică actualizările…',
+                      en: 'Checking for updates…',
+                      it: 'Controllo aggiornamenti in corso…',
+                    })
+                  : progress?.phase === 'done'
+                    ? tr(language, {
+                        ro: 'Actualizarea este pregătită',
+                        en: 'Update is ready to install',
+                        it: 'Aggiornamento pronto per l’installazione',
+                      })
+                    : isUpdate
+                      ? tr(language, {
+                          ro: `Versiunea v${status.version} este disponibilă`,
+                          en: `Version v${status.version} is available`,
+                          it: `Versione v${status.version} disponibile`,
+                        })
+                      : isStore
+                        ? tr(language, {
+                            ro: 'Actualizările sunt gestionate de Microsoft Store',
+                            en: 'Updates are managed by Microsoft Store',
+                            it: 'Gli aggiornamenti sono gestiti da Microsoft Store',
+                          })
+                        : isCurrent
+                          ? tr(language, {
+                              ro: 'Aplicația este la zi',
+                              en: 'You are up to date',
+                              it: 'L’app è aggiornata',
+                            })
+                          : tr(language, {
+                              ro: 'Nu am putut verifica actualizările',
+                              en: 'Could not check for updates',
+                              it: 'Impossibile controllare gli aggiornamenti',
+                            })}
+              </strong>
+              <span>
+                {checking
+                  ? tr(language, {
+                      ro: 'Contactăm sursa oficială de lansări Sapira.',
+                      en: 'Contacting the official Sapira release feed.',
+                      it: 'Connessione al canale ufficiale dei rilasci Sapira.',
+                    })
+                  : isUpdate
+                    ? tr(language, {
+                        ro: `Pachet verificat: ${status.fileName}${status.sizeBytes ? ` · ${fmtMb(status.sizeBytes)}` : ''}`,
+                        en: `Verified package: ${status.fileName}${status.sizeBytes ? ` · ${fmtMb(status.sizeBytes)}` : ''}`,
+                        it: `Pacchetto verificato: ${status.fileName}${status.sizeBytes ? ` · ${fmtMb(status.sizeBytes)}` : ''}`,
+                      })
+                    : isStore
+                      ? tr(language, {
+                          ro: 'Această instalare folosește canalul Microsoft Store pentru actualizări automate.',
+                          en: 'This installation uses the Microsoft Store channel for automatic updates.',
+                          it: 'Questa installazione utilizza il canale Microsoft Store per gli aggiornamenti.',
+                        })
+                      : isCurrent
+                        ? tr(language, {
+                            ro: `Rulezi deja cea mai recentă versiune stabilă (v${installedVer}).`,
+                            en: `You are already running the latest stable build (v${installedVer}).`,
+                            it: `Stai già eseguendo l’ultima versione stabile (v${installedVer}).`,
+                          })
+                        : tr(language, {
+                            ro: 'Verifică conexiunea la internet și încearcă din nou. Redarea locală continuă normal.',
+                            en: 'Check your internet connection and try again. Local playback continues unaffected.',
+                            it: 'Controlla la connessione internet e riprova. La riproduzione locale continua normalmente.',
+                          })}
+              </span>
             </div>
           </div>
 
-          <div className="app-update-grid">
-            {RELEASE_HIGHLIGHTS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <article key={item.title.en} className="app-update-feature">
-                  <div className="app-update-feature-icon">
-                    <Icon size={17} />
-                  </div>
-                  <div>
-                    <strong>{item.title[language]}</strong>
-                    <p>{item.text[language]}</p>
-                  </div>
-                </article>
-              );
-            })}
+          <div className="rel-version-grid">
+            <div className="rel-version-card">
+              <div className="rel-version-label">
+                {tr(language, { ro: 'Versiune instalată', en: 'Installed version', it: 'Versione installata' })}
+              </div>
+              <div className="rel-version-val">v{installedVer}</div>
+              <div className="rel-version-sub">
+                {isStore
+                  ? 'Microsoft Store'
+                  : tr(language, { ro: 'Canal stabil · Desktop', en: 'Stable channel · Desktop', it: 'Canale stabile · Desktop' })}
+              </div>
+            </div>
+
+            <div className="rel-version-card">
+              <div className="rel-version-label">
+                {isUpdate
+                  ? tr(language, { ro: 'Versiune disponibilă', en: 'Available version', it: 'Versione disponibile' })
+                  : tr(language, { ro: 'Stare canal', en: 'Channel status', it: 'Stato canale' })}
+              </div>
+              <div className="rel-version-val">
+                {checking
+                  ? '…'
+                  : isUpdate
+                    ? `v${status.version}`
+                    : isStore
+                      ? 'Store'
+                      : isCurrent
+                        ? `v${installedVer}`
+                        : tr(language, { ro: 'Indisponibil', en: 'Unavailable', it: 'Non disponibile' })}
+              </div>
+              <div className="rel-version-sub">
+                {isUpdate && status.sha256
+                  ? `SHA-256 · ${status.sha256.slice(0, 12)}…`
+                  : tr(language, {
+                      ro: `Ultima verificare: ${formatCheckTime(lastCheckAt, language)}`,
+                      en: `Last checked: ${formatCheckTime(lastCheckAt, language)}`,
+                      it: `Ultimo controllo: ${formatCheckTime(lastCheckAt, language)}`,
+                    })}
+              </div>
+            </div>
           </div>
 
-          {progress && progress.phase !== 'error' && (
-            <div className="app-update-progress-box">
-              <div className="app-update-progress-meta">
-                <span>{phaseLabel}</span>
-                <strong>{progress.percent}%</strong>
+          {(checking || (progress && progress.phase !== 'error')) && (
+            <div className="rel-progress-box">
+              <div className="rel-progress-meta">
+                <span>{progressPhaseText}</span>
+                {!isIndeterminate && progress && <strong>{Math.round(progress.percent)}%</strong>}
               </div>
-              <div className="app-update-progress-track">
-                <div className="app-update-progress-fill" style={{ width: `${progress.percent}%` }} />
+              <div className={`rel-progress-track ${isIndeterminate ? 'is-indeterminate' : ''}`}>
+                <div
+                  className="rel-progress-fill"
+                  style={isIndeterminate ? undefined : { width: `${Math.max(0, Math.min(100, progress?.percent ?? 0))}%` }}
+                />
               </div>
             </div>
           )}
 
           {errorMsg && (
-            <div className="vrec-error" role="alert">
-              {errorMsg}
+            <div className="rel-error" role="alert">
+              <AlertTriangle size={15} aria-hidden="true" />
+              <span>{errorMsg}</span>
             </div>
           )}
-        </div>
 
-        <footer className="app-update-footer">
-          <span className="app-update-trust">
-            <ShieldCheck size={14} />
-            <span>
-              {tr(language, {
-                ro: 'Descărcare directă cu verificare SHA-256 înainte de lansare.',
-                en: 'Direct download with SHA-256 verification before launch.',
-                it: 'Download diretto con verifica SHA-256 prima dell’avvio.',
-              })}
-            </span>
-          </span>
+          {isUpdate && status.notes && status.notes.length > 0 && (
+            <details className="rel-notes-box" open>
+              <summary>
+                {tr(language, {
+                  ro: `Noutăți în versiunea disponibilă (v${status.version})`,
+                  en: `What’s new in available version (v${status.version})`,
+                  it: `Novità nella versione disponibile (v${status.version})`,
+                })}
+              </summary>
+              <ul>
+                {status.notes.map((line, idx) => (
+                  <li key={idx}>{line}</li>
+                ))}
+              </ul>
+            </details>
+          )}
 
-          <div className="app-update-actions">
+          <div className="rel-subsettings">
+            <label className="rel-check">
+              <input
+                type="checkbox"
+                checked={autoCheck}
+                onChange={(e) => handleToggleAutoCheck(e.target.checked)}
+              />
+              <span>
+                {tr(language, {
+                  ro: 'Verifică automat actualizările la pornire',
+                  en: 'Automatically check for updates at startup',
+                  it: 'Controlla automaticamente gli aggiornamenti all’avvio',
+                })}
+              </span>
+            </label>
             {isUpdate && !installing && (
               <button
                 type="button"
-                className="library-btn"
+                className="rel-btn"
                 onClick={() => {
                   void window.sapira?.openUpdate();
                 }}
               >
-                <span>{tr(language, { ro: 'Browser', en: 'Browser', it: 'Browser' })}</span>
-                <ExternalLink size={12} />
+                <span>{tr(language, { ro: 'Descarcă în browser', en: 'Open in browser', it: 'Apri nel browser' })}</span>
+                <ExternalLink size={12} aria-hidden="true" />
               </button>
             )}
-            <button type="button" className="library-btn" disabled={installing} onClick={close}>
-              {isUpdate ? copy[3] : 'OK'}
-            </button>
-            {(isUpdate || status.kind === 'store') && (
+          </div>
+        </div>
+
+        <footer className="rel-foot">
+          <span className="rel-trust">
+            <ShieldCheck size={14} aria-hidden="true" />
+            <span>
+              {isStore
+                ? tr(language, {
+                    ro: 'Distribuție verificată Microsoft Store.',
+                    en: 'Verified Microsoft Store distribution.',
+                    it: 'Distribuzione verificata Microsoft Store.',
+                  })
+                : tr(language, {
+                    ro: 'Verificare SHA-256 înainte de lansarea installer-ului.',
+                    en: 'SHA-256 verified before launching the installer.',
+                    it: 'Verifica SHA-256 prima dell’avvio dell’installer.',
+                  })}
+            </span>
+          </span>
+
+          <div className="rel-actions">
+            {onOpenWhatsNew && !installing && (
               <button
                 type="button"
-                className="library-btn primary"
-                disabled={installing || progress?.phase === 'done'}
-                onClick={() => void handleDirectInstall()}
+                className="rel-btn"
+                onClick={() => {
+                  close();
+                  onOpenWhatsNew();
+                }}
               >
-                <ArrowDownToLine size={14} />
-                <span>{status.kind === 'store' ? copy[7] : copy[2]}</span>
+                <Sparkles size={13} aria-hidden="true" />
+                <span>{tr(language, { ro: 'Ce e nou', en: "What's New", it: 'Novità' })}</span>
+              </button>
+            )}
+
+            {(isCurrent || isUnavailable || Boolean(errorMsg)) && !checking && !installing && (
+              <button type="button" className="rel-btn" onClick={() => void runCheck(true)}>
+                <RefreshCw size={13} aria-hidden="true" />
+                <span>{tr(language, { ro: 'Verifică din nou', en: 'Check again', it: 'Controlla di nuovo' })}</span>
+              </button>
+            )}
+
+            <button type="button" className="rel-btn" disabled={installing} onClick={close}>
+              {isUpdate
+                ? tr(language, { ro: 'Mai târziu', en: 'Later', it: 'Più tardi' })
+                : tr(language, { ro: 'Închide', en: 'Close', it: 'Chiudi' })}
+            </button>
+
+            {(isUpdate || isStore) && (
+              <button
+                type="button"
+                className="rel-btn is-primary"
+                disabled={installing || checking || progress?.phase === 'done'}
+                onClick={() => void handlePrimaryAction()}
+              >
+                {isStore ? <Store size={14} aria-hidden="true" /> : <ArrowDownToLine size={14} aria-hidden="true" />}
+                <span>
+                  {isStore
+                    ? tr(language, {
+                        ro: 'Deschide Microsoft Store',
+                        en: 'Open Microsoft Store',
+                        it: 'Apri Microsoft Store',
+                      })
+                    : tr(language, {
+                        ro: 'Instalează actualizarea acum',
+                        en: 'Install update now',
+                        it: 'Installa aggiornamento ora',
+                      })}
+                </span>
               </button>
             )}
           </div>
