@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -19,19 +20,27 @@ const devCspPlugin: Plugin = {
   },
 };
 
-export default defineConfig({
+const desk = JSON.parse(fs.readFileSync(new URL('./electron/deskIdentity.json', import.meta.url), 'utf8'));
+
+export default defineConfig(({ mode }) => ({
   plugins: [react(), devCspPlugin],
   base: './',
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version || '0.6.4'),
+    __APP_VERSION__: JSON.stringify(mode === 'desk' ? desk.version : pkg.version || '0.6.4'),
   },
   server: {
     port: 5173,
     strictPort: true,
   },
   build: {
-    outDir: 'dist',
+    outDir: mode === 'desk' ? 'dist-desk' : 'dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      input: {
+        ...(mode === 'desk' ? {} : { player: fileURLToPath(new URL('./index.html', import.meta.url)) }),
+        desk: fileURLToPath(new URL('./desk.html', import.meta.url)),
+      },
+    },
   },
-});
+}));

@@ -183,21 +183,53 @@ function normalizeTrack(raw: RawJamendoTrack): JamendoTrack | null {
   };
 }
 
-const JAMENDO_CACHE_TTL_MS = 5 * 60 * 1000;
-const jamendoSearchCache = new Map<
-  string,
-  { ts: number; value: { tracks: JamendoTrack[]; nextOffset: number | null } }
->();
+const JAMENDO_CACHE_TTL_MS = 10 * 60 * 1000;
+const JAMENDO_PERSIST_TTL_MS = 24 * 60 * 60 * 1000;
+const JAMENDO_PERSIST_KEY = 'sapira.desktop.jamendo.cache.v1';
+const JAMENDO_FETCH_TIMEOUT_MS = 8000;
 
-export async function searchJamendoTracks(opts: {
+type JamendoSearchValue = { tracks: JamendoTrack[]; nextOffset: number | null };
+type JamendoCacheEntry = { ts: number; value: JamendoSearchValue };
+
+const jamendoSearchCache = new Map<string, JamendoCacheEntry>();
+let jamendoPersistLoaded = false;
+
+function hydrateJamendoCache(): void {
+  if (jamendoPersistLoaded) return;
+  jamendoPersistLoaded = true;
+  try {
+    const raw = localStorage.getItem(JAMENDO_PERSIST_KEY);
+    if (!raw) return;
+    const entries = JSON.parse(raw) as Array<[string, JamendoCacheEntry]>;
+    if (!Array.isArray(entries)) return;
+    const now = Date.now();
+    for (const [k, v] of entries) {
+      if (typeof k === 'string' && v && typeof v.ts === 'number' && now - v.ts < JAMENDO_PERSIST_TTL_MS && Array.isArray(v.value?.tracks)) {
+        jamendoSearchCache.set(k, v);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function persistJamendoCache(): void {
+  try {
+    const recent = Array.from(jamendoSearchCache.entries()).slice(-12);
+    localStorage.setItem(JAMENDO_PERSIST_KEY, JSON.stringify(recent));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function buildJamendoParams(opts: {
   clientId: string;
   query?: string;
   tag?: string;
   offset?: number;
   order?: JamendoBrowseOrder;
   mix?: JamendoMix;
-  signal?: AbortSignal;
-}): Promise<{ tracks: JamendoTrack[]; nextOffset: number | null }> {
+}): { cacheKey: string; offset: number } {
   const offset = Math.max(0, opts.offset ?? 0);
   const params = new URLSearchParams({
     client_id: opts.clientId,
@@ -220,21 +252,61 @@ export async function searchJamendoTracks(opts: {
     if (query) params.set('search', query);
     else params.set('order', opts.order ?? 'popularity_total');
   }
+  return { cacheKey: params.toString(), offset };
+}
 
-  const cacheKey = params.toString();
+/** Synchronously returns a cached Jamendo result (even if stale) for instant 0ms UI rendering. */
+export function getCachedJamendoTracks(opts: {
+  clientId: string;
+  query?: string;
+  tag?: string;
+  offset?: number;
+  order?: JamendoBrowseOrder;
+  mix?: JamendoMix;
+}): { value: JamendoSearchValue; fresh: boolean } | null {
+  hydrateJamendoCache();
+  const { cacheKey } = buildJamendoParams(opts);
+  const cached = jamendoSearchCache.get(cacheKey);
+  if (!cached) return null;
+  const age = Date.now() - cached.ts;
+  if (age >= JAMENDO_PERSIST_TTL_MS) return null;
+  return { value: cached.value, fresh: age < JAMENDO_CACHE_TTL_MS };
+}
+
+export async function searchJamendoTracks(opts: {
+  clientId: string;
+  query?: string;
+  tag?: string;
+  offset?: number;
+  order?: JamendoBrowseOrder;
+  mix?: JamendoMix;
+  signal?: AbortSignal;
+}): Promise<JamendoSearchValue> {
+  hydrateJamendoCache();
+  const { cacheKey, offset } = buildJamendoParams(opts);
   const cached = jamendoSearchCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < JAMENDO_CACHE_TTL_MS) {
     return cached.value;
   }
 
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  opts.signal?.addEventListener('abort', abort, { once: true });
+  const timer = window.setTimeout(abort, JAMENDO_FETCH_TIMEOUT_MS);
+
   let res: Response;
   try {
-    res = await fetch(`${JAMENDO_API_BASE}?${cacheKey}`, { signal: opts.signal });
+    res = await fetch(`${JAMENDO_API_BASE}?${cacheKey}`, { signal: controller.signal });
   } catch (err) {
-    if ((err as Error)?.name === 'AbortError') throw err;
+    if (opts.signal?.aborted) throw err;
+    if (cached) return cached.value;
     throw new JamendoError('Network error', 'network');
+  } finally {
+    window.clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', abort);
   }
   if (!res.ok) {
+    if (cached && res.status >= 500) return cached.value;
     throw new JamendoError(`HTTP ${res.status}`, res.status === 401 || res.status === 403 ? 'api' : 'network');
   }
   const data = (await res.json().catch(() => null)) as {
@@ -257,7 +329,17 @@ export async function searchJamendoTracks(opts: {
     if (oldestKey) jamendoSearchCache.delete(oldestKey);
   }
   jamendoSearchCache.set(cacheKey, { ts: Date.now(), value });
+  persistJamendoCache();
   return value;
+}
+
+export function warmJamendoCache(): void {
+  const prefs = loadJamendoPrefs();
+  if (!prefs.enabled) return;
+  const clientId = prefs.clientId || DEFAULT_JAMENDO_CLIENT_ID;
+  const cached = getCachedJamendoTracks({ clientId, order: 'popularity_total' });
+  if (cached?.fresh) return;
+  void searchJamendoTracks({ clientId, order: 'popularity_total' }).catch(() => {});
 }
 
 export function formatJamendoDuration(sec: number): string {

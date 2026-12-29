@@ -1,0 +1,181 @@
+/* Desk renderer only. Define roles on the root for portalled menus, then opt in
+   chrome at its leaves. Paper, slides, cells, previews and font samples inherit
+   exactly the same defaults as before. */
+:root[data-theme="jade"] {
+  --sig-ui:var(--font-body),system-ui,sans-serif;
+  --sig-editorial:var(--font-display),Georgia,serif;
+  --sig-technical:var(--sig-ui);
+  --sig-hero:400 2.125rem/1.15 var(--sig-editorial);
+  --sig-studio:400 1.75rem/1.2 var(--sig-editorial);
+  --sig-project:400 1.5rem/1.25 var(--sig-editorial);
+  --sig-section:600 1.125rem/1.35 var(--sig-ui);
+  --sig-heading:600 .9375rem/1.4 var(--sig-ui);
+  --sig-body:400 .875rem/1.5 var(--sig-ui);
+  --sig-nav:500 .875rem/1.35 var(--sig-ui);
+  --sig-button:500 var(--sig-control)/1.35 var(--sig-ui);
+  --sig-label:500 var(--sig-control)/1.4 var(--sig-ui);
+  --sig-meta:400 var(--sig-caption)/1.4 var(--sig-ui);
+  --sig-metric:500 1.625rem/1.15 var(--sig-technical);
+  --sig-value:500 var(--sig-control)/1.4 var(--sig-technical);
+}
+
+/* Header, shared actions and portalled options. Keep option font previews. */
+.desk-shell .desk-player-titlebar :is(.sh-mode-btn,.nav-pill-btn),
+.desk-shell .desk-books-secondary-nav button {
+  font:var(--sig-nav); letter-spacing:normal; white-space:nowrap; min-height:34px;
+}
+.desk-shell .desk-player-titlebar .sh-mode-btn { padding-inline:10px; }
+.desk-shell .desk-player-titlebar .nav-pill-label { font:inherit; }
+.desk-shell .desk-player-titlebar .sh-mode-btn.active,
+.desk-shell .desk-books-secondary-nav button.is-active { font-weight:600; }
+.desk-shell :is(.sp-btn,.sig-action,.sp-select-trigger,select.desk-select,.desk-pdf-quick-btn),
+.desk-shell .desk-main-editor :is(.desk-select-trigger,.desk-select-option,.desk-tb-btn,.desk-select-search),
+.desk-shell :is(.desk-settings-tabs,.desk-seg-control,.desk-font-categories,.desk-books-writing-modes,
+  .desk-books-revision-tabs,.desk-books-publishing-tabs,.desk-book-design-tabs,.desk-page-layout-tabs,
+  .desk-cover-mode-tabs,.desk-cover-panel-tabs,.desk-cover-inspector-tabs,.desk-scan-inspector-tabs,
+  .desk-coloring-insp-tabs,.desk-coloring-mode-pills,.desk-sheet-tabs,.cp nav) button,
+:root[data-theme="jade"] :is(.docv-btn,.pptx-btn,.sp-select-option) {
+  font:var(--sig-button); letter-spacing:normal;
+}
+.desk-shell .desk-studio-popover .desk-studio-row,
+.desk-shell .desk-appearance label > span:first-of-type { font:var(--sig-nav); }
+.desk-shell .desk-studio-popover .desk-studio-head h2 { font:var(--sig-project); }
+.desk-shell :is(.sp-panel-sub,.desk-font-card-top small,.desk-studio-head small,.desk-studio-row-right,.desk-set-row small,.desk-font-status,
+  .desk-font-card-foot,.desk-drop-copy p,.desk-workspace-heading p,.desk-module-grid .desk-card p,
+  .desk-books-card-meta,.desk-books-work-title span,.desk-books-save-state,.desk-books-inspector-hint,
+  .desk-books-revision-meta,.desk-books-revision-status,.desk-books-session-state,.desk-story-card-status,
+  .desk-scan-ocr-meta,.desk-scan-loading-note,.desk-scan-thumb-meta,.desk-invoice-filemeta,
+  .desk-coloring-hint,.desk-page-layout-head-meta) { font:var(--sig-meta); }
+.desk-shell :is(.desk-studio-group-label,.bo-eyebrow,.desk-books-sessions-eyebrow,
+  .desk-scan-kicker,.desk-books-size-section > span) {
+  font:var(--sig-label); letter-spacing:.015em; text-transform:none;
+}
+.desk-shell :is(.desk-welcome-copy h1,.bo-main h1) { font:var(--sig-hero); letter-spacing:normal; }
+.desk-shell :is(.desk-welcome-copy > p,.desk-books-empty p,.desk-coloring-empty p,
+  .desk-books-alert,.desk-scan-alert,.desk-font-empty,.desk-compare-empty,.desk-pref-error) {
+  font:var(--sig-body);
+}
+.desk-shell :is(.sp-panel-title,.desk-workspace-heading h1,.desk-settings-title h2,.desk-books-library-identity h1,
+  .desk-books-empty h2,.desk-books-modal h2,.desk-story-heading h2,.desk-books-sessions-header h2,
+  .desk-books-revision-head h1,.desk-books-export-head h2,.desk-scan-empty-card h2,
+  .desk-coloring-empty h2,.desk-page-layout-no-design h2) {
+  font:var(--sig-studio); letter-spacing:normal;
+}
+.desk-shell :is(.desk-books-work-title h1,.bo-identity h2,.desk-coloring-head-title h1,
+  .desk-book-design-header h1,.desk-cover-head h2,.desk-page-layout-head h2) {
+  font:var(--sig-project); letter-spacing:normal;
+}
+.desk-shell .desk-main > section > .desk-section-head h2,
+.desk-shell :is(.desk-section-head h2,.bo-main nav strong,.desk-books-revision-section-title h2,
+  .desk-book-design-section-heading h2,.desk-scan-lab-head h2,.desk-books-revision-detail-head h2) {
+  font:var(--sig-section); letter-spacing:normal;
+}
+.desk-shell :is(.desk-font-card-top strong,.desk-module-grid .desk-card h3,.desk-set-row strong,.desk-set-block > strong,
+  .desk-books-card-title h2,.desk-books-pane-head,.bo-context h2,.desk-books-export-cards h3,
+  .desk-book-design-inspector h3,.desk-page-layout-inspector h3,.desk-cover-inspector h3,
+  .desk-cover-section-title,.desk-cover-preflight-head h3,.desk-scan-pane-head,.desk-scan-inspector h3,
+  .desk-coloring-col-head > strong,.desk-coloring-inspector-head > strong,.desk-coloring-ch-card-head h3,
+  .desk-books-session-card-head h3,.desk-story-board-column > header strong,.cp h3),
+:root[data-theme="jade"] :is(.docv-railhead,.docv-panelhead,.pptx-inspector-head,.pptx-rail-head) {
+  font:var(--sig-heading); letter-spacing:normal; text-transform:none;
+}
+.desk-shell .desk-books-pane-head { color:var(--sig-text); }
+.desk-shell :is(.bo-stats b,.cp-stats b,.desk-books-session-summary strong) {
+  font:var(--sig-metric); font-variant-numeric:tabular-nums;
+}
+
+/* Writing chrome. Do not select anything inside the page, ruler or diff. */
+.desk-books-work-head,.desk-books-writing-modes,.desk-books-statusbar { flex:none; }
+.desk-shell .desk-books-work-actions > .sp-btn { height:auto; min-height:34px; padding:6px 12px; }
+.desk-books-work-actions { gap:8px; }
+.desk-books-work-title h1 { margin:0; }
+.desk-books-module .desk-books-chapter > button:first-child { gap:6px; padding-inline:4px; }
+.desk-books-module .desk-books-chapter > button:first-child span {
+  font:var(--sig-label); white-space:normal; overflow-wrap:anywhere; text-align:start;
+}
+.desk-books-module .desk-books-chapter.is-active > button:first-child span {
+  font-weight:600; color:var(--sig-selected-text);
+}
+.desk-books-module .desk-books-chapter > button:first-child :is(small,em) {
+  font:var(--sig-meta); font-variant-numeric:tabular-nums; color:var(--sig-secondary);
+}
+.desk-books-module .desk-books-chapter.is-active > button:first-child :is(small,em) { color:var(--sig-selected-text); }
+.desk-books-module .desk-books-chapter-list { gap:4px; }
+.desk-books-module .desk-books-inspector-tabs { flex:none; flex-wrap:wrap; gap:0; }
+.desk-books-module .desk-books-inspector-tabs button {
+  font:500 var(--sig-caption)/1.4 var(--sig-ui); min-height:34px; padding-inline:4px; flex:1 0 auto;
+}
+.desk-books-module .desk-books-status-pills button {
+  font:var(--sig-button); min-height:34px; height:auto; padding:4px; overflow-wrap:anywhere;
+}
+.desk-shell :is(.desk-books-inspector > label,.desk-books-modal label,.desk-books-inspector-field,
+  .desk-books-stat,.desk-books-size-custom > label,.desk-books-more-label,.desk-story-field > span,
+  .desk-coloring-insp-label,.desk-coloring-slider-head,.desk-coloring-field > span,.sig-range > div > span,
+  .desk-book-design-inspector label,.desk-cover-fields label,.desk-page-layout-section-fields label) {
+  font:var(--sig-label); letter-spacing:normal;
+}
+.desk-shell :is(.desk-books-inspector > label,.desk-books-modal label) > :is(input,textarea,select),
+.desk-shell :is(.desk-books-find input,.desk-font-search input,.desk-sheet-search input,.desk-books-library-tools input) {
+  font:var(--sig-body); min-height:34px;
+}
+.desk-shell .desk-books-inspector .desk-books-stat strong { font:var(--sig-heading); font-variant-numeric:tabular-nums; }
+.desk-books-editor-column { container-type:size; }
+.desk-books-module .desk-books-editor-toolbar {
+  flex:0 0 auto; height:auto; min-height:46px; flex-wrap:wrap; row-gap:4px;
+}
+.desk-books-editor-toolbar .desk-books-tool-group { flex:0 0 auto; height:auto; min-height:34px; }
+.desk-books-editor-toolbar .desk-books-tool-group > button,
+.desk-books-module :is(.desk-books-toolbar-menu > button,.desk-books-size-grid > button,
+  .desk-books-more-menu button,.desk-books-more-menu select,.desk-books-size-custom button) {
+  font:var(--sig-button); min-height:32px; height:auto;
+}
+.desk-books-editor-toolbar .desk-books-font-select.is-compact {
+  font:var(--sig-button); min-height:34px; width:clamp(110px,15cqw,168px);
+  max-width:none; gap:4px; padding-inline:7px; border-color:var(--sig-edge);
+}
+.desk-books-editor-toolbar .desk-books-tool-paragraph { display:flex; }
+.desk-books-tool-paragraph .desk-books-toolbar-menu-trigger { width:auto; }
+.desk-books-editor-toolbar .desk-books-tool-paragraph .desk-books-toolbar-menu-trigger > span { display:inline; }
+.desk-books-module :is(.desk-books-more-menu,.desk-books-size-menu,.desk-books-toolbar-menu) {
+  top:calc(100% + 6px); max-height:clamp(64px,100cqh - 94px,420px); overflow:auto;
+}
+.desk-books-module :is(.desk-books-size-menu,.desk-books-more-menu,.desk-books-toolbar-menu) > * { flex-shrink:0; }
+.desk-shell .desk-main-editor :is(.desk-tb-size-custom,.desk-status-zoom-value) { font:var(--sig-value); font-variant-numeric:tabular-nums; }
+.desk-shell .desk-main-editor :is(.desk-tb-select .desk-select-trigger,.desk-tb-size-custom) { border-color:var(--sig-edge); }
+.desk-books-module .desk-books-size-menu-title { font:var(--sig-heading); }
+.desk-shell :is(.desk-books-size-trigger,.desk-books-size-grid button,.desk-books-size-input input,
+  .desk-status-page-input,.desk-status-zoom,.desk-sheet-ref,.desk-scan-page-counter,.desk-scan-zoom-val,
+  .desk-coloring-zoom-value,.desk-coloring-page-jump,.desk-coloring-ch-stats,.sig-range input[type=number],
+  .desk-book-design-inspector input[type=number],.desk-page-layout-inspector input[type=number],
+  .desk-cover-inspector input[type=number],.desk-cover-zoom,.desk-page-layout-zoom,.desk-books-more-zoom,
+  .desk-books-session-dock-main time,.desk-books-inspector input[type=number]),
+:root[data-theme="jade"] .pptx-zoom-picker {
+  font:var(--sig-value); font-variant-numeric:tabular-nums;
+}
+.desk-shell :is(.desk-books-statusbar,.desk-books-pager-add,.desk-editor-statusbar,
+  .desk-coloring-footer,.desk-cover-status,.desk-page-layout-status,.desk-book-design-status,
+  .desk-books-export-status,.desk-books-session-peek,.desk-invoice-status) {
+  font:var(--sig-meta); font-variant-numeric:tabular-nums;
+}
+.desk-shell .desk-books-statusbar { gap:8px 12px; flex-wrap:wrap; padding:4px 12px; }
+.desk-books-statusbar > span:first-of-type {
+  min-width:0; max-width:32%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+@container (max-width:820px) {
+  .desk-books-editor-toolbar .desk-books-tool-group { padding-inline:2px; }
+  .desk-books-editor-toolbar .desk-books-tool-group > button { padding-inline:4px; }
+  .desk-books-editor-toolbar .desk-books-font-select.is-compact { width:104px; }
+}
+@container (max-width:740px) {
+  .desk-books-editor-toolbar .desk-books-font-select.is-compact { width:98px; }
+  .desk-books-editor-toolbar .desk-books-tool-group { gap:1px; }
+  .desk-books-editor-toolbar .desk-books-tool-group > button { padding-inline:3px; }
+}
+@media (max-width:960px) {
+  .desk-books-work-head { flex-wrap:wrap; gap:4px 8px; padding:4px 10px; }
+  .desk-books-work-actions { margin-inline:0; flex-wrap:wrap; gap:4px; }
+  .desk-books-module .desk-books-work-actions > .sp-btn { padding-inline:7px; }
+  .desk-books-work-title { min-width:100px; }
+  .desk-shell .desk-books-statusbar { gap:4px 8px; padding-inline:8px; }
+  .desk-books-statusbar > span:first-of-type { max-width:16%; }
+}

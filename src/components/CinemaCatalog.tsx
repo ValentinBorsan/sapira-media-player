@@ -62,10 +62,10 @@ function readChoice(storage: 'localStorage' | 'sessionStorage', key: string) {
   try { return window[storage].getItem(key) ?? ''; } catch { return ''; }
 }
 
-function initialRegion(language: SapiraLanguage) {
+function initialRegion(language: SapiraLanguage): string {
   const saved = readChoice('localStorage', REGION_KEY);
   if (/^[A-Z]{2}$/.test(saved)) return saved;
-  return { ro: 'RO', it: 'IT', en: 'US' }[language];
+  return { ro: 'RO', it: 'IT', fr: 'FR', es: 'ES', de: 'DE', ar: 'AE', en: 'US' }[language] || 'US';
 }
 
 function messageFor(error: unknown, labels: typeof copy.en) {
@@ -80,7 +80,7 @@ interface Props {
 }
 
 export function CinemaCatalog({ language, onClose, onPlay, onPlayPeerTube }: Props) {
-  const t = copy[language];
+  const t = language === 'ro' ? copy.ro : language === 'it' ? copy.it : copy.en;
   const dialog = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState<'blender' | 'watch' | 'peertube' | 'archive'>('blender');
   const [filmQuery, setFilmQuery] = useState('');

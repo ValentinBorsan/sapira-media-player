@@ -111,7 +111,7 @@ export function OpenverseModal({ open, language, onClose, onPlay }: OpenverseMod
       });
   };
 
-  const copy = {
+  const copyMap = {
     ro: {
       title: 'Openverse', subtitle: 'Caută și redă conținut cu licențe deschise', audio: 'Muzică', images: 'Imagini',
       placeholder: 'Caută muzică sau imagini...', search: 'Caută', loading: 'Se caută în Openverse…',
@@ -142,7 +142,8 @@ export function OpenverseModal({ open, language, onClose, onPlay }: OpenverseMod
       filterBest: 'Migliori', filterAll: 'Tutti', loadMore: 'Mostra di più', loadingMore: 'Caricamento…',
       loadMoreError: 'Impossibile caricare altri risultati. Riprova.',
     },
-  }[language];
+  };
+  const copy = language === 'ro' ? copyMap.ro : language === 'it' ? copyMap.it : copyMap.en;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>

@@ -34,7 +34,7 @@ const labels = {
 const initialFilters = { query: '', category: '2', language: '', duration: '', licence: '' };
 
 export function PeerTubeCatalog({ language, onPlay }: { language: SapiraLanguage; onPlay: () => void }) {
-  const t = labels[language];
+  const t = language === 'ro' ? labels.ro : language === 'it' ? labels.it : labels.en;
   const [filters, setFilters] = useState<PeerTubeFilters>(initialFilters);
   const [draftQuery, setDraftQuery] = useState('');
   const [start, setStart] = useState(0);

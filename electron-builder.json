@@ -19,6 +19,15 @@
   ],
   "fileAssociations": [
     {
+      "ext": "spb",
+      "name": "Sapira Books Project",
+      "description": "Sapira Books Project",
+      "icon": "spb-document",
+      "mimeType": "application/vnd.sapiraplayer.spb",
+      "rank": "Alternate",
+      "role": "Editor"
+    },
+    {
       "ext": [
         "mp4",
         "mkv",
@@ -89,6 +98,27 @@
     "entitlements": "build/entitlements.mac.plist",
     "entitlementsInherit": "build/entitlements.mac.inherit.plist",
     "notarize": false,
+    "extendInfo": {
+      "UTExportedTypeDeclarations": [
+        {
+          "UTTypeIdentifier": "com.sapiraplayer.books.project",
+          "UTTypeDescription": "Sapira Books Project",
+          "UTTypeConformsTo": [
+            "public.data",
+            "public.content"
+          ],
+          "UTTypeIconFile": "spb-document.icns",
+          "UTTypeTagSpecification": {
+            "public.filename-extension": [
+              "spb"
+            ],
+            "public.mime-type": [
+              "application/vnd.sapiraplayer.spb"
+            ]
+          }
+        }
+      ]
+    },
     "target": [
       {
         "target": "dmg",
@@ -132,6 +162,12 @@
   },
   "win": {
     "icon": "build/platform-icons/windows.ico",
+    "extraResources": [
+      {
+        "from": "build/spb-document.ico",
+        "to": "spb-document.ico"
+      }
+    ],
     "target": [
       {
         "target": "nsis",
@@ -185,6 +221,10 @@
   },
   "linux": {
     "icon": "build/platform-icons/linux.png",
+    "mimeTypes": [
+      "application/vnd.sapiraplayer.spb",
+      "application/vnd.sapira.book+json"
+    ],
     "category": "AudioVideo",
     "synopsis": "Minimalist open-source 4K video & lossless audio player",
     "maintainer": "Valentin Borșan <afterluma@gmail.com>",

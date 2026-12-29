@@ -1,11 +1,9 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
-  BookOpen,
   Check,
   ChevronDown,
   FilePlus2,
-  FileText,
   FolderOpen,
   Globe,
   HelpCircle,
@@ -27,6 +25,7 @@ import {
 import type { MediaTrack } from '../types/media';
 import {
   getThemeLabel,
+  SAPIRA_LANGUAGES,
   SAPIRA_THEMES,
   tr,
   type SapiraInterfaceMode,
@@ -53,6 +52,8 @@ interface TitleBarProps {
   interfaceMode?: SapiraInterfaceMode;
   onToggleInterfaceMode?: () => void;
   onOpenCinemaCatalog?: () => void;
+  onOpenWork?: () => void;
+  workOpen?: boolean;
   onOpenPodcast?: () => void;
   isPodcastActive?: boolean;
   onSwitchSourceMode?: (target: 'music' | 'radio' | 'jamendo') => void;
@@ -89,11 +90,7 @@ interface TitleBarProps {
   onToggleShortcuts: () => void;
 }
 
-const LOCALES: Array<{ code: SapiraLanguage; label: string }> = [
-  { code: 'ro', label: 'Română' },
-  { code: 'en', label: 'English' },
-  { code: 'it', label: 'Italiano' },
-];
+const LOCALES = SAPIRA_LANGUAGES;
 
 export const TitleBar = memo(function TitleBar({
   currentTrack,
@@ -124,9 +121,6 @@ export const TitleBar = memo(function TitleBar({
   onOpenStream,
   onOpenMediaInfo,
   onOpenLocalEditor,
-  onOpenPdfReader,
-  onOpenPptxViewer,
-  onOpenEpubReader,
   onOpenVoiceMemo,
   onOpenVideoRecorder,
   onOpenYouTubeStream,
@@ -529,53 +523,7 @@ export const TitleBar = memo(function TitleBar({
                           )}
                         </section>
 
-                        {(onOpenPdfReader || onOpenPptxViewer || onOpenEpubReader) && (
-                          <section className="sp-studio-group">
-                            <h3>{tr(language, { ro: 'Documente', en: 'Documents', it: 'Documenti' })}</h3>
-                            <div className="sp-studio-docs">
-                              {onOpenPdfReader && (
-                                <button
-                                  type="button"
-                                  className="sp-btn is-sm"
-                                  onClick={() => {
-                                    setStudioOpen(false);
-                                    onOpenPdfReader();
-                                  }}
-                                >
-                                  <FileText size={13} />
-                                  <span>PDF</span>
-                                </button>
-                              )}
-                              {onOpenPptxViewer && (
-                                <button
-                                  type="button"
-                                  className="sp-btn is-sm"
-                                  onClick={() => {
-                                    setStudioOpen(false);
-                                    onOpenPptxViewer();
-                                  }}
-                                >
-                                  <FileText size={13} />
-                                  <span>PPTX</span>
-                                </button>
-                              )}
-                              {onOpenEpubReader && (
-                                <button
-                                  type="button"
-                                  className="sp-btn is-sm"
-                                  onClick={() => {
-                                    setStudioOpen(false);
-                                    onOpenEpubReader();
-                                  }}
-                                >
-                                  <BookOpen size={13} />
-                                  <span>EPUB</span>
-                                </button>
-                              )}
-                            </div>
-                          </section>
-                        )}
-                      </div>
+                        </div>
 
                       <div>
                         <section className="sp-studio-group">

@@ -81,6 +81,7 @@ interface CommandPaletteProps {
   onOpenPlugins?: () => void;
   onOpenStream: () => void;
   onOpenLocalEditor?: () => void;
+  onOpenWork?: () => void;
   onOpenPdfReader?: () => void;
   onOpenEpubReader?: () => void;
   onOpenPptxViewer?: () => void;
@@ -129,6 +130,7 @@ export function CommandPalette({
   onOpenPlugins,
   onOpenStream,
   onOpenLocalEditor,
+  onOpenWork,
   onOpenPdfReader,
   onOpenEpubReader,
   onOpenPptxViewer,
@@ -520,7 +522,23 @@ export function CommandPalette({
       });
     }
 
-    // ── Documents (PDF, EPUB, PPTX, Gutenberg) ──
+    // ── Documents (Sapira Work, PDF, EPUB, PPTX, Gutenberg) ──
+    if (onOpenWork) {
+      items.push({
+        id: 'cmd-doc-work',
+        cat: 'docs',
+        title: 'Sapira Work',
+        subtitle: tr(language, {
+          ro: 'Cititor PDF, Cititor EPUB, Poze/Text → PDF și utilitare locale',
+          en: 'PDF Reader, EPUB Reader, Images/Text → PDF and local tools',
+          it: 'Lettore PDF, Lettore EPUB, Foto/Testo → PDF e strumenti locali',
+        }),
+        terms: 'sapira work pdf epub pptx documente docs tools convertor',
+        icon: <FileText size={15} aria-hidden="true" />,
+        run: onOpenWork,
+      });
+    }
+
     if (onOpenPdfReader) {
       items.push({
         id: 'cmd-doc-pdf',
@@ -721,6 +739,7 @@ export function CommandPalette({
     onOpenFolder,
     onOpenLibrary,
     onOpenLocalEditor,
+    onOpenWork,
     onOpenPdfReader,
     onOpenPlugins,
     onOpenPodcast,

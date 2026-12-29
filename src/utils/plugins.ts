@@ -257,5 +257,6 @@ export function describePermission(perm: PluginPermission, language: SapiraLangu
     'session:storage': { ro: 'Stocare sesiuni locale', en: 'Local session storage', it: 'Archivio sessioni locali' },
     'media:inspect': { ro: 'Inspecție fișiere locale', en: 'Local file inspection', it: 'Ispezione file locali' },
   };
-  return labels[perm]?.[language] || perm;
+  const entry = labels[perm];
+  return entry ? (language === 'ro' ? entry.ro : language === 'it' ? entry.it : entry.en) : perm;
 }

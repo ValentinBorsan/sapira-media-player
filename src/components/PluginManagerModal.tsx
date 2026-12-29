@@ -501,8 +501,8 @@ export function PluginManagerModal({
           {activeSources.map((source) => (
             <div className="sp-source-row" key={source.id}>
               <div>
-                <b>{source.name[language]}</b>
-                <small>{source.description[language]}</small>
+                <b>{tr(language, source.name)}</b>
+                <small>{tr(language, source.description)}</small>
               </div>
               <button
                 type="button"
@@ -549,7 +549,7 @@ export function PluginManagerModal({
                   />
                 </div>
 
-                <p>{manifest.description[language]}</p>
+                <p>{tr(language, manifest.description)}</p>
 
                 {manifest.permissions.length > 0 && (
                   <div className="sp-plug-perms">

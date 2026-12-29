@@ -166,14 +166,14 @@ export function resolveSeasonsDecoration(
 }
 
 export function getSeasonEditionLabel(edition: SeasonEdition, lang: SapiraLanguage): string {
-  const map: Record<SeasonEdition, Record<SapiraLanguage, string>> = {
+  const map: Record<SeasonEdition, { ro: string; en: string; it: string }> = {
     spring: { ro: 'Primăvară', en: 'Spring Edition', it: 'Primavera' },
     summer: { ro: 'Vară', en: 'Summer Edition', it: 'Estate' },
     autumn: { ro: 'Toamnă', en: 'Autumn Edition', it: 'Autunno' },
     winter: { ro: 'Iarnă', en: 'Winter Edition', it: 'Inverno' },
     christmas: { ro: 'Christmas Edition', en: 'Christmas Edition', it: 'Christmas Edition' },
   };
-  return map[edition][lang];
+  return lang === 'ro' ? map[edition].ro : lang === 'it' ? map[edition].it : map[edition].en;
 }
 
 // ── 2. Sapira Sessions — Atomic Snapshot, Validation & Persistence ────────

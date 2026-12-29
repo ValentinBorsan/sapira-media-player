@@ -185,7 +185,7 @@ export function EbookModal({
     }
   };
 
-  const copy = {
+  const copyMap = {
     ro: {
       title: 'Biblioteca de cărți',
       subtitle: 'Project Gutenberg · Catalog online Gutendex',
@@ -255,7 +255,8 @@ export function EbookModal({
       loadingMore: 'Caricamento…',
       loadMoreError: 'Impossibile caricare altri titoli. Riprova.',
     },
-  }[language];
+  };
+  const copy = language === 'ro' ? copyMap.ro : language === 'it' ? copyMap.it : copyMap.en;
 
   return (
     <div className="docv-backdrop" role="dialog" aria-modal="true" aria-label={copy.title}>
@@ -316,7 +317,7 @@ export function EbookModal({
                     setBookLang(chip.id);
                   }}
                 >
-                  {chip.label[language]}
+                  {language === 'ro' ? chip.label.ro : language === 'it' ? chip.label.it : chip.label.en}
                 </button>
               ))}
 

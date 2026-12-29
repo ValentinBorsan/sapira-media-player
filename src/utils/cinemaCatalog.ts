@@ -134,7 +134,6 @@ export type WatchAvailability = Record<string, {
   offers: Partial<Record<(typeof OFFER_TYPES)[number], Provider[]>>;
 }>;
 
-const TMDB_LOCALES = { ro: 'ro-RO', it: 'it-IT', en: 'en-US' };
 
 export class CinemaApiError extends Error {
   constructor(public readonly status: number) {
@@ -172,8 +171,16 @@ export async function searchWatchTitles(query: string, token: string, language: 
     first_air_date?: string;
     poster_path?: string;
   }
+  const tmdbLang =
+    language === 'ro' ? 'ro-RO'
+    : language === 'it' ? 'it-IT'
+    : language === 'fr' ? 'fr-FR'
+    : language === 'es' ? 'es-ES'
+    : language === 'de' ? 'de-DE'
+    : language === 'ar' ? 'ar-SA'
+    : 'en-US';
   const { results } = await tmdb<{ results: SearchResult[] }>('search/multi', token, signal, {
-    query, language: TMDB_LOCALES[language], include_adult: 'false',
+    query, language: tmdbLang, include_adult: 'false',
   });
   return results.flatMap((result): WatchTitle[] => {
     const { media_type, id } = result;

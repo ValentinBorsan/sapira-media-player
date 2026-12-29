@@ -21,6 +21,7 @@ import {
 } from '../utils/backup';
 import {
   getThemeLabel,
+  SAPIRA_LANGUAGES,
   SAPIRA_THEMES,
   STRINGS,
   tr,
@@ -331,17 +332,20 @@ export function SettingsModal({
                   <strong>{t.languageLabel}</strong>
                   <small>{t.languageDesc}</small>
                 </div>
-                <div style={{ minWidth: 230 }}>
-                  <PanelSegmented<SapiraLanguage>
+                <div>
+                  <select
+                    className="sp-input"
+                    aria-label={t.languageLabel}
                     value={settings.language}
-                    ariaLabel={t.languageLabel}
-                    options={[
-                      { id: 'ro', label: 'Română' },
-                      { id: 'en', label: 'English' },
-                      { id: 'it', label: 'Italiano' },
-                    ]}
-                    onChange={(v) => onChange('language', v)}
-                  />
+                    onChange={(e) => onChange('language', e.target.value as SapiraLanguage)}
+                    style={{ minWidth: 180 }}
+                  >
+                    {SAPIRA_LANGUAGES.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -697,29 +701,79 @@ export function SettingsModal({
             </section>
           )}
 
-          {/* 5. System & Updates */}
+          {/* 5. System, About & Offline Privacy */}
           {section === 'system' && (
-            <section className="sp-setting-block">
-              <h2>Sapira Media Player</h2>
-              <div className="sp-setting-row">
-                <div>
-                  <strong>{t.appVersion}</strong>
-                  <small>{t.developerCredit}</small>
-                </div>
-                <span className="sp-value">{version || APP_VERSION}</span>
-              </div>
-              <div className="sp-setting-row">
-                <div>
-                  <strong>{t.creditsSection}</strong>
-                  <small>{t.aiCredit}</small>
+            <>
+              <section className="sp-setting-block">
+                <h2>Sapira Media Player</h2>
+                <div className="sp-setting-row">
+                  <div>
+                    <strong>{t.appVersion}</strong>
+                    <small>
+                      {tr(lang, {
+                        ro: 'Creat de Sapira Dev · Dezvoltator: Valentin Borșan',
+                        en: 'Created by Sapira Dev · Developer: Valentin Borșan',
+                        it: 'Creato da Sapira Dev · Sviluppatore: Valentin Borșan',
+                      })}
+                    </small>
+                  </div>
+                  <span className="sp-value">{version || APP_VERSION}</span>
                 </div>
                 {onCheckUpdates && (
-                  <button type="button" className="sp-btn is-sm" onClick={onCheckUpdates}>
-                    {updateCopy[lang][0]}
-                  </button>
+                  <div className="sp-setting-row">
+                    <div>
+                      <strong>
+                        {tr(lang, { ro: 'Actualizări', en: 'Updates', it: 'Aggiornamenti' })}
+                      </strong>
+                      <small>
+                        {tr(lang, {
+                          ro: 'Verifică manual dacă există o versiune nouă',
+                          en: 'Manually check for a new version',
+                          it: 'Controlla manualmente se è disponibile una nuova versione',
+                        })}
+                      </small>
+                    </div>
+                    <button type="button" className="sp-btn is-sm" onClick={onCheckUpdates}>
+                      {updateCopy[lang][0]}
+                    </button>
+                  </div>
                 )}
-              </div>
-            </section>
+              </section>
+
+              <section className="sp-setting-block">
+                <h2>
+                  {tr(lang, {
+                    ro: 'Conținut și responsabilitate',
+                    en: 'Content & Disclaimer',
+                    it: 'Contenuti e responsabilità',
+                  })}
+                </h2>
+                <p className="sp-panel-sub" style={{ marginTop: 0, lineHeight: 1.55 }}>
+                  {tr(lang, {
+                    ro: 'Tot conținutul din cataloagele integrate (muzică Creative Commons, audiobook-uri, filme clasice, posturi radio publice și podcasturi) provine exclusiv din domeniul public sau din surse publice terțe. Sapira Player nu găzduiește și nu stochează fișiere media pe servere proprii și nu este responsabilă pentru sursele externe, fișierele locale sau acțiunile utilizatorilor.',
+                    en: 'All content in the built-in catalogs (Creative Commons music, audiobooks, classic films, public radio stations, and podcasts) comes exclusively from the public domain or open third-party public sources. Sapira Player does not host or store media files on its own servers and is not responsible for external content, local files, or user actions.',
+                    it: 'Tutti i contenuti dei cataloghi integrati (musica Creative Commons, audiolibri, film classici, stazioni radio pubbliche e podcast) provengono esclusivamente dal pubblico dominio o da fonti pubbliche di terze parti. Sapira Player non ospita né archivia file multimediali sui propri server e non è responsabile per contenuti esterni, file locali o azioni degli utenti.',
+                  })}
+                </p>
+              </section>
+
+              <section className="sp-setting-block">
+                <h2>
+                  {tr(lang, {
+                    ro: 'Politica de confidențialitate (offline)',
+                    en: 'Privacy Policy (Offline)',
+                    it: 'Informativa sulla privacy (offline)',
+                  })}
+                </h2>
+                <p className="sp-panel-sub" style={{ marginTop: 0, lineHeight: 1.55 }}>
+                  {tr(lang, {
+                    ro: 'Sapira Player funcționează 100% local pentru biblioteca ta, documentele din Sapira Work, egalizator și setări. Nu colectăm date personale, nu folosim telemetrie, reclame sau conturi obligatorii. Conexiunile externe au loc doar când deschizi explicit un post radio, podcast, catalog public, versuri online sau verificarea actualizărilor.',
+                    en: 'Sapira Player works 100% locally for your library, Sapira Work documents, equalizer, and preferences. We collect no personal data and use no telemetry, ads, or mandatory accounts. External connections occur only when you explicitly open radio, podcasts, public catalogs, online lyrics, or update checks.',
+                    it: 'Sapira Player funziona al 100% in locale per libreria, documenti Sapira Work, equalizzatore e preferenze. Non raccogliamo dati personali né usiamo telemetria, pubblicità o account obbligatori. Le connessioni esterne avvengono solo quando apri esplicitamente radio, podcast, cataloghi pubblici, testi online o verifica aggiornamenti.',
+                  })}
+                </p>
+              </section>
+            </>
           )}
         </div>
       </div>

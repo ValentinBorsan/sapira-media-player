@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { Download, ExternalLink, ListPlus, Music2, Play, Search, Settings2, X } from 'lucide-react';
 import { tr, type SapiraLanguage } from '../utils/i18n';
 import {
+  getCachedJamendoTracks,
   isJamendoClientId,
   DEFAULT_JAMENDO_CLIENT_ID,
   formatJamendoDuration,
@@ -75,19 +76,30 @@ export function JamendoPanel({ language, activeStreamUrl, queuedJamendoUrls, onP
     saveJamendoPrefs(next);
   };
 
-  // Initial page / new search
+  // Initial page / new search (instant 0ms render from persistent SWR cache)
   useEffect(() => {
     moreControllerRef.current?.abort();
-    setNextOffset(null);
     setPageFailed(false);
     if (!prefs.enabled || !configured) {
       setTracks([]);
+      setNextOffset(null);
       setStatus('idle');
       return;
     }
+
+    const cached = getCachedJamendoTracks({ clientId, query, tag, order, mix });
+    if (cached) {
+      setTracks(cached.value.tracks);
+      setNextOffset(cached.value.nextOffset);
+      setStatus(cached.value.tracks.length || cached.value.nextOffset !== null ? 'ready' : 'empty');
+      if (cached.fresh) return;
+    } else {
+      setStatus('loading');
+      setTracks([]);
+      setNextOffset(null);
+    }
+
     const controller = new AbortController();
-    setStatus('loading');
-    setTracks([]);
     AUDIO_SOURCE_ADAPTERS.jamendo.search({ clientId, query, tag, order, mix, signal: controller.signal })
       .then((res) => {
         if (controller.signal.aborted) return;
@@ -97,8 +109,10 @@ export function JamendoPanel({ language, activeStreamUrl, queuedJamendoUrls, onP
       })
       .catch((err) => {
         if (controller.signal.aborted || (err as Error)?.name === 'AbortError') return;
-        setErrorKind(err instanceof JamendoError ? err.kind : 'network');
-        setStatus('error');
+        if (!cached) {
+          setErrorKind(err instanceof JamendoError ? err.kind : 'network');
+          setStatus('error');
+        }
       });
     return () => controller.abort();
   }, [prefs.enabled, configured, clientId, query, tag, order, mix, retry]);

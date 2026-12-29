@@ -1,4 +1,20 @@
+import { nativeOptions, printCss, pageStyle, printResult } from './printTransport';
+import deskIdentity from './deskIdentity.json';
+import {
+  DEFAULT_DESK_MENU_CONTEXT,
+  DESK_MENU_COMMAND_IDS,
+  buildDeskMacMenuTemplate,
+  deskMenuContextEquals,
+  validateDeskMenuContext,
+  type DeskMenuContext,
+} from './deskMenu';
 import { showConnect } from './connect';
+import {
+  SpbOpenQueue,
+  extractSapiraBookPathsFromArgv,
+  isSapiraBookProjectPath,
+  readValidatedSapiraBookFile,
+} from './spbActivation';
 import {
   listInstalledUserPlugins,
   SAMPLE_USER_PLUGIN_TEMPLATE,
@@ -11,6 +27,7 @@ import path from 'node:path';
 import dns from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
+import { createHash, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +64,21 @@ import {
   updateTvRemoteState,
   type TvRemoteState,
 } from './tvRemoteServer';
+
+// --desk remains the legacy view inside Player, with access to its original library.
+const standaloneDesk = app.isPackaged
+  ? [deskIdentity.productName, deskIdentity.name].includes(app.getName())
+  : process.argv.includes('--desk-standalone');
+const rendererDirectory = standaloneDesk && !app.isPackaged ? 'dist-desk' : 'dist';
+if (standaloneDesk) {
+  app.setName(deskIdentity.productName);
+  // Set both roots before requesting the single-instance lock or creating a session.
+  const override = app.commandLine.getSwitchValue('user-data-dir');
+  const profile = override ? path.resolve(override) : path.join(app.getPath('appData'), deskIdentity.productName);
+  fs.mkdirSync(profile, { recursive: true, mode: 0o700 });
+  app.setPath('userData', profile);
+  app.setPath('sessionData', profile);
+}
 
 const VIDEO_EXTENSIONS = new Set([
   '.mp4',
@@ -170,7 +202,7 @@ if (process.platform !== 'win32') {
 } else {
   // On Windows (including Microsoft Store & VM/integrated GPUs), let Chromium use
   // its native D3D11 DirectComposition path without forcing zero-copy stalls.
-  app.setAppUserModelId('org.sapira.mediaplayer');
+  app.setAppUserModelId(standaloneDesk ? deskIdentity.appId : 'org.sapira.mediaplayer');
 }
 if (process.platform === 'linux') {
   app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
@@ -196,6 +228,8 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null;
 const pendingOpenPaths: string[] = [];
+const spbOpenQueue = new SpbOpenQueue();
+let deskModeRequestedByBookFile = false;
 let isMiniMode = false;
 let savedNormalBounds: Electron.Rectangle | null = null;
 let savedAlwaysOnTopBeforeMini = false;
@@ -640,6 +674,40 @@ function isDevEnvironment(): boolean {
   return process.argv.includes('--dev-server') || process.env.SAPIRA_DEV_SERVER === '1';
 }
 
+function isDeskMode(): boolean {
+  return standaloneDesk || process.argv.includes('--desk') || process.env.SAPIRA_APP === 'desk' || deskModeRequestedByBookFile || extractSapiraBookPathsFromArgv(process.argv).length > 0;
+}
+
+async function dispatchSapiraBookPaths(filePaths: string[]): Promise<void> {
+  const uniquePaths = [...new Set(filePaths.map((p) => path.resolve(p)))];
+  for (const filePath of uniquePaths) {
+    const payload = await readValidatedSapiraBookFile(filePath);
+    if (!payload) continue;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      const target = mainWindow.webContents;
+      if (target.isLoadingMainFrame()) {
+        target.once('did-finish-load', () => {
+          if (!mainWindow?.isDestroyed()) target.send('books:openProjectFile', payload);
+        });
+      } else {
+        target.send('books:openProjectFile', payload);
+      }
+    } else {
+      spbOpenQueue.enqueue(filePath);
+    }
+  }
+}
+
+function loadDeskForSapiraBookFile(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  deskModeRequestedByBookFile = true;
+  mainWindow.setTitle('Sapira Desk');
+  const load = isDevEnvironment()
+    ? mainWindow.loadURL('http://localhost:5173/desk.html')
+    : mainWindow.loadFile(path.join(__dirname, '..', rendererDirectory, 'desk.html'));
+  void load;
+}
+
 function isAllowedAppUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
@@ -648,8 +716,9 @@ function isAllowedAppUrl(rawUrl: string): boolean {
     }
     if (parsed.protocol === 'file:') {
       const expectedIndex = path.resolve(__dirname, '..', 'dist', 'index.html');
+      const expectedDesk = path.resolve(__dirname, '..', rendererDirectory, 'desk.html');
       const actualPath = path.resolve(fileURLToPath(parsed));
-      return sameFilePath(actualPath, expectedIndex);
+      return (!standaloneDesk && sameFilePath(actualPath, expectedIndex)) || sameFilePath(actualPath, expectedDesk);
     }
     return false;
   } catch {
@@ -792,9 +861,8 @@ function createWindow() {
   const isMac = process.platform === 'darwin';
 
   const isDev = isDevEnvironment();
-  const iconPath = isDev
-    ? path.join(__dirname, '..', 'public', 'sapira-logo.png')
-    : path.join(__dirname, '..', 'dist', 'sapira-logo.png');
+  const iconPath = path.join(__dirname, '..', isDev ? 'public' : rendererDirectory,
+    isDeskMode() ? 'sapira-desk-logo.png' : 'sapira-logo.png');
 
   mainWindow = new BrowserWindow({
     width: 1180,
@@ -802,7 +870,7 @@ function createWindow() {
     minWidth: 720,
     minHeight: 480,
     backgroundColor: '#04050A',
-    title: 'Sapira Media Player',
+    title: isDeskMode() ? 'Sapira Desk' : 'Sapira Media Player',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     trafficLightPosition: isMac ? { x: 16, y: 15 } : undefined,
@@ -853,6 +921,7 @@ function createWindow() {
         mainWindow?.webContents.send('media:openFiles', items);
       }
     }
+    if (spbOpenQueue.size > 0) void dispatchSapiraBookPaths(spbOpenQueue.drain());
   });
 
   mainWindow.on('enter-full-screen', () => {
@@ -872,9 +941,22 @@ function createWindow() {
     stopTranscodeEngine();
   });
 
+  mainWindow.on('focus', () => {
+    if (isDeskMode() && process.platform === 'darwin') {
+      applyDeskApplicationMenu(mainWindow);
+    }
+  });
+
   mainWindow.on('closed', () => {
     stopTranscodeEngine();
+    const closedId = mainWindow?.id;
     mainWindow = null;
+    if (typeof closedId === 'number') {
+      windowDeskMenuContexts.delete(closedId);
+    }
+    if (isDeskMode() && process.platform === 'darwin') {
+      applyDeskApplicationMenu(BrowserWindow.getFocusedWindow());
+    }
   });
 
   // Native Cut / Copy / Paste / Select All context menu when right-clicking inputs or selected text
@@ -895,17 +977,23 @@ function createWindow() {
   });
 
   if (isDev) {
-    mainWindow.loadURL('http://localhost:5173');
+    mainWindow.loadURL(isDeskMode() ? 'http://localhost:5173/desk.html' : 'http://localhost:5173');
   } else {
-    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    mainWindow.loadFile(path.join(__dirname, '..', rendererDirectory, isDeskMode() ? 'desk.html' : 'index.html'));
   }
 }
 
 function registerIpcHandlers() {
-  handleTrustedIpc('app:version', () => app.getVersion());
-  handleTrustedIpc('update:check', checkAppUpdate);
-  handleTrustedIpc('update:open', openAppUpdate);
+  const version = standaloneDesk ? deskIdentity.version : app.getVersion();
+  handleTrustedIpc('app:version', () => version);
+  handleTrustedIpc('app:identity', () => ({ standaloneDesk, version }));
+  // Desk has no published update channel. Never offer a Player installer to Desk.
+  handleTrustedIpc('update:check', async () => standaloneDesk
+    ? { kind: 'unavailable' as const, installed: version }
+    : checkAppUpdate());
+  handleTrustedIpc('update:open', standaloneDesk ? () => undefined : openAppUpdate);
   handleTrustedIpc('update:install', async () => {
+    if (standaloneDesk) return { ok: false, error: 'Desk updates unavailable' };
     return downloadAndInstallAppUpdate((ev) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('update:progress', ev);
@@ -1732,6 +1820,413 @@ function registerIpcHandlers() {
     return true;
   });
 
+  const ALLOWED_BUNDLED_PDF_FONTS = new Set([
+    'NotoSerif-Regular.ttf',
+    'NotoSerif-Italic.ttf',
+    'NotoSerif-Bold.ttf',
+    'NotoSerif-BoldItalic.ttf',
+    'NotoSans-Regular.ttf',
+    'NotoSans-Bold.ttf',
+  ]);
+
+  handleTrustedIpc('books:readBundledPdfFont', async (_event, fileName: string) => {
+    if (typeof fileName !== 'string' || !ALLOWED_BUNDLED_PDF_FONTS.has(fileName)) {
+      throw new Error('Invalid bundled PDF font name');
+    }
+    const candidates = [
+      path.join(__dirname, '..', rendererDirectory, 'fonts', 'pdf', fileName),
+      path.join(__dirname, '..', 'public', 'fonts', 'pdf', fileName),
+    ];
+    for (const candidate of candidates) {
+      try {
+        const buf = await fs.promises.readFile(candidate);
+        return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+      } catch {
+        // try next candidate
+      }
+    }
+    throw new Error(`Bundled PDF font missing: ${fileName}`);
+  });
+
+  // Sapira Scan & OCR Studio (S1 Foundation) — allowlisted local session & immutable asset IPC
+  const SAFE_SCAN_ID = /^[\w-]{4,128}$/;
+  const scanRootDir = () => path.join(app.getPath('userData'), 'sapira-scan-sessions');
+  const assertSafeScanPath = (root: string, ...parts: string[]) => {
+    const resolvedRoot = path.resolve(root);
+    const target = path.resolve(resolvedRoot, ...parts);
+    if (target !== resolvedRoot && !target.startsWith(resolvedRoot + path.sep)) {
+      throw new Error('Invalid scan workspace path');
+    }
+    return target;
+  };
+  const atomicWriteFile = async (targetPath: string, data: Buffer) => {
+    await fs.promises.mkdir(path.dirname(targetPath), { recursive: true, mode: 0o700 });
+    const tempPath = path.join(path.dirname(targetPath), `.${path.basename(targetPath)}.${randomUUID()}.tmp`);
+    try {
+      const handle = await fs.promises.open(tempPath, 'wx', 0o600);
+      try {
+        await handle.writeFile(data);
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await fs.promises.rename(tempPath, targetPath);
+    } catch (err) {
+      await fs.promises.rm(tempPath, { force: true }).catch(() => undefined);
+      throw err;
+    }
+  };
+
+  handleTrustedIpc('scan:listSessions', async () => {
+    const root = scanRootDir();
+    await fs.promises.mkdir(root, { recursive: true, mode: 0o700 });
+    const entries = await fs.promises.readdir(root, { withFileTypes: true });
+    const out: Array<{ id: string; title: string; revision: number; pageCount: number; updatedAt: number }> = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !SAFE_SCAN_ID.test(entry.name)) continue;
+      const sessionPath = assertSafeScanPath(root, entry.name, 'session.json');
+      try {
+        const raw = await fs.promises.readFile(sessionPath, 'utf8');
+        const parsed = JSON.parse(raw) as { id?: string; title?: string; revision?: number; orderedPageIds?: string[]; updatedAt?: number };
+        if (parsed.id === entry.name && typeof parsed.title === 'string' && Array.isArray(parsed.orderedPageIds)) {
+          out.push({
+            id: parsed.id,
+            title: parsed.title,
+            revision: Number(parsed.revision) || 1,
+            pageCount: parsed.orderedPageIds.length,
+            updatedAt: Number(parsed.updatedAt) || 0,
+          });
+        }
+      } catch {
+        // Skip incomplete/corrupted session directories safely
+      }
+    }
+    return out.sort((a, b) => b.updatedAt - a.updatedAt);
+  });
+
+  handleTrustedIpc('scan:loadSession', async (_event, sessionId: string) => {
+    if (typeof sessionId !== 'string' || !SAFE_SCAN_ID.test(sessionId)) throw new Error('Invalid scan session id');
+    const root = scanRootDir();
+    const sessionPath = assertSafeScanPath(root, sessionId, 'session.json');
+    const stat = await fs.promises.lstat(sessionPath);
+    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error('Invalid scan session file');
+    return fs.promises.readFile(sessionPath, 'utf8');
+  });
+
+  handleTrustedIpc('scan:saveSession', async (_event, payload: { sessionId: string; json: string; expectedSha256?: string }) => {
+    if (!payload || typeof payload.sessionId !== 'string' || !SAFE_SCAN_ID.test(payload.sessionId) || typeof payload.json !== 'string') {
+      throw new Error('Invalid scan session payload');
+    }
+    const buf = Buffer.from(payload.json, 'utf8');
+    if (buf.byteLength === 0 || buf.byteLength > 8 * 1024 * 1024) throw new Error('Scan session payload size invalid');
+    const sha256 = createHash('sha256').update(buf).digest('hex');
+    if (payload.expectedSha256 && payload.expectedSha256 !== sha256) throw new Error('Scan session checksum mismatch');
+    const root = scanRootDir();
+    const sessionPath = assertSafeScanPath(root, payload.sessionId, 'session.json');
+    await atomicWriteFile(sessionPath, buf);
+    const verify = createHash('sha256').update(await fs.promises.readFile(sessionPath)).digest('hex');
+    return { sha256: verify };
+  });
+
+  handleTrustedIpc('scan:deleteSession', async (_event, sessionId: string) => {
+    if (typeof sessionId !== 'string' || !SAFE_SCAN_ID.test(sessionId)) throw new Error('Invalid scan session id');
+    const root = scanRootDir();
+    const dirPath = assertSafeScanPath(root, sessionId);
+    await fs.promises.rm(dirPath, { recursive: true, force: true });
+    return true;
+  });
+
+  handleTrustedIpc('scan:saveAsset', async (_event, payload: { sessionId: string; assetId: string; data: Uint8Array }) => {
+    if (
+      !payload ||
+      typeof payload.sessionId !== 'string' || !SAFE_SCAN_ID.test(payload.sessionId) ||
+      typeof payload.assetId !== 'string' || !SAFE_SCAN_ID.test(payload.assetId) ||
+      !(payload.data instanceof Uint8Array) ||
+      payload.data.byteLength === 0 || payload.data.byteLength > 64 * 1024 * 1024
+    ) {
+      throw new Error('Invalid scan asset payload');
+    }
+    const root = scanRootDir();
+    const assetPath = assertSafeScanPath(root, payload.sessionId, 'assets', `${payload.assetId}.bin`);
+    const buf = Buffer.from(payload.data);
+    try {
+      await fs.promises.access(assetPath);
+    } catch {
+      await atomicWriteFile(assetPath, buf);
+    }
+    const stored = await fs.promises.readFile(assetPath);
+    return { sha256: createHash('sha256').update(stored).digest('hex'), byteLength: stored.byteLength };
+  });
+
+  handleTrustedIpc('scan:readAsset', async (_event, payload: { sessionId: string; assetId: string }) => {
+    if (
+      !payload ||
+      typeof payload.sessionId !== 'string' || !SAFE_SCAN_ID.test(payload.sessionId) ||
+      typeof payload.assetId !== 'string' || !SAFE_SCAN_ID.test(payload.assetId)
+    ) {
+      throw new Error('Invalid scan asset reference');
+    }
+    const root = scanRootDir();
+    const assetPath = assertSafeScanPath(root, payload.sessionId, 'assets', `${payload.assetId}.bin`);
+    const stat = await fs.promises.lstat(assetPath);
+    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error('Invalid scan asset file');
+    const buf = await fs.promises.readFile(assetPath);
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  });
+
+  // Sapira Scan & OCR Studio (S3 Offline OCR) — bounded local Tesseract.js WASM worker with local tessdata
+  const ALLOWED_OCR_LANGS = new Set(['ron', 'ita', 'eng']);
+  const resolveOcrTessdataDir = async (): Promise<string | null> => {
+    const candidates = [
+      path.join(__dirname, '..', rendererDirectory, 'ocr', 'tessdata'),
+      path.join(__dirname, '..', 'public', 'ocr', 'tessdata'),
+    ];
+    for (const dir of candidates) {
+      try {
+        const stat = await fs.promises.stat(dir);
+        if (stat.isDirectory()) return dir;
+      } catch {
+        // try next
+      }
+    }
+    return null;
+  };
+  let activeOcrWorker: { terminate: () => Promise<unknown> } | null = null;
+
+  handleTrustedIpc('scan:getOcrStatus', async () => {
+    const dir = await resolveOcrTessdataDir();
+    if (!dir) return { available: false, languages: [] as string[], engineVersion: 'tesseract.js 7.0.0' };
+    const installed: string[] = [];
+    for (const code of ALLOWED_OCR_LANGS) {
+      try {
+        await fs.promises.access(path.join(dir, `${code}.traineddata.gz`));
+        installed.push(code);
+      } catch {
+        // model missing
+      }
+    }
+    return { available: installed.length > 0, languages: installed, engineVersion: 'tesseract.js 7.0.0' };
+  });
+
+  handleTrustedIpc('scan:cancelOcr', async () => {
+    if (activeOcrWorker) {
+      const w = activeOcrWorker;
+      activeOcrWorker = null;
+      await w.terminate().catch(() => undefined);
+    }
+    return true;
+  });
+
+  handleTrustedIpc('scan:runOcr', async (_event, payload: { imageData: Uint8Array; languages: string[] }) => {
+    if (!payload || !(payload.imageData instanceof Uint8Array) || payload.imageData.byteLength === 0 || payload.imageData.byteLength > 32 * 1024 * 1024) {
+      throw new Error('Invalid OCR image payload');
+    }
+    const langs = Array.isArray(payload.languages)
+      ? [...new Set(payload.languages.filter((l) => typeof l === 'string' && ALLOWED_OCR_LANGS.has(l)))]
+      : [];
+    if (!langs.length) throw new Error('No supported OCR languages selected');
+    const tessdataDir = await resolveOcrTessdataDir();
+    if (!tessdataDir) throw new Error('Offline OCR language models not installed');
+    for (const code of langs) {
+      try {
+        await fs.promises.access(path.join(tessdataDir, `${code}.traineddata.gz`));
+      } catch {
+        throw new Error(`OCR language pack missing: ${code}`);
+      }
+    }
+    if (activeOcrWorker) {
+      await activeOcrWorker.terminate().catch(() => undefined);
+      activeOcrWorker = null;
+    }
+    const { createWorker } = await import('tesseract.js');
+    const worker = await createWorker(langs.join('+'), 1, {
+      langPath: tessdataDir,
+      cacheMethod: 'none',
+    });
+    activeOcrWorker = worker;
+    try {
+      const timeoutPromise = new Promise<never>((_resolve, reject) =>
+        setTimeout(() => reject(new Error('OCR timeout (60s)')), 60_000),
+      );
+      const result = await Promise.race([
+        worker.recognize(Buffer.from(payload.imageData), {}, { blocks: true }),
+        timeoutPromise,
+      ]);
+      const rawWords: Array<{ text: string; confidence: number | null; bbox: { x0: number; y0: number; x1: number; y1: number }; blockIndex: number; lineIndex: number }> = [];
+      (result.data.blocks || []).forEach((block, bIdx) => {
+        let lIdx = 0;
+        (block.paragraphs || []).forEach((para) => {
+          (para.lines || []).forEach((line) => {
+            (line.words || []).forEach((word) => {
+              if (!word.text || !word.text.trim()) return;
+              rawWords.push({
+                text: word.text,
+                confidence: typeof word.confidence === 'number' ? Math.round(word.confidence) : null,
+                bbox: { x0: word.bbox.x0, y0: word.bbox.y0, x1: word.bbox.x1, y1: word.bbox.y1 },
+                blockIndex: bIdx,
+                lineIndex: lIdx,
+              });
+            });
+            lIdx++;
+          });
+        });
+      });
+      return {
+        engineVersion: 'tesseract.js 7.0.0 (tessdata_fast)',
+        languages: langs,
+        meanConfidence: typeof result.data.confidence === 'number' ? Math.round(result.data.confidence) : null,
+        rawWords,
+      };
+    } finally {
+      if (activeOcrWorker === worker) activeOcrWorker = null;
+      await worker.terminate().catch(() => undefined);
+    }
+  });
+
+  handleTrustedIpc('scan:saveExport', async (_event, payload: { data: Uint8Array; name: string; format: 'pdf' | 'txt' }) => {
+    if (!payload || (payload.format !== 'pdf' && payload.format !== 'txt') || !(payload.data instanceof Uint8Array) || payload.data.byteLength === 0 || payload.data.byteLength > 256 * 1024 * 1024 || typeof payload.name !== 'string') {
+      throw new Error('Invalid Scan export payload');
+    }
+    const stem = payload.name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N} ._-]/gu, '_').replace(/^\.+/, '').slice(0, 100) || 'sapira-scan';
+    const ext = payload.format;
+    const result = await dialog.showSaveDialog({
+      title: 'Export Sapira Scan & OCR',
+      defaultPath: path.join(app.getPath('documents'), `${stem}.${ext}`),
+      filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+    });
+    if (result.canceled || !result.filePath) return { canceled: true as const };
+    const target = path.resolve(result.filePath);
+    if (path.extname(target).toLowerCase() !== `.${ext}`) {
+      throw new Error('Scan export extension mismatch');
+    }
+    const sessionsRoot = path.resolve(path.join(app.getPath('userData'), 'sapira-scan-sessions'));
+    if (target === sessionsRoot || target.startsWith(`${sessionsRoot}${path.sep}`)) {
+      throw new Error('Cannot overwrite internal Scan session storage');
+    }
+    const parent = path.dirname(target);
+    const temp = path.join(parent, `.${path.basename(target)}.${randomUUID()}.tmp`);
+    try {
+      const handle = await fs.promises.open(temp, 'wx', 0o600);
+      try {
+        await handle.writeFile(Buffer.from(payload.data));
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await fs.promises.rename(temp, target);
+      const written = await fs.promises.readFile(target);
+      return {
+        canceled: false as const,
+        filePath: target,
+        fileName: path.basename(target),
+        byteLength: written.byteLength,
+        sha256: createHash('sha256').update(written).digest('hex'),
+      };
+    } catch (error) {
+      await fs.promises.rm(temp, { force: true }).catch(() => undefined);
+      throw error;
+    }
+  });
+
+  handleTrustedIpc('scan:saveExportImages', async (_event, payload: { files: Array<{ name: string; data: Uint8Array }> }) => {
+    if (!payload || !Array.isArray(payload.files) || payload.files.length === 0 || payload.files.length > 200) {
+      throw new Error('Invalid Scan page-images export payload');
+    }
+    const result = await dialog.showOpenDialog({
+      title: 'Select Output Folder for Scan Pages',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (result.canceled || !result.filePaths?.[0]) return { canceled: true as const };
+    const dir = path.resolve(result.filePaths[0]);
+    const sessionsRoot = path.resolve(path.join(app.getPath('userData'), 'sapira-scan-sessions'));
+    if (dir === sessionsRoot || dir.startsWith(`${sessionsRoot}${path.sep}`)) {
+      throw new Error('Cannot export into internal Scan session storage');
+    }
+    const saved: Array<{ fileName: string; byteLength: number; sha256: string }> = [];
+    for (const item of payload.files) {
+      if (!item || typeof item.name !== 'string' || !(item.data instanceof Uint8Array) || item.data.byteLength === 0 || item.data.byteLength > 64 * 1024 * 1024) {
+        throw new Error('Invalid page image item');
+      }
+      const safeName = item.name.replace(/[^\p{L}\p{N} ._-]/gu, '_').replace(/^\.+/, '').slice(0, 120) || 'page.jpg';
+      if (!/\.(png|jpe?g)$/i.test(safeName)) throw new Error('Invalid page image extension');
+      const target = path.join(dir, safeName);
+      const temp = path.join(dir, `.${safeName}.${randomUUID()}.tmp`);
+      try {
+        const handle = await fs.promises.open(temp, 'wx', 0o600);
+        try {
+          await handle.writeFile(Buffer.from(item.data));
+          await handle.sync();
+        } finally {
+          await handle.close();
+        }
+        await fs.promises.rename(temp, target);
+        const written = await fs.promises.readFile(target);
+        saved.push({
+          fileName: safeName,
+          byteLength: written.byteLength,
+          sha256: createHash('sha256').update(written).digest('hex'),
+        });
+      } catch (error) {
+        await fs.promises.rm(temp, { force: true }).catch(() => undefined);
+        throw error;
+      }
+    }
+    return { canceled: false as const, directoryPath: dir, files: saved };
+  });
+
+  // The renderer only receives an opaque key for PDFs approved through the native dialog.
+  const publishingReceipts = path.join(app.getPath('userData'), 'books-pdf-receipts');
+  handleTrustedIpc('books:publishingArtifact', async (_event, id: string, action: string) => {
+    if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id) || !['check','open','reveal'].includes(action)) return 'unavailable';
+    try {
+      const record = JSON.parse(await fs.promises.readFile(path.join(publishingReceipts,id), 'utf8'));
+      if (path.extname(record.target).toLowerCase() !== '.pdf') return 'unavailable';
+      const stat = await fs.promises.lstat(record.target);
+      if (!stat.isFile() || stat.size !== record.size || stat.size > 256*1024*1024) return 'changed';
+      const hash = createHash('sha256');
+      for await (const chunk of fs.createReadStream(record.target)) hash.update(chunk);
+      if (hash.digest('hex') !== record.sha256) return 'changed';
+      if (action === 'open' && await shell.openPath(record.target)) return 'unavailable';
+      if (action === 'reveal') shell.showItemInFolder(record.target);
+      return 'ok';
+    } catch (e) { return (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unavailable'; }
+  });
+
+  handleTrustedIpc('books:savePublishingExport', async (_event, payload: { data: Uint8Array; name: string; format: 'epub' | 'pdf' | 'json' }) => {
+    if (!payload || !['epub', 'pdf', 'json'].includes(payload.format) || !(payload.data instanceof Uint8Array) || payload.data.byteLength === 0 || payload.data.byteLength > 256 * 1024 * 1024 || typeof payload.name !== 'string') throw new Error('Invalid Books export');
+    const stem = payload.name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N} ._-]/gu, '_').replace(/^\.+/, '').slice(0, 100) || 'sapira-book';
+    const extension = payload.format;
+    const result = await dialog.showSaveDialog({ title: 'Export Sapira Books', defaultPath: path.join(app.getPath('documents'), `${stem}.${extension}`), filters: [{ name: extension.toUpperCase(), extensions: [extension] }] });
+    if (result.canceled || !result.filePath) return { canceled: true as const };
+    const target = path.resolve(result.filePath);
+    if (path.extname(target).toLowerCase() !== `.${extension}`) throw new Error('Publishing export extension mismatch');
+    const parent = path.dirname(target);
+    const temp = path.join(parent, `.${path.basename(target)}.${randomUUID()}.tmp`);
+    try {
+      const handle = await fs.promises.open(temp, 'wx', 0o600);
+      try { await handle.writeFile(Buffer.from(payload.data)); await handle.sync(); } finally { await handle.close(); }
+      const expected = createHash('sha256').update(payload.data).digest('hex');
+      if (createHash('sha256').update(await fs.promises.readFile(temp)).digest('hex') !== expected) throw Error('Staging mismatch');
+      await fs.promises.rename(temp, target);
+      const bytes = await fs.promises.readFile(target);
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      if (sha256 !== expected) throw Error('Saved bytes mismatch');
+      let receiptId: string | undefined;
+      if (extension === 'pdf' && bytes.subarray(0,5).toString() === '%PDF-') {
+        try {
+          const key = randomUUID();
+          await fs.promises.mkdir(publishingReceipts,{recursive:true, mode:0o700});
+          await fs.promises.writeFile(path.join(publishingReceipts,key), JSON.stringify({target,sha256,size:bytes.length}),{flag:'wx',mode:0o600});
+          receiptId = key;
+        } catch { /* Saving the PDF succeeded even if future access is unavailable. */ }
+      }
+      return { canceled: false as const, filePath: target, size: bytes.byteLength, sha256, receiptId };
+    } catch (error) {
+      await fs.promises.rm(temp, { force: true }).catch(() => undefined);
+      throw error;
+    }
+  });
+
   handleTrustedIpc(
     'media:saveScreenshot',
     async (
@@ -1858,6 +2353,141 @@ function registerIpcHandlers() {
     return Boolean(findYtDlpPath());
   });
 
+  handleTrustedIpc('desk:updateMenuContext', (event, rawPayload: unknown) => {
+    if (!isDeskMode() || process.platform !== 'darwin') return false;
+    const senderWin = BrowserWindow.fromWebContents(event.sender);
+    if (!senderWin || senderWin.isDestroyed()) return false;
+    const nextCtx = validateDeskMenuContext(rawPayload);
+    const prevCtx = windowDeskMenuContexts.get(senderWin.id);
+    if (prevCtx && deskMenuContextEquals(prevCtx, nextCtx)) return true;
+    windowDeskMenuContexts.set(senderWin.id, nextCtx);
+    const focused = BrowserWindow.getFocusedWindow();
+    if (!focused || focused.id === senderWin.id) {
+      scheduleDeskMenuRebuild(senderWin);
+    }
+    return true;
+  });
+
+  // Print Studio Phase 1.1: Native printer enumeration & explicit OS print dialog (silent ALWAYS false)
+  const activePrintWindows = new Set<number>();
+
+  handleTrustedIpc('print:listPrinters', async (event) => {
+    try {
+      const list = await event.sender.getPrintersAsync();
+      return list.map((p) => ({
+        deviceId: String(p.name || ''),
+        displayName: String(p.displayName || p.name || ''),
+        isDefault: Boolean((p as { isDefault?: boolean }).isDefault),
+        availability: 'available' as const,
+        capabilities: {
+          duplex: 'unknown' as const,
+          color: 'unknown' as const,
+          hardwareMargins: 'unknown' as const,
+        },
+      })).filter((p) => p.deviceId.length > 0);
+    } catch {
+      return [];
+    }
+  });
+
+  handleTrustedIpc('print:dispatchPdf', async (event, rawPayload: unknown) => {
+    const senderWin = BrowserWindow.fromWebContents(event.sender);
+    if (!senderWin || senderWin.isDestroyed()) {
+      return { status: 'failed', message: 'window-unavailable' };
+    }
+    if (activePrintWindows.has(senderWin.id)) {
+      return { status: 'failed', message: 'print-dialog-already-open' };
+    }
+    if (!rawPayload || typeof rawPayload !== 'object') {
+      return { status: 'failed', message: 'invalid-payload' };
+    }
+    const p = rawPayload as {
+      pdfBytes?: unknown;
+      pageImages?: unknown;
+      pageRects?: unknown;
+      sheetWidthMm?: unknown;
+      sheetHeightMm?: unknown;
+      deviceName?: unknown;
+      copies?: unknown;
+      landscape?: unknown;
+    };
+    const rawBytes = p.pdfBytes instanceof Uint8Array
+      ? p.pdfBytes
+      : ArrayBuffer.isView(p.pdfBytes)
+        ? new Uint8Array(p.pdfBytes.buffer, p.pdfBytes.byteOffset, p.pdfBytes.byteLength)
+        : null;
+    if (!rawBytes || rawBytes.byteLength < 8 || rawBytes.byteLength > 64 * 1024 * 1024) {
+      return { status: 'failed', message: 'invalid-pdf-bytes' };
+    }
+    // Verify %PDF- magic header
+    if (rawBytes[0] !== 0x25 || rawBytes[1] !== 0x50 || rawBytes[2] !== 0x44 || rawBytes[3] !== 0x46) {
+      return { status: 'failed', message: 'invalid-pdf-header' };
+    }
+    const { copies, sheetWidthMm: sheetW, sheetHeightMm: sheetH, pageImages, pageRects, deviceName } = p;
+    if (typeof copies!=='number' || !Number.isInteger(copies) || copies<1 || copies>99 ||
+        typeof sheetW!=='number' || typeof sheetH!=='number' ||
+        ![sheetW,sheetH].every(n=>Number.isFinite(n)&&n>=50&&n<=1000) || p.landscape!==(sheetW>sheetH) ||
+        (deviceName!==undefined && (typeof deviceName!=='string'|| !deviceName.trim()||deviceName.length>512||deviceName.includes('\0'))) ||
+        !Array.isArray(pageImages) || !Array.isArray(pageRects) || pageRects.length!==pageImages.length ||
+        !pageImages.length || pageImages.length>200 || pageImages.reduce((n,s)=>n+(typeof s==='string'?s.length:Infinity),0)>256*1024*1024 ||
+        !pageImages.every(s=>typeof s==='string' && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s))) {
+      return { status:'failed',message:'invalid-print-job' };
+    }
+    const ownerId = senderWin.id;
+    activePrintWindows.add(ownerId);
+    const tmpJobDir = path.join(app.getPath('temp'), 'sapira-print-tmp', `job-${randomUUID()}`);
+    let printWin: BrowserWindow | null = null;
+    try {
+      fs.mkdirSync(tmpJobDir, { recursive:true, mode:0o700 });
+      const imgTags: string[] = [];
+      for (let i = 0; i < pageImages.length; i += 1) {
+        const isPng = pageImages[i].startsWith('data:image/png;');
+        const b64 = pageImages[i].slice(pageImages[i].indexOf(',') + 1);
+        const fileName = `page-${i}.${isPng ? 'png' : 'jpg'}`;
+        fs.writeFileSync(path.join(tmpJobDir, fileName), Buffer.from(b64, 'base64'));
+        imgTags.push(`<section class="p"><img style="${pageStyle(pageRects[i])}" src="${fileName}" alt="" /></section>`);
+      }
+      const html = `<!doctype html><html><head><meta charset="utf-8"><style>${printCss(sheetW,sheetH)}</style></head><body>${imgTags.join('')}</body></html>`;
+      const loadTarget = path.join(tmpJobDir, 'print.html');
+      fs.writeFileSync(loadTarget, html, 'utf8');
+      printWin = new BrowserWindow({
+        show: false,
+        width: 800,
+        height: 1000,
+        webPreferences: {
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          plugins: true,
+        },
+      });
+      await printWin.loadFile(loadTarget);
+      printWin.webContents.setZoomFactor(1);
+      await printWin.webContents.executeJavaScript(
+        'Promise.all([document.fonts.ready,...Array.from(document.images,i=>i.decode())]).then(()=>true)',
+      );
+      const outcome = await new Promise<{ status: 'accepted' | 'cancelled' | 'unknown' | 'failed'; message?: string }>((resolve) => {
+        if (!printWin || printWin.isDestroyed()) {
+          resolve({ status: 'failed', message: 'print-window-closed' });
+          return;
+        }
+        printWin.webContents.print(nativeOptions(sheetW,sheetH,copies,deviceName),
+          (success, reason) => resolve(printResult(success,reason)));
+      });
+      return outcome;
+    } catch (err) {
+      return { status: 'failed', message: err instanceof Error ? err.message : 'print-dispatch-failed' };
+    } finally {
+      activePrintWindows.delete(ownerId);
+      try {
+        if (printWin && !printWin.isDestroyed()) printWin.destroy();
+      } catch { /* ignore */ }
+      setTimeout(() => {
+        try { fs.rmSync(tmpJobDir, { recursive: true, force: true }); } catch { /* ignore */ }
+      }, 4000);
+    }
+  });
+
   handleTrustedIpc(
     'stream:resolveExternal',
     async (_event, payload: { url: string; preferAudio?: boolean }) => {
@@ -1871,8 +2501,70 @@ function registerIpcHandlers() {
   );
 }
 
+const windowDeskMenuContexts = new Map<number, DeskMenuContext>();
+let deskMenuRebuildTimer: NodeJS.Timeout | null = null;
+let lastAppliedDeskMenuCtx: DeskMenuContext | null = null;
+
+function scheduleDeskMenuRebuild(targetWin: BrowserWindow | null) {
+  if (deskMenuRebuildTimer) clearTimeout(deskMenuRebuildTimer);
+  deskMenuRebuildTimer = setTimeout(() => {
+    deskMenuRebuildTimer = null;
+    applyDeskApplicationMenu(targetWin && !targetWin.isDestroyed() ? targetWin : BrowserWindow.getFocusedWindow());
+  }, 40);
+}
+
+function handleDeskMenuCommand(commandId: string) {
+  if (!DESK_MENU_COMMAND_IDS.has(commandId)) return;
+  const targetWin = BrowserWindow.getFocusedWindow() ?? mainWindow;
+
+  if (commandId === 'app.about' && (!targetWin || targetWin.isDestroyed())) {
+    void dialog.showMessageBox({
+      type: 'info',
+      title: deskIdentity.productName,
+      message: deskIdentity.productName,
+      detail: `Version ${deskIdentity.version} · Local-first Desktop Office Suite`,
+    });
+    return;
+  }
+
+  if (!targetWin || targetWin.isDestroyed()) {
+    if (commandId === 'file.new' || commandId === 'file.open') {
+      createWindow();
+      mainWindow?.webContents.once('did-finish-load', () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('desk:menuCommand', commandId);
+        }
+      });
+    }
+    return;
+  }
+
+  if (commandId === 'file.closeWindow') {
+    targetWin.close();
+    return;
+  }
+
+  targetWin.webContents.send('desk:menuCommand', commandId);
+}
+
+function applyDeskApplicationMenu(targetWin: BrowserWindow | null) {
+  if (!isDeskMode() || process.platform !== 'darwin') return;
+  const hasLiveWindow = Boolean(targetWin && !targetWin.isDestroyed());
+  const ctx: DeskMenuContext = hasLiveWindow && targetWin
+    ? (windowDeskMenuContexts.get(targetWin.id) ?? { ...DEFAULT_DESK_MENU_CONTEXT, hasWindow: true })
+    : { ...DEFAULT_DESK_MENU_CONTEXT, hasWindow: false };
+  if (lastAppliedDeskMenuCtx && deskMenuContextEquals(lastAppliedDeskMenuCtx, ctx)) return;
+  lastAppliedDeskMenuCtx = ctx;
+  const template = buildDeskMacMenuTemplate(ctx, handleDeskMenuCommand, deskIdentity.productName);
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
 function setupApplicationMenu() {
   const isMac = process.platform === 'darwin';
+  if (isDeskMode() && isMac) {
+    applyDeskApplicationMenu(mainWindow);
+    return;
+  }
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'appMenu' as const }] : []),
     { label: 'Sapira Connect', submenu: [{
@@ -1902,23 +2594,48 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', (_event, argv) => {
+  app.on('second-instance', (_event, argv, workingDirectory) => {
     const cliPaths = extractMediaPathsFromArgv(argv);
+    const bookPaths = extractSapiraBookPathsFromArgv(argv, workingDirectory);
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
+      if (bookPaths.length > 0) {
+        if (!isDeskMode()) {
+          loadDeskForSapiraBookFile();
+          mainWindow.webContents.once('did-finish-load', () => { void dispatchSapiraBookPaths(bookPaths); });
+        } else void dispatchSapiraBookPaths(bookPaths);
+      }
       if (cliPaths.length > 0) {
         const items = collectMediaFromPaths(cliPaths);
         if (items.length > 0) {
           mainWindow.webContents.send('media:openFiles', items);
         }
       }
+    } else if (bookPaths.length > 0) {
+      deskModeRequestedByBookFile = true;
+      spbOpenQueue.enqueueMany(bookPaths);
     }
   });
 }
 
 app.on('open-file', (event, filePath) => {
   event.preventDefault();
+  if (isSapiraBookProjectPath(filePath)) {
+    const needsDesk = !isDeskMode();
+    deskModeRequestedByBookFile = true;
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+      if (needsDesk) {
+        loadDeskForSapiraBookFile();
+        mainWindow.webContents.once('did-finish-load', () => { void dispatchSapiraBookPaths([filePath]); });
+      } else void dispatchSapiraBookPaths([filePath]);
+    } else {
+      spbOpenQueue.enqueue(filePath);
+    }
+    return;
+  }
   if (mainWindow && mainWindow.webContents) {
     const items = collectMediaFromPaths([filePath]);
     if (items.length > 0) {
@@ -1935,6 +2652,7 @@ app.whenReady().then(() => {
   if (initialCliPaths.length > 0) {
     pendingOpenPaths.push(...initialCliPaths);
   }
+  spbOpenQueue.enqueueMany(extractSapiraBookPathsFromArgv(process.argv));
 
   // Ensure YouTube Embed & CDN requests from Electron (file:// / localhost) send a valid HTTPS Referer (prevents Error 153)
   session.defaultSession.webRequest.onBeforeSendHeaders(

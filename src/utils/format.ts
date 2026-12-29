@@ -242,3 +242,37 @@ export function createTrackFromStreamUrl(
     return null;
   }
 }
+
+const QUALITY_RE = /\b(2160p|4K|1080p|720p|480p|UHD|HDR10\+?|HDR)\b/i;
+const RELEASE_TAG_RE =
+  /(?:[\s._-]+(?:2160p|1080p|720p|480p|4K|UHD|HDR10\+?|HDR|BLURAY|Blu-?Ray|BRRip|BDRip|WEBRip|WEB-?DL|HDTV|DVDRip|REMUX|x264|x265|H\.?264|H\.?265|HEVC|AV1|10bit|AAC\d*\.?\d*|DDP\d*\.?\d*|AC3|DTS(?:-HD)?|ATMOS|YTS(?:\.[A-Z]+)?|YIFY|RARBG|AMZN|NF|PROPER|REPACK|EXTENDED|UNRATED|DIRECTORS?\.?CUT|\[[^\]]*$)).*$/i;
+
+/**
+ * Normalizes dot-separated scene/movie filenames (e.g. "Avatar.The.Way.Of.Water.2022.BLURAY.720p.x264-[YTS")
+ * into crisp human titles ("Avatar The Way Of Water (2022)") plus an optional resolution badge ("720p").
+ * Leaves normal music/radio/photo titles untouched.
+ */
+export function cleanMediaDisplayTitle(raw: string): { title: string; qualityBadge: string | null } {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return { title: '', qualityBadge: null };
+
+  const qualityMatch = trimmed.match(QUALITY_RE);
+  const qualityBadge = qualityMatch ? qualityMatch[1].toUpperCase().replace('P', 'p') : null;
+
+  // Only run scene-filename cleanup when the name clearly looks like a release filename
+  const dotCount = (trimmed.match(/\./g) || []).length;
+  const hasReleaseSignal = qualityMatch !== null || RELEASE_TAG_RE.test(trimmed);
+  if (dotCount < 2 && !hasReleaseSignal) {
+    return { title: trimmed, qualityBadge: null };
+  }
+
+  let cleaned = trimmed.replace(RELEASE_TAG_RE, '');
+  cleaned = cleaned.replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim();
+  cleaned = cleaned.replace(/\s+\b((?:19|20)\d{2})\b$/, ' ($1)');
+  cleaned = cleaned.replace(/[\s\-–—\[({]+$/, '').trim();
+
+  return {
+    title: cleaned.length >= 2 ? cleaned : trimmed,
+    qualityBadge,
+  };
+}

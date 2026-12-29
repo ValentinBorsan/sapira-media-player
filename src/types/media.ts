@@ -231,10 +231,19 @@ export interface MediaTrack {
   remoteFallbacks?: string[];
   remoteCountry?: string;
   /** On-demand catalog source (finite tracks, not live radio). */
-  remoteSource?: 'jamendo' | 'podcast' | 'openverse';
+  remoteSource?: 'jamendo' | 'podcast' | 'audiobook' | 'openverse';
   remoteLicenseUrl?: string;
   remoteLicenseType?: string;
   remotePageUrl?: string;
+  /** Optional Stories metadata (Podcast / Audiobook) — populated strictly from real provider fields */
+  remoteShowTitle?: string;
+  remoteDescription?: string;
+  remotePublishedAt?: number;
+  remoteNarrator?: string;
+  remoteBookId?: string;
+  remoteChapterIndex?: number;
+  remoteChapterCount?: number;
+  remoteBookTotalDurationSec?: number;
 }
 
 export interface ScannedPdfFile {
@@ -258,6 +267,7 @@ export interface SapiraBridge {
   platform: string;
   isWindowsStore?: boolean;
   getAppVersion: () => Promise<string>;
+  getAppIdentity?: () => Promise<{ standaloneDesk: boolean; version: string }>;
   checkUpdate: () => Promise<import('../../electron/appUpdates').UpdateStatus>;
   openUpdate: () => Promise<void>;
   installUpdate?: () => Promise<{ ok: boolean; error?: string }>;
@@ -344,6 +354,20 @@ export interface SapiraBridge {
   exportPluginTemplate: () => Promise<boolean>;
   findLyricsForAudio: (audioPath: string) => Promise<SubtitleFilePayload | null>;
   saveEditedImage: (payload: { data: Uint8Array; name: string; format: 'png' | 'jpg' | 'webp' }) => Promise<boolean>;
+  scanListSessions?: () => Promise<Array<{ id: string; title: string; revision: number; pageCount: number; updatedAt: number }>>;
+  scanLoadSession?: (sessionId: string) => Promise<string>;
+  scanSaveSession?: (payload: { sessionId: string; json: string; expectedSha256?: string }) => Promise<{ sha256: string }>;
+  scanDeleteSession?: (sessionId: string) => Promise<boolean>;
+  scanSaveAsset?: (payload: { sessionId: string; assetId: string; data: Uint8Array }) => Promise<{ sha256: string; byteLength: number }>;
+  scanGetOcrStatus?: () => Promise<{ available: boolean; languages: string[]; engineVersion: string }>;
+  scanRunOcr?: (payload: { imageData: Uint8Array; languages: string[] }) => Promise<{ engineVersion: string; languages: string[]; meanConfidence: number | null; rawWords: Array<{ text: string; confidence: number | null; bbox: { x0: number; y0: number; x1: number; y1: number }; blockIndex: number; lineIndex: number }> }>;
+  scanCancelOcr?: () => Promise<boolean>;
+  scanSaveExport?: (payload: { data: Uint8Array; name: string; format: 'pdf' | 'txt' }) => Promise<{ canceled: true } | { canceled: false; filePath: string; fileName: string; byteLength: number; sha256: string }>;
+  scanSaveExportImages?: (payload: { files: Array<{ name: string; data: Uint8Array }> }) => Promise<{ canceled: true } | { canceled: false; directoryPath: string; files: Array<{ fileName: string; byteLength: number; sha256: string }> }>;
+  scanReadAsset?: (payload: { sessionId: string; assetId: string }) => Promise<Uint8Array>;
+  readBundledPdfFont?: (fileName: string) => Promise<Uint8Array>;
+  publishingArtifact?: (id: string, action: 'check' | 'open' | 'reveal') => Promise<'ok' | 'missing' | 'changed' | 'unavailable'>;
+  saveBooksPublishingExport?: (payload: { data: Uint8Array; name: string; format: 'epub' | 'pdf' | 'json' }) => Promise<{ canceled: true } | { canceled: false; filePath: string; size: number; sha256: string; receiptId?: string }>;
   saveScreenshot: (payload: {
     dataUrl: string;
     trackName: string;
@@ -371,6 +395,36 @@ export interface SapiraBridge {
   updateTvRemoteState?: (state: Record<string, unknown>) => Promise<boolean>;
   onTvRemoteCommand?: (callback: (action: string) => void) => () => void;
   onOpenFiles: (callback: (items: ScannedMediaFile[]) => void) => () => void;
+  onOpenSapiraBookProject: (callback: (payload: SapiraBookProjectOpenPayload) => void) => () => void;
+  updateDeskMenuContext?: (ctx: Record<string, unknown>) => Promise<boolean>;
+  onDeskMenuCommand?: (callback: (commandId: string) => void) => () => void;
+  printListPrinters?: () => Promise<Array<{
+    deviceId: string;
+    displayName: string;
+    isDefault: boolean;
+    availability: 'available' | 'unknown';
+    capabilities: {
+      duplex: 'supported' | 'unsupported' | 'unknown';
+      color: 'supported' | 'unsupported' | 'unknown';
+      hardwareMargins: 'supported' | 'unsupported' | 'unknown';
+    };
+  }>>;
+  printDispatchPdf?: (payload: {
+    pdfBytes: Uint8Array;
+    pageImages: string[];
+    pageRects: { x:number; y:number; width:number; height:number }[];
+    sheetWidthMm?: number;
+    sheetHeightMm?: number;
+    deviceName?: string;
+    copies: number;
+    landscape: boolean;
+  }) => Promise<{ status: 'accepted' | 'cancelled' | 'unknown' | 'failed'; message?: string }>;
+}
+
+export interface SapiraBookProjectOpenPayload {
+  name: string;
+  bytes?: Uint8Array;
+  error?: 'file-too-large' | 'file-unreadable';
 }
 
 declare global {

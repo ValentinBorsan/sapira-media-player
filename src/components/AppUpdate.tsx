@@ -55,6 +55,10 @@ export const updateCopy: Record<SapiraLanguage, [string]> = {
   ro: ['Verifică actualizări'],
   en: ['Check for updates'],
   it: ['Controlla aggiornamenti'],
+  fr: ['Rechercher des mises à jour'],
+  es: ['Buscar actualizaciones'],
+  de: ['Nach Updates suchen'],
+  ar: ['التحقق من التحديثات'],
 };
 
 function fmtMb(bytes: number): string {

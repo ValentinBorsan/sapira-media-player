@@ -52,6 +52,7 @@ interface PdfReaderModalProps {
   isPlaying: boolean;
   onTogglePlay: () => void;
   onPickAnotherPdf: () => void;
+  onReady?: () => void;
   onClose: () => void;
 }
 
@@ -60,6 +61,7 @@ interface PdfTextItem {
 }
 
 interface PdfPageHandle {
+  rotate?: number;
   getViewport: (opts: { scale: number; rotation?: number }) => { width: number; height: number };
   render: (opts: {
     canvasContext: CanvasRenderingContext2D;
@@ -210,13 +212,14 @@ export function PdfReaderModal({
   isPlaying,
   onTogglePlay,
   onPickAnotherPdf,
+  onReady,
   onClose,
 }: PdfReaderModalProps) {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const paperRef = useRef<HTMLDivElement | null>(null);
   const docRef = useRef<PdfDocumentHandle | null>(null);
-  const renderTaskRef = useRef<{ cancel: () => void } | null>(null);
+  const readyRef = useRef(false);
   const unlockCallbackRef = useRef<((pw: string) => void) | null>(null);
   const searchAbortRef = useRef(0);
 
@@ -233,6 +236,8 @@ export function PdfReaderModal({
   const [focusMode, setFocusMode] = useState(false);
   const [resizeTick, setResizeTick] = useState(0);
   const [status, setStatus] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [needsPassword, setNeedsPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [bookmarks, setBookmarks] = useState<number[]>([]);
@@ -250,18 +255,21 @@ export function PdfReaderModal({
       targetZoom: number,
       targetFit: 'page' | 'width',
       targetRot: number,
-      targetNight: boolean
+      targetNight: boolean,
+      signal: AbortSignal
     ) => {
       const surface = surfaceRef.current;
       const paper = paperRef.current;
       if (!surface || !paper) return;
 
-      renderTaskRef.current?.cancel();
-      renderTaskRef.current = null;
-
+      // Never leave the previous page available for copying under a new page number.
+      if (paper.dataset.page !== String(targetPage)) paper.replaceChildren();
+      setFailed(false);
       try {
         const page = await doc.getPage(targetPage);
-        const natural = page.getViewport({ scale: 1, rotation: targetRot });
+        if (signal.aborted) return;
+        const rotation = ((page.rotate ?? 0) + targetRot) % 360;
+        const natural = page.getViewport({ scale: 1, rotation });
         const availWidth = Math.max(240, surface.clientWidth - 44);
         const availHeight = Math.max(200, surface.clientHeight - 40);
         const baseScale =
@@ -269,8 +277,11 @@ export function PdfReaderModal({
             ? availWidth / natural.width
             : Math.min(availWidth / natural.width, availHeight / natural.height);
         const cssScale = Math.max(0.25, Math.min(4, baseScale * targetZoom));
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const viewport = page.getViewport({ scale: cssScale, rotation: targetRot });
+        const viewport = page.getViewport({ scale: cssScale, rotation });
+        // Bound the backing store even for unusually large page boxes.
+        const dpr = Math.min(window.devicePixelRatio || 1, 2,
+          8192 / Math.max(viewport.width, viewport.height),
+          Math.sqrt(16_777_216 / (viewport.width * viewport.height)));
 
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.floor(viewport.width * dpr));
@@ -280,7 +291,7 @@ export function PdfReaderModal({
         canvas.style.filter = targetNight ? 'invert(0.88) hue-rotate(180deg)' : 'none';
 
         const ctx = canvas.getContext('2d', { alpha: false });
-        if (!ctx) return;
+        if (!ctx) throw Error('Canvas unavailable');
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -289,18 +300,25 @@ export function PdfReaderModal({
           viewport,
           transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
         });
-        renderTaskRef.current = task;
-        await task.promise;
-        if (renderTaskRef.current !== task) return;
-        renderTaskRef.current = null;
-
-        paper.innerHTML = '';
-        paper.appendChild(canvas);
+        const cancel = () => task.cancel();
+        signal.addEventListener('abort', cancel, { once: true });
+        try { await task.promise; }
+        finally { signal.removeEventListener('abort', cancel); }
+        if (signal.aborted) return;
+        paper.replaceChildren(canvas);
+        paper.dataset.page = String(targetPage);
         setStatus('');
-      } catch (err) {
-        if (err && typeof err === 'object' && 'name' in err && (err as { name: string }).name === 'RenderingCancelledException') {
-          return;
+        if (memoryKey) {
+          try { localStorage.setItem(memoryKey, String(targetPage)); }
+          catch { /* Reading remains available without local storage. */ }
         }
+        if (!readyRef.current) {
+          readyRef.current = true;
+          onReady?.();
+        }
+      } catch {
+        if (signal.aborted) return;
+        setFailed(true);
         setStatus(
           tr(language, {
             ro: 'Nu am putut randa această pagină PDF.',
@@ -310,7 +328,7 @@ export function PdfReaderModal({
         );
       }
     },
-    [language]
+    [language, memoryKey, onReady]
   );
 
   // Load PDF document when source changes
@@ -318,6 +336,10 @@ export function PdfReaderModal({
     if (!open || !source) return;
     let cancelled = false;
     ensurePdfWorker();
+    readyRef.current = false;
+    paperRef.current?.replaceChildren();
+    setFailed(false);
+    setSearching(false);
 
     setStatus(
       tr(language, {
@@ -336,6 +358,11 @@ export function PdfReaderModal({
     setBookmarks(loadPdfBookmarks(source.key));
 
     const dataCopy = new Uint8Array(source.data);
+    if (!dataCopy.length) {
+      setFailed(true);
+      setStatus(tr(language, { ro: 'PDF gol.', en: 'Empty PDF.', it: 'PDF vuoto.' }));
+      return;
+    }
     const loadingTask = pdfjsLib.getDocument({
       data: dataCopy,
       useSystemFonts: true,
@@ -362,6 +389,7 @@ export function PdfReaderModal({
           void doc.destroy();
           return;
         }
+        if (!doc.numPages) throw Error('Empty PDF');
         docRef.current = doc;
         setDocInstance(doc);
         setNumPages(doc.numPages);
@@ -380,6 +408,7 @@ export function PdfReaderModal({
       })
       .catch(() => {
         if (cancelled) return;
+        setFailed(true);
         setStatus(
           tr(language, {
             ro: 'Fișierul PDF nu a putut fi deschis (corupt sau format nesuportat).',
@@ -391,38 +420,38 @@ export function PdfReaderModal({
 
     return () => {
       cancelled = true;
-      renderTaskRef.current?.cancel();
-      renderTaskRef.current = null;
-      if (docRef.current) {
-        void docRef.current.destroy();
-        docRef.current = null;
-      }
+      searchAbortRef.current++;
+      unlockCallbackRef.current = null;
+      docRef.current = null;
+      void loadingTask.destroy().catch(() => {});
       setDocInstance(null);
     };
-  }, [open, source, memoryKey, language]);
+  }, [open, source, memoryKey, language, retry]);
 
-  // Paint active page whenever view params change
+  // A page lookup can finish after a later selection, before it even has a render task.
   useEffect(() => {
-    if (!open || !docInstance || numPages <= 0) return;
-    void paintPage(docInstance, pageNo, zoom, fitMode, rotation, nightMode);
-    if (memoryKey) {
-      try {
-        localStorage.setItem(memoryKey, String(pageNo));
-      } catch {
-        // ignore
-      }
-    }
-  }, [open, docInstance, numPages, pageNo, zoom, fitMode, rotation, nightMode, resizeTick, memoryKey, paintPage]);
+    if (!open || !docInstance || docInstance !== docRef.current || numPages <= 0) return;
+    const controller = new AbortController();
+    void paintPage(docInstance, pageNo, zoom, fitMode, rotation, nightMode, controller.signal);
+    return () => controller.abort();
+  }, [open, docInstance, numPages, pageNo, zoom, fitMode, rotation, nightMode, resizeTick, paintPage]);
 
-  // Resize observer on stage viewport
   useEffect(() => {
-    if (!open) return;
     const el = surfaceRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setResizeTick((t) => t + 1));
+    if (!open || !el || typeof ResizeObserver === 'undefined') return;
+    let width = el.clientWidth;
+    let height = el.clientHeight;
+    let timer: number | undefined;
+    const ro = new ResizeObserver(() => {
+      if (width === el.clientWidth && height === el.clientHeight) return;
+      width = el.clientWidth;
+      height = el.clientHeight;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setResizeTick(t => t + 1), 100);
+    });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [open, showRail, inspectorTab, focusMode]);
+    return () => { ro.disconnect(); window.clearTimeout(timer); };
+  }, [open]);
 
   const goToPage = useCallback(
     (next: number) => {
@@ -836,7 +865,10 @@ export function PdfReaderModal({
                 </div>
               ) : (
                 <>
-                  {status && <p className="docv-muted">{status}</p>}
+                  {status && <p className="docv-muted" role={failed ? 'alert' : 'status'}>{status}</p>}
+                  {failed && <button type="button" className="docv-btn" onClick={() => setRetry(n => n + 1)}>
+                    {tr(language, { ro: 'Reîncearcă', en: 'Retry', it: 'Riprova' })}
+                  </button>}
                   <div ref={paperRef} className="docv-pdf-paper" />
                 </>
               )}

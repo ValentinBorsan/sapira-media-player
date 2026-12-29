@@ -1,20 +1,22 @@
 import type { SapiraLanguage } from './i18n';
 import { APP_VERSION } from './appVersion';
 
+export type ReleaseLocalizedText = { ro: string; en: string; it: string } & Partial<Record<SapiraLanguage, string>>;
+
 export interface ReleaseHighlightItem {
   id: string;
   category: 'new' | 'improved' | 'fixed';
   icon: 'sparkles' | 'stories' | 'docs' | 'puzzle' | 'sliders' | 'tv';
-  title: Record<SapiraLanguage, string>;
-  description: Record<SapiraLanguage, string>;
+  title: ReleaseLocalizedText;
+  description: ReleaseLocalizedText;
 }
 
 export interface DesktopReleaseEntry {
   version: string;
   edition?: string;
-  channel: Record<SapiraLanguage, string>;
-  headline: Record<SapiraLanguage, string>;
-  summary: Record<SapiraLanguage, string>;
+  channel: ReleaseLocalizedText;
+  headline: ReleaseLocalizedText;
+  summary: ReleaseLocalizedText;
   highlights: ReleaseHighlightItem[];
   releasePageUrl: string;
 }

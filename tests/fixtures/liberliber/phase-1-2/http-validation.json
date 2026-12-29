@@ -1,0 +1,102 @@
+[
+  {
+    "book": "audio-2353757",
+    "format": ".mp3",
+    "url": "https://www.liberliber.eu/mediateca/audiolibri/c/carroll/alice_nel_paese_delle_meraviglie/mp3/001_carroll_alice_ne_coper.mp3",
+    "head": "HTTP/2 200 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:24 GMT\ncontent-type: audio/mpeg\ncontent-length: 1265664\nlast-modified: Mon, 05 May 2025 18:04:07 GMT\netag: \"6818fd97-135000\"\nx-cache-status: MISS\naccept-ranges: bytes\n\n\nSAPIRA_STATUS:200",
+    "range": "HTTP/2 206 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:26 GMT\ncontent-type: audio/mpeg\ncontent-length: 1024\nlast-modified: Mon, 05 May 2025 18:04:07 GMT\netag: \"6818fd97-135000\"\nx-cache-status: MISS\ncontent-range: bytes 0-1023/1265664\n\n\nSAPIRA_STATUS:206",
+    "headError": "",
+    "rangeError": "",
+    "status": "PASS"
+  },
+  {
+    "book": "audio-2353757",
+    "format": ".flac",
+    "url": "https://www.liberliber.eu/mediateca/audiolibri/c/carroll/alice_nel_paese_delle_meraviglie/flac/001_carroll_alice_ne_coper.flac",
+    "head": "HTTP/2 200 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:28 GMT\ncontent-type: audio/x-flac\ncontent-length: 2157204\nlast-modified: Mon, 05 May 2025 18:04:09 GMT\netag: \"6818fd99-20ea94\"\nx-cache-status: MISS\naccept-ranges: bytes\n\n\nSAPIRA_STATUS:200",
+    "range": "HTTP/2 206 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:30 GMT\ncontent-type: audio/x-flac\ncontent-length: 1024\nlast-modified: Mon, 05 May 2025 18:04:09 GMT\netag: \"6818fd99-20ea94\"\nx-cache-status: MISS\ncontent-range: bytes 0-1023/2157204\n\n\nSAPIRA_STATUS:206",
+    "headError": "",
+    "rangeError": "",
+    "status": "PASS"
+  },
+  {
+    "book": "audio-2353794",
+    "format": ".mp3",
+    "url": "https://www.liberliber.eu/mediateca/audiolibri/g/gramsci/l_albero_del_riccio/mp3/001_gramsci_l_albero_sil_coper.mp3",
+    "head": "HTTP/2 200 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:32 GMT\ncontent-type: audio/mpeg\ncontent-length: 3237760\nlast-modified: Mon, 05 May 2025 18:15:18 GMT\netag: \"68190036-316780\"\nx-cache-status: MISS\naccept-ranges: bytes\n\n\nSAPIRA_STATUS:200",
+    "range": "HTTP/2 206 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:34 GMT\ncontent-type: audio/mpeg\ncontent-length: 1024\nlast-modified: Mon, 05 May 2025 18:15:18 GMT\netag: \"68190036-316780\"\nx-cache-status: MISS\ncontent-range: bytes 0-1023/3237760\n\n\nSAPIRA_STATUS:206",
+    "headError": "",
+    "rangeError": "",
+    "status": "PASS"
+  },
+  {
+    "book": "audio-2353794",
+    "format": ".flac",
+    "url": "https://www.liberliber.eu/mediateca/audiolibri/g/gramsci/l_albero_del_riccio/flac/001_gramsci_l_albero_sil_coper.flac",
+    "head": "HTTP/2 200 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:36 GMT\ncontent-type: audio/x-flac\ncontent-length: 7137546\nlast-modified: Mon, 05 May 2025 18:15:18 GMT\netag: \"68190036-6ce90a\"\nx-cache-status: MISS\naccept-ranges: bytes\n\n\nSAPIRA_STATUS:200",
+    "range": "HTTP/2 206 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:38 GMT\ncontent-type: audio/x-flac\ncontent-length: 1024\nlast-modified: Mon, 05 May 2025 18:15:18 GMT\netag: \"68190036-6ce90a\"\nx-cache-status: MISS\ncontent-range: bytes 0-1023/7137546\n\n\nSAPIRA_STATUS:206",
+    "headError": "",
+    "rangeError": "",
+    "status": "PASS"
+  },
+  {
+    "book": "audio-2353806",
+    "format": ".mp3",
+    "url": "https://liberliber.eu/mediateca/audiolibri/t/tolstoj/anna_karenina/mp3/001_tolstoj_anna_k_sil_coper.mp3",
+    "head": "HTTP/2 200 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:41 GMT\ncontent-type: audio/mpeg\ncontent-length: 1697792\nlast-modified: Mon, 05 May 2025 18:36:11 GMT\netag: \"6819051b-19e800\"\nx-cache-status: MISS\naccept-ranges: bytes\n\n\nSAPIRA_STATUS:200",
+    "range": "HTTP/2 206 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:43 GMT\ncontent-type: audio/mpeg\ncontent-length: 1024\nlast-modified: Mon, 05 May 2025 18:36:11 GMT\netag: \"6819051b-19e800\"\nx-cache-status: MISS\ncontent-range: bytes 0-1023/1697792\n\n\nSAPIRA_STATUS:206",
+    "headError": "",
+    "rangeError": "",
+    "status": "PASS"
+  },
+  {
+    "book": "audio-2353806",
+    "format": ".flac",
+    "url": "https://liberliber.eu/mediateca/audiolibri/t/tolstoj/anna_karenina/flac/001_tolstoj_anna_k_sil_coper.flac",
+    "head": "HTTP/2 200 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:45 GMT\ncontent-type: audio/x-flac\ncontent-length: 3270154\nlast-modified: Mon, 05 May 2025 18:35:21 GMT\netag: \"681904e9-31e60a\"\nx-cache-status: MISS\naccept-ranges: bytes\n\n\nSAPIRA_STATUS:200",
+    "range": "HTTP/2 206 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:47 GMT\ncontent-type: audio/x-flac\ncontent-length: 1024\nlast-modified: Mon, 05 May 2025 18:35:21 GMT\netag: \"681904e9-31e60a\"\nx-cache-status: MISS\ncontent-range: bytes 0-1023/3270154\n\n\nSAPIRA_STATUS:206",
+    "headError": "",
+    "rangeError": "",
+    "status": "PASS"
+  },
+  {
+    "book": "audio-2353835",
+    "format": ".mp3",
+    "url": "https://www.liberliber.eu/mediateca/audiolibri/p/plato/apologia_di_socrate/mp3/001_plato_apologia_ric_coper.mp3",
+    "head": "HTTP/2 200 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:49 GMT\ncontent-type: audio/mpeg\ncontent-length: 1386496\nlast-modified: Mon, 05 May 2025 18:25:48 GMT\netag: \"681902ac-152800\"\nx-cache-status: MISS\naccept-ranges: bytes\n\n\nSAPIRA_STATUS:200",
+    "range": "HTTP/2 206 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:50 GMT\ncontent-type: audio/mpeg\ncontent-length: 1024\nlast-modified: Mon, 05 May 2025 18:25:48 GMT\netag: \"681902ac-152800\"\nx-cache-status: MISS\ncontent-range: bytes 0-1023/1386496\n\n\nSAPIRA_STATUS:206",
+    "headError": "",
+    "rangeError": "",
+    "status": "PASS"
+  },
+  {
+    "book": "audio-2353835",
+    "format": ".flac",
+    "url": "https://www.liberliber.eu/mediateca/audiolibri/p/plato/apologia_di_socrate/flac/001_plato_apologia_ric_coper.flac",
+    "head": "HTTP/2 200 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:53 GMT\ncontent-type: audio/x-flac\ncontent-length: 2275284\nlast-modified: Mon, 05 May 2025 18:25:44 GMT\netag: \"681902a8-22b7d4\"\nx-cache-status: MISS\naccept-ranges: bytes\n\n\nSAPIRA_STATUS:200",
+    "range": "HTTP/2 206 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:55 GMT\ncontent-type: audio/x-flac\ncontent-length: 1024\nlast-modified: Mon, 05 May 2025 18:25:44 GMT\netag: \"681902a8-22b7d4\"\nx-cache-status: MISS\ncontent-range: bytes 0-1023/2275284\n\n\nSAPIRA_STATUS:206",
+    "headError": "",
+    "rangeError": "",
+    "status": "PASS"
+  },
+  {
+    "book": "audio-2354135",
+    "format": ".mp3",
+    "url": "https://www.liberliber.eu/mediateca/audiolibri/a/alighieri/la_divina_commedia/mp3/001_alighieri_commedia_coper.mp3",
+    "head": "HTTP/2 200 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:16:58 GMT\ncontent-type: audio/mpeg\ncontent-length: 2380571\nlast-modified: Mon, 05 May 2025 17:58:40 GMT\netag: \"6818fc50-24531b\"\nx-cache-status: MISS\naccept-ranges: bytes\n\n\nSAPIRA_STATUS:200",
+    "range": "HTTP/2 206 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:17:00 GMT\ncontent-type: audio/mpeg\ncontent-length: 1024\nlast-modified: Mon, 05 May 2025 17:58:40 GMT\netag: \"6818fc50-24531b\"\nx-cache-status: MISS\ncontent-range: bytes 0-1023/2380571\n\n\nSAPIRA_STATUS:206",
+    "headError": "",
+    "rangeError": "",
+    "status": "PASS"
+  },
+  {
+    "book": "audio-2354135",
+    "format": ".flac",
+    "url": "https://www.liberliber.eu/mediateca/audiolibri/a/alighieri/la_divina_commedia/flac/001_alighieri_commedia_coper.flac",
+    "head": "HTTP/2 200 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:17:02 GMT\ncontent-type: audio/x-flac\ncontent-length: 3440616\nlast-modified: Mon, 05 May 2025 17:58:53 GMT\netag: \"6818fc5d-347fe8\"\nx-cache-status: MISS\naccept-ranges: bytes\n\n\nSAPIRA_STATUS:200",
+    "range": "HTTP/2 206 \nserver: nginx\ndate: Sun, 27 Dec 2026 08:17:05 GMT\ncontent-type: audio/x-flac\ncontent-length: 1024\nlast-modified: Mon, 05 May 2025 17:58:53 GMT\netag: \"6818fc5d-347fe8\"\nx-cache-status: MISS\ncontent-range: bytes 0-1023/3440616\n\n\nSAPIRA_STATUS:206",
+    "headError": "",
+    "rangeError": "",
+    "status": "PASS"
+  }
+]

@@ -2,11 +2,20 @@ import { app, shell } from 'electron';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import deskIdentity from './deskIdentity.json';
 
 const endpoint = 'https://sapira-release-api.afterluma.workers.dev/api/v1/latest';
 const downloadHosts = ['download.sapiraplayer.com', 'sapira-downloads.afterluma.workers.dev'];
 const downloadPage = 'https://sapiraplayer.com/#download';
-const store = 'https://apps.microsoft.com/detail/9pcft2g74cnk';
+const playerStoreUrl = 'https://apps.microsoft.com/detail/9pcft2g74cnk';
+const deskStoreUrl = ''; // Populated once Sapira Desk receives its Microsoft Store Product ID
+
+function isStandaloneDeskApp(): boolean {
+  return (
+    [deskIdentity.productName, deskIdentity.name].includes(app.getName()) ||
+    process.argv.includes('--desk-standalone')
+  );
+}
 
 type ReleaseFile = {
   slot: string;
@@ -45,6 +54,7 @@ let downloadInFlight = false;
 export async function checkAppUpdate(): Promise<UpdateStatus> {
   const installed = app.getVersion();
   if (process.windowsStore) return { kind: 'store', installed };
+  if (isStandaloneDeskApp()) return { kind: 'unavailable', installed };
 
   const slot =
     process.platform === 'darwin'
@@ -112,7 +122,8 @@ export async function checkAppUpdate(): Promise<UpdateStatus> {
 }
 
 export async function openAppUpdate() {
-  const url = process.windowsStore ? store : updateUrl;
+  const storeUrl = isStandaloneDeskApp() ? deskStoreUrl : playerStoreUrl;
+  const url = process.windowsStore ? storeUrl : updateUrl;
   if (url) await shell.openExternal(url);
 }
 
@@ -120,8 +131,12 @@ export async function downloadAndInstallAppUpdate(
   onProgress: (ev: UpdateProgressEvent) => void
 ): Promise<{ ok: boolean; error?: string }> {
   if (process.windowsStore) {
-    await shell.openExternal(store);
+    const storeUrl = isStandaloneDeskApp() ? deskStoreUrl : playerStoreUrl;
+    if (storeUrl) await shell.openExternal(storeUrl);
     return { ok: true };
+  }
+  if (isStandaloneDeskApp()) {
+    return { ok: false, error: 'Updates for Sapira Desk are distributed via Microsoft Store or official releases.' };
   }
   if (!verifiedReleaseFile) {
     return { ok: false, error: 'No verified update package available.' };

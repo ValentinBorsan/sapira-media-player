@@ -1,4 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { AuroraSynthStage } from './AuroraSynthStage';
+import { SapiraSignatureStage } from './SapiraSignatureStage';
+import { VinylAtelierStage } from './VinylAtelierStage';
 import type { DesktopAudioLabController } from '../utils/audioLab';
 import type { SapiraInterfaceMode, SapiraMotionLevel } from '../utils/i18n';
 import type { ResonanceSceneId } from '../utils/settings';
@@ -154,6 +157,7 @@ export const ResonanceMotionStage = memo(function ResonanceMotionStage({
   contextMode,
   interfaceMode,
   isPlaying,
+  progressRatio = 0,
   motionLevel,
   analyser,
   audioLabController = null,
@@ -167,7 +171,9 @@ export const ResonanceMotionStage = memo(function ResonanceMotionStage({
   const effectiveMotion: SapiraMotionLevel = reducedMotion ? 'off' : motionLevel;
   const isFixScene = sceneId !== 'cover' && isFixV11Scene(sceneId);
   const preservedComposition =
-    sceneId !== 'cover' && !isFixScene ? ARTWORK_COMPOSITIONS[sceneId] : null;
+    sceneId === 'analog-vu' || sceneId === 'studio-master'
+      ? ARTWORK_COMPOSITIONS[sceneId]
+      : null;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState(true);
@@ -474,13 +480,20 @@ export const ResonanceMotionStage = memo(function ResonanceMotionStage({
         }}
       >
         <div ref={broadcastGlowRef} className="stories-broadcast-halo" aria-hidden="true" />
-        <img
-          className="stories-artwork-img"
-          src="./stories-assets/sapira-broadcast.webp"
-          alt="Sapira Broadcast"
-          draggable={false}
-          decoding="async"
-        />
+        <div className="stories-broadcast-mic-wrap" aria-hidden="true">
+          <img
+            className="stories-artwork-img"
+            src="./stories-assets/sapira-broadcast.webp"
+            alt="Sapira Broadcast"
+            draggable={false}
+            decoding="async"
+          />
+          <div className={`stories-broadcast-grille-glow ${isPlaying ? 'is-on' : ''}`} />
+          <div className={`stories-broadcast-onair ${isPlaying ? 'is-on' : ''}`}>
+            <span className="stories-onair-dot" />
+            <span>ON AIR</span>
+          </div>
+        </div>
         {hasRealAudio && (
           <div className="stories-broadcast-meter" aria-hidden="true">
             <div ref={broadcastMeterRef} className="stories-broadcast-meter-fill" />
@@ -529,7 +542,62 @@ export const ResonanceMotionStage = memo(function ResonanceMotionStage({
     );
   }
 
-  // ── Render Fix v1.1 scenes (Resonance, Sapira Vinyl, Master Reel, Spectral Core) ──
+  // ── Masterwork Sapira Signature Horological Medallion ──
+  if (sceneId === 'signature') {
+    return (
+      <div ref={containerRef} className="resonance-viewport">
+        <SapiraSignatureStage
+          interfaceMode={interfaceMode}
+          isPlaying={isPlaying}
+          motionLevel={effectiveMotion}
+          inView={inView}
+          tabHidden={tabHidden}
+          analyser={analyser}
+          audioLabController={audioLabController}
+          onTogglePlay={onTogglePlay}
+        />
+      </div>
+    );
+  }
+
+  // ── Masterwork Aurora Synth 2-Octave CNC Synthesizer ──
+  if (sceneId === 'aurora-synth') {
+    return (
+      <div ref={containerRef} className="resonance-viewport">
+        <AuroraSynthStage
+          interfaceMode={interfaceMode}
+          isPlaying={isPlaying}
+          motionLevel={effectiveMotion}
+          inView={inView}
+          tabHidden={tabHidden}
+          analyser={analyser}
+          audioLabController={audioLabController}
+          onTogglePlay={onTogglePlay}
+        />
+      </div>
+    );
+  }
+
+  // ── Masterwork Vinyl Atelier Turntable (dedicated physics + anisotropic optics) ──
+  if (sceneId === 'vinyl') {
+    return (
+      <div ref={containerRef} className="resonance-viewport">
+        <VinylAtelierStage
+          interfaceMode={interfaceMode}
+          isPlaying={isPlaying}
+          progressRatio={progressRatio}
+          motionLevel={effectiveMotion}
+          inView={inView}
+          tabHidden={tabHidden}
+          analyser={analyser}
+          audioLabController={audioLabController}
+          onTogglePlay={onTogglePlay}
+        />
+      </div>
+    );
+  }
+
+  // ── Render Fix v1.1 scenes (Resonance, Master Reel, Spectral Core) ──
   if (isFixScene) {
     const layers = FIX_V11_LAYOUTS[sceneId];
     return (

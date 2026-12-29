@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { FolderImages } from './FolderImages';
 import type { MediaTrack, ScannedFolder, ScannedMediaFile } from '../types/media';
-import { formatFileSize } from '../utils/format';
+import { cleanMediaDisplayTitle, formatFileSize } from '../utils/format';
 import type { SavedPlaylist } from '../utils/playlists';
 import type { RecentMediaEntry } from '../utils/recents';
 
@@ -377,6 +377,43 @@ export const QueueDrawer = memo(function QueueDrawer({
               )}
             </div>
 
+            {queue.length > 0 && currentIndex >= 0 && queue[currentIndex] && (() => {
+              const nowTrack = queue[currentIndex];
+              const cleanNow = cleanMediaDisplayTitle(nowTrack.name);
+              return (
+                <div className="sp-queue-now-card">
+                  <div className="sp-queue-now-eyebrow">
+                    <span className="sp-lib-queue-dot" aria-hidden="true" />
+                    <span>
+                      {isPlaying
+                        ? language === 'ro'
+                          ? 'În redare acum'
+                          : language === 'it'
+                            ? 'In riproduzione'
+                            : 'Now playing'
+                        : language === 'ro'
+                          ? 'În pauză'
+                          : language === 'it'
+                            ? 'In pausa'
+                            : 'Paused'}
+                    </span>
+                  </div>
+                  <div className="sp-queue-now-title" title={nowTrack.name}>
+                    {cleanNow.title}
+                  </div>
+                  <div className="sp-queue-now-meta">
+                    {cleanNow.qualityBadge && (
+                      <span className="sp-lib-quality-tag">{cleanNow.qualityBadge}</span>
+                    )}
+                    <span>
+                      {nowTrack.ext} · {nowTrack.kind.toUpperCase()}
+                      {nowTrack.size > 0 ? ` · ${formatFileSize(nowTrack.size)}` : ''}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
             {queue.length > 0 && (
               <div className="drawer-filter-bar">
                 <div className="search-input-wrap">
@@ -384,7 +421,13 @@ export const QueueDrawer = memo(function QueueDrawer({
                   <input
                     type="text"
                     className="drawer-input search"
-                    placeholder="Filter audio or movies…"
+                    placeholder={
+                      language === 'ro'
+                        ? 'Filtrează piese sau filme…'
+                        : language === 'it'
+                          ? 'Filtra brani o film…'
+                          : 'Filter audio or movies…'
+                    }
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
@@ -394,7 +437,7 @@ export const QueueDrawer = memo(function QueueDrawer({
                     className={`pill-opt ${filter === 'all' ? 'selected' : ''}`}
                     onClick={() => setFilter('all')}
                   >
-                    All
+                    {language === 'ro' ? 'Toate' : language === 'it' ? 'Tutti' : 'All'}
                   </button>
                   <button
                     className={`pill-opt ${filter === 'audio' ? 'selected' : ''}`}
@@ -414,24 +457,50 @@ export const QueueDrawer = memo(function QueueDrawer({
 
             {queue.length === 0 ? (
               <div className="queue-empty">
-                <p>Your queue is empty.</p>
-                <p>Select audio or movie files from your PC, or open a saved Playlist.</p>
+                <p>
+                  {language === 'ro'
+                    ? 'Coada de redare este goală.'
+                    : language === 'it'
+                      ? 'La coda di riproduzione è vuota.'
+                      : 'Your queue is empty.'}
+                </p>
+                <p>
+                  {language === 'ro'
+                    ? 'Alege fișiere audio sau video din PC, sau deschide un playlist salvat.'
+                    : language === 'it'
+                      ? 'Seleziona file audio o video dal PC oppure apri una playlist salvata.'
+                      : 'Select audio or movie files from your PC, or open a saved Playlist.'}
+                </p>
                 <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
                   <button className="drawer-chip-btn accent" onClick={onAddFiles}>
                     <Plus size={13} />
-                    Select Files
+                    {language === 'ro' ? 'Alege fișiere' : language === 'it' ? 'Scegli file' : 'Select Files'}
                   </button>
                   <button className="drawer-chip-btn" onClick={() => setTab('playlists')}>
-                    Playlists
+                    {language === 'ro' ? 'Playlisturi' : 'Playlists'}
                   </button>
                 </div>
               </div>
             ) : filteredQueue.length === 0 ? (
               <div className="queue-empty">
-                <p>No matching {filter !== 'all' ? filter : 'media'} files.</p>
+                <p>
+                  {language === 'ro'
+                    ? 'Niciun fișier potrivit.'
+                    : language === 'it'
+                      ? 'Nessun file corrispondente.'
+                      : `No matching ${filter !== 'all' ? filter : 'media'} files.`}
+                </p>
               </div>
             ) : (
-              <div className="queue-list">
+              <>
+                <div className="sp-queue-section-label">
+                  {language === 'ro'
+                    ? `În coadă · ${filteredQueue.length}`
+                    : language === 'it'
+                      ? `In coda · ${filteredQueue.length}`
+                      : `Up next · ${filteredQueue.length}`}
+                </div>
+                <div className="queue-list">
                 {filteredQueue.map(({ track, originalIndex }) => {
                   const active = originalIndex === currentIndex;
                   const canReorder = filter === 'all' && search.trim() === '';
@@ -468,13 +537,21 @@ export const QueueDrawer = memo(function QueueDrawer({
                       </div>
 
                       <div className="queue-item-info">
-                        <span className="queue-item-name" title={track.name}>
-                          {track.name}
-                        </span>
-                        <span className="queue-item-meta">
-                          {track.ext} · {track.kind.toUpperCase()}
-                          {track.size > 0 ? ` · ${formatFileSize(track.size)}` : ''}
-                        </span>
+                        {(() => {
+                          const clean = cleanMediaDisplayTitle(track.name);
+                          return (
+                            <>
+                              <span className="queue-item-name" title={track.name}>
+                                {clean.title}
+                              </span>
+                              <span className="queue-item-meta">
+                                {clean.qualityBadge ? `${clean.qualityBadge} · ` : ''}
+                                {track.ext} · {track.kind.toUpperCase()}
+                                {track.size > 0 ? ` · ${formatFileSize(track.size)}` : ''}
+                              </span>
+                            </>
+                          );
+                        })()}
                       </div>
 
                       <div className="queue-item-actions" onClick={(e) => e.stopPropagation()}>
@@ -527,6 +604,7 @@ export const QueueDrawer = memo(function QueueDrawer({
                   );
                 })}
               </div>
+              </>
             )}
           </>
         )}

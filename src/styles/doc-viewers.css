@@ -171,6 +171,18 @@
   flex-wrap: wrap;
 }
 
+:root[data-platform='darwin'] .docv-bar {
+  padding-left: 90px;
+  -webkit-app-region: drag;
+}
+
+:root[data-platform='darwin'] .docv-bar button,
+:root[data-platform='darwin'] .docv-bar input,
+:root[data-platform='darwin'] .docv-bar select,
+:root[data-platform='darwin'] .docv-bar a {
+  -webkit-app-region: no-drag;
+}
+
 .docv-brand {
   display: inline-flex;
   align-items: center;
@@ -966,5 +978,116 @@
   }
   .docv-dock-left {
     display: none;
+  }
+}
+
+/* Reader refinement: compact desktop chrome, quiet separators and capsule controls. */
+.docv-shell {
+  --dv-accent: #ff718c;
+  --dv-on: #0b111d;
+  --dv-stage: #0b111d;
+}
+
+.docv-shell[data-interface='pure'] {
+  --dv-accent: #b51647;
+  --dv-on: #ffffff;
+  --dv-stage: #ebe8df;
+  --dv-bg: #f5f3ea;
+  --dv-surface: #f8f6ef;
+  --dv-rail: #f1eee5;
+  --dv-ink: #20232a;
+  --dv-muted: #5b606b;
+  --dv-line: #d7d2c8;
+  --dv-selected: rgba(181, 22, 71, 0.1);
+}
+
+.docv-shell .docv-bar {
+  min-height: 52px;
+  gap: 7px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.docv-shell .docv-btn {
+  min-height: 34px;
+  border-radius: 999px;
+}
+
+.docv-shell .docv-btn.is-icon {
+  min-width: 34px;
+}
+
+.docv-shell .docv-group {
+  border-radius: 999px;
+}
+
+.docv-shell .docv-group .docv-btn {
+  border-radius: 999px;
+}
+
+.docv-shell .docv-work {
+  grid-template-columns: 184px minmax(0, 1fr) 0px;
+}
+
+.docv-shell .docv-work.has-panel {
+  grid-template-columns: 184px minmax(0, 1fr) 276px;
+}
+
+.docv-shell .docv-work.no-rail {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+}
+
+.docv-shell .docv-work.no-rail.has-panel {
+  grid-template-columns: 0 minmax(0, 1fr) 276px;
+}
+
+.docv-shell .docv-dock {
+  min-height: 48px;
+  padding: 5px 12px;
+}
+
+.docv-shell .docv-dock .docv-btn {
+  min-height: 32px;
+}
+
+.docv-shell :where(button, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--dv-accent);
+  outline-offset: 2px;
+}
+
+.docv-shell .docv-btn.is-primary {
+  box-shadow: none;
+}
+
+@media (max-width: 950px) {
+  .docv-shell .docv-work,
+  .docv-shell .docv-work.has-panel {
+    grid-template-columns: 164px minmax(0, 1fr) 0;
+  }
+  .docv-shell .docv-work.no-rail,
+  .docv-shell .docv-work.no-rail.has-panel {
+    grid-template-columns: 0 minmax(0, 1fr) 0;
+  }
+}
+
+@media (max-width: 680px) {
+  .docv-shell .docv-bar {
+    gap: 4px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .docv-shell .docv-docmeta {
+    min-width: 80px;
+    flex-basis: 100px;
+  }
+  .docv-shell .docv-actions {
+    gap: 2px;
+  }
+  .docv-shell .docv-actions > .docv-btn:not(.is-icon) span {
+    display: none;
+  }
+  .docv-shell .docv-dock {
+    gap: 4px;
+    padding-inline: 5px;
   }
 }

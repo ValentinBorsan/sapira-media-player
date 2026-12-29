@@ -1,8 +1,41 @@
-export type SapiraLanguage = 'ro' | 'en' | 'it';
+import frDict from '../data/i18n/fr.json';
+import esDict from '../data/i18n/es.json';
+import deDict from '../data/i18n/de.json';
+import arDict from '../data/i18n/ar.json';
+
+export type SapiraLanguage = 'ro' | 'en' | 'it' | 'fr' | 'es' | 'de' | 'ar';
 export type SapiraInterfaceMode = 'pure' | 'classic';
 export type SapiraTypography = 'editorial' | 'modern' | 'technical';
 export type SapiraMotionLevel = 'off' | 'subtle' | 'full';
 export type SapiraTheme = 'sapphire' | 'emerald' | 'amber' | 'ruby' | 'violet';
+
+export const SAPIRA_LANGUAGES: ReadonlyArray<{ code: SapiraLanguage; label: string; rtl?: boolean }> = [
+  { code: 'en', label: 'English' },
+  { code: 'ro', label: 'Română' },
+  { code: 'it', label: 'Italiano' },
+  { code: 'fr', label: 'Français' },
+  { code: 'es', label: 'Español' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'ar', label: 'العربية', rtl: true },
+];
+
+export function isRtlLanguage(lang: string | undefined): boolean {
+  return lang === 'ar';
+}
+
+const EXTRA_DICTS: Record<'fr' | 'es' | 'de' | 'ar', Record<string, string>> = {
+  fr: frDict as Record<string, string>,
+  es: esDict as Record<string, string>,
+  de: deDict as Record<string, string>,
+  ar: arDict as Record<string, string>,
+};
+
+function translateExtra(lang: string, en: string): string {
+  if (lang === 'fr' || lang === 'es' || lang === 'de' || lang === 'ar') {
+    return EXTRA_DICTS[lang][en] || en;
+  }
+  return en;
+}
 
 export function normalizeSapiraTheme(raw: unknown): SapiraTheme {
   if (raw === 'sapphire' || raw === 'emerald' || raw === 'amber' || raw === 'ruby' || raw === 'violet') {
@@ -79,12 +112,15 @@ export const SAPIRA_THEMES: ThemeMeta[] = [
 export function getThemeLabel(theme: ThemeMeta, language: SapiraLanguage): string {
   if (language === 'ro') return theme.labelRo;
   if (language === 'it') return theme.labelIt;
-  return theme.labelEn;
+  return translateExtra(language, theme.labelEn);
 }
 
 export function tr<T>(language: string, values: { ro: T; en: T; it: T }): T {
   if (language === 'ro') return values.ro;
   if (language === 'it') return values.it;
+  if (typeof values.en === 'string' && (language === 'fr' || language === 'es' || language === 'de' || language === 'ar')) {
+    return translateExtra(language, values.en) as T;
+  }
   return values.en;
 }
 
@@ -159,7 +195,7 @@ export interface UiStrings {
   coverStyleVinyl: string;
 }
 
-export const STRINGS: Record<SapiraLanguage, UiStrings> = {
+const BASE_STRINGS: Record<'ro' | 'en' | 'it', UiStrings> = {
   ro: {
     openMedia: 'Deschide Media',
     openFolder: 'Deschide Folder',
@@ -370,4 +406,23 @@ export const STRINGS: Record<SapiraLanguage, UiStrings> = {
     coverStyleSpectral: 'Spettrale',
     coverStyleVinyl: 'Stampa',
   },
+};
+
+function buildTranslatedStrings(lang: 'fr' | 'es' | 'de' | 'ar'): UiStrings {
+  const base = BASE_STRINGS.en;
+  const out = {} as Record<keyof UiStrings, string>;
+  for (const key of Object.keys(base) as Array<keyof UiStrings>) {
+    out[key] = translateExtra(lang, base[key]);
+  }
+  return out as UiStrings;
+}
+
+export const STRINGS: Record<SapiraLanguage, UiStrings> = {
+  ro: BASE_STRINGS.ro,
+  en: BASE_STRINGS.en,
+  it: BASE_STRINGS.it,
+  fr: buildTranslatedStrings('fr'),
+  es: buildTranslatedStrings('es'),
+  de: buildTranslatedStrings('de'),
+  ar: buildTranslatedStrings('ar'),
 };

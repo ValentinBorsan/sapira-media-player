@@ -1,0 +1,75 @@
+import { useEffect, useState } from 'react';
+import { Check, ChevronDown, ChevronUp, Clock3, Focus, Pause, Play, RotateCcw, Target } from 'lucide-react';
+import type { SapiraLanguage } from '../../utils/i18n';
+import { tr } from '../../utils/i18n';
+import { SapiraSelect } from './SapiraSelect';
+import type { SapiraBookProject } from './booksStore';
+import { confirmedSessionWords, dailySessionWords, localDayKey, type WritingSessionRecord, type WritingStudioData, type WritingStudioPreferences } from './writingSessions';
+
+const localDays = (count: number, timeZone: string, language: SapiraLanguage) => {
+  const now = new Date();
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (count - index - 1), 12);
+    const at = date.getTime();
+    return { at, key: localDayKey(at, timeZone), label: new Intl.DateTimeFormat(language, { weekday: 'short', timeZone }).format(date) };
+  });
+};
+const formatDuration = (milliseconds: number) => {
+  const seconds = Math.floor(Math.max(0, milliseconds) / 1000);
+  const hours = Math.floor(seconds / 3600); const minutes = Math.floor(seconds % 3600 / 60); const rest = seconds % 60;
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}` : `${minutes}:${String(rest).padStart(2, '0')}`;
+};
+
+function LiveSessionDuration({ session }: { session: WritingSessionRecord }) {
+  const [elapsed, setElapsed] = useState(session.elapsedMs);
+  useEffect(() => {
+    setElapsed(session.elapsedMs);
+    if (session.status !== 'running') return;
+    const started = performance.now();
+    const base = session.elapsedMs;
+    const timer = window.setInterval(() => setElapsed(base + performance.now() - started), 1000);
+    return () => window.clearInterval(timer);
+  }, [session.id, session.status, session.elapsedMs, session.checkpointAt]);
+  return <>{formatDuration(elapsed)}</>;
+}
+
+export function WritingSessionDock({ session, language, minimized, onMinimize, onPause, onResume, onFinish }: { session: WritingSessionRecord; language: SapiraLanguage; minimized: boolean; onMinimize: () => void; onPause: () => void; onResume: () => void; onFinish: () => void }) {
+  const [elapsed, setElapsed] = useState(session.elapsedMs);
+  useEffect(() => {
+    setElapsed(session.elapsedMs);
+    if (session.status !== 'running') return;
+    const started = performance.now(); const base = session.elapsedMs;
+    const timer = window.setInterval(() => setElapsed(base + performance.now() - started), 1000);
+    return () => window.clearInterval(timer);
+  }, [session.id, session.status, session.elapsedMs, session.checkpointAt]);
+  const words = confirmedSessionWords(session);
+  if (minimized) return <button className="desk-books-session-peek" type="button" onClick={onMinimize}><Clock3 size={15} />{formatDuration(elapsed)}<ChevronUp size={14} /></button>;
+  return <aside className="desk-books-session-dock" aria-label={tr(language, { ro: 'Sesiune de scriere', it: 'Sessione di scrittura', en: 'Writing session' })}>
+    <div className="desk-books-session-dock-main"><span className={`desk-books-session-state is-${session.status}`}><i />{tr(language, { ro: session.status === 'running' ? 'Sesiune activă' : session.status === 'paused' ? 'În pauză' : 'Sesiune recuperată', it: session.status === 'running' ? 'Sessione attiva' : session.status === 'paused' ? 'In pausa' : 'Sessione recuperata', en: session.status === 'running' ? 'Session active' : session.status === 'paused' ? 'Paused' : 'Recovered session' })}</span><strong>{formatDuration(elapsed)}</strong><span>{words > 0 ? '+' : ''}{words.toLocaleString(language)} {tr(language, { ro: 'cuvinte nete', it: 'parole nette', en: 'net words' })}</span>{session.targetDurationMs && <span>{tr(language, { ro: 'Țintă', it: 'Obiettivo', en: 'Target' })} {formatDuration(session.targetDurationMs)}{elapsed >= session.targetDurationMs && ` · ${tr(language, { ro: 'atinsă', it: 'raggiunto', en: 'reached' })}`}</span>}</div>
+    <div className="desk-books-session-dock-actions"><button type="button" className="desk-books-session-minimize" onClick={onMinimize} aria-label={tr(language, { ro: 'Minimizează panoul', it: 'Riduci pannello', en: 'Minimize panel' })}><ChevronDown size={16} /></button>{session.status === 'running' ? <button type="button" onClick={onPause}><Pause size={15} />{tr(language, { ro: 'Pauză', it: 'Pausa', en: 'Pause' })}</button> : <button type="button" onClick={onResume}><Play size={15} />{tr(language, { ro: 'Reia', it: 'Riprendi', en: 'Resume' })}</button>}<button type="button" className="is-finish" onClick={onFinish}><Check size={15} />{tr(language, { ro: 'Încheie', it: 'Termina', en: 'Finish' })}</button></div>
+  </aside>;
+}
+
+export function WritingSessionsDashboard({ project, language, totalWords, data, session, onStart, onPause, onResume, onFinish, onDailyGoal, onEnterFocus }: { project: SapiraBookProject; language: SapiraLanguage; totalWords: number; data: WritingStudioData; session: WritingSessionRecord | null; onStart: (targetMinutes?: number) => void; onPause: () => void; onResume: () => void; onFinish: () => void; onDailyGoal: (goal?: number) => void; onEnterFocus: () => void }) {
+  const [goalDraft, setGoalDraft] = useState(data.dailyWordGoal ? String(data.dailyWordGoal) : '');
+  const [targetDraft, setTargetDraft] = useState('');
+  useEffect(() => setGoalDraft(data.dailyWordGoal ? String(data.dailyWordGoal) : ''), [data.dailyWordGoal]);
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const days = localDays(7, timeZone, language).map((day) => ({ ...day, words: dailySessionWords(data.sessions, day.key) }));
+  const range = Math.max(1, ...days.map((day) => Math.abs(day.words)));
+  const finalized = data.sessions.filter((item) => item.status === 'finished').slice().sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0));
+  const todayWords = dailySessionWords(data.sessions, localDayKey(Date.now(), timeZone));
+  const goalPercent = data.dailyWordGoal ? Math.max(0, Math.min(100, todayWords / data.dailyWordGoal * 100)) : 0;
+  return <main className="desk-books-sessions-page"><header className="desk-books-sessions-header"><div><span className="desk-books-sessions-eyebrow">{tr(language, { ro: 'SAPIRA BOOKS', it: 'SAPIRA BOOKS', en: 'SAPIRA BOOKS' })}</span><h2>{tr(language, { ro: 'Sesiuni de scriere', it: 'Sessioni di scrittura', en: 'Writing sessions' })}</h2><p>{project.title}</p></div><button className="sp-btn" type="button" onClick={onEnterFocus}><Focus size={15} />{tr(language, { ro: 'Intră în Focus', it: 'Entra in Focus', en: 'Enter Focus' })}</button></header>
+    <section className="desk-books-session-grid"><article className="desk-books-session-card is-current"><div className="desk-books-session-card-head"><h3>{tr(language, { ro: 'Sesiunea curentă', it: 'Sessione corrente', en: 'Current session' })}</h3><Clock3 size={17} /></div>{session ? <><div className="desk-books-session-summary"><strong><LiveSessionDuration session={session} /></strong><span>{confirmedSessionWords(session) > 0 ? '+' : ''}{confirmedSessionWords(session).toLocaleString(language)} {tr(language, { ro: 'cuvinte nete', it: 'parole nette', en: 'net words' })}</span></div><p>{tr(language, { ro: session.status === 'running' ? 'Timpul măsoară durata sesiunii, nu activitatea la tastatură.' : 'Sesiunea este în pauză și timpul nu se acumulează.', it: session.status === 'running' ? 'La durata misura il tempo della sessione, non l’attività di digitazione.' : 'La sessione è in pausa e il tempo non viene conteggiato.', en: session.status === 'running' ? 'Elapsed time measures the session, not keyboard activity.' : 'This session is paused and will not count time.' })}</p><div className="desk-books-session-actions">{session.status === 'running' ? <button className="sp-btn" type="button" onClick={onPause}><Pause size={14} />{tr(language, { ro: 'Pauză', it: 'Pausa', en: 'Pause' })}</button> : <button className="sp-btn is-primary" type="button" onClick={onResume}><Play size={14} />{tr(language, { ro: 'Reia', it: 'Riprendi', en: 'Resume' })}</button>}<button className="sp-btn" type="button" onClick={onFinish}><Check size={14} />{tr(language, { ro: 'Încheie sesiunea', it: 'Termina sessione', en: 'Finish session' })}</button></div></> : <><p>{tr(language, { ro: 'Scrie liber sau începe o sesiune măsurată. Sesiunea nu pornește automat.', it: 'Scrivi liberamente o avvia una sessione misurata. La sessione non parte automaticamente.', en: 'Write freely or start a measured session. Sessions never start automatically.' })}</p><div className="desk-books-session-start"><label>{tr(language, { ro: 'Țintă opțională · minute', it: 'Obiettivo facoltativo · minuti', en: 'Optional target · minutes' })}<input type="number" min="1" max="1440" value={targetDraft} onChange={(event) => setTargetDraft(event.target.value)} placeholder="25" /></label><button className="sp-btn is-primary" type="button" onClick={() => onStart(targetDraft ? Math.max(1, Number(targetDraft)) : undefined)}><Play size={14} />{tr(language, { ro: 'Pornește', it: 'Avvia', en: 'Start' })}</button></div></>}</article>
+      <article className="desk-books-session-card"><div className="desk-books-session-card-head"><h3>{tr(language, { ro: 'Obiectiv zilnic', it: 'Obiettivo giornaliero', en: 'Daily goal' })}</h3><Target size={17} /></div><div className="desk-books-goal-number">{todayWords > 0 ? '+' : ''}{todayWords.toLocaleString(language)} <span>/ {data.dailyWordGoal ? data.dailyWordGoal.toLocaleString(language) : '—'} {tr(language, { ro: 'cuvinte', it: 'parole', en: 'words' })}</span></div>{data.dailyWordGoal ? <div className="desk-books-goal-track" role="progressbar" aria-label={tr(language, { ro: 'Progres obiectiv zilnic', it: 'Progresso obiettivo giornaliero', en: 'Daily goal progress' })} aria-valuenow={Math.max(0, todayWords)} aria-valuemin={0} aria-valuemax={data.dailyWordGoal}><span style={{ width: `${goalPercent}%` }} /></div> : <p>{tr(language, { ro: 'Fără obiectiv zilnic.', it: 'Nessun obiettivo giornaliero.', en: 'No daily goal set.' })}</p>}<form className="desk-books-goal-edit" onSubmit={(event) => { event.preventDefault(); const value = goalDraft.trim() ? Number(goalDraft) : undefined; if (value === undefined || Number.isSafeInteger(value) && value > 0) onDailyGoal(value); }}><label>{tr(language, { ro: 'Obiectiv în cuvinte', it: 'Obiettivo in parole', en: 'Goal in words' })}<input type="number" min="1" max="10000000" value={goalDraft} onChange={(event) => setGoalDraft(event.target.value)} /></label><button className="sp-btn is-sm" type="submit">{tr(language, { ro: goalDraft ? 'Salvează' : 'Dezactivează', it: goalDraft ? 'Salva' : 'Disattiva', en: goalDraft ? 'Save' : 'Disable' })}</button></form></article>
+      <article className="desk-books-session-card"><div className="desk-books-session-card-head"><h3>{tr(language, { ro: 'Obiectiv manuscris', it: 'Obiettivo manoscritto', en: 'Manuscript goal' })}<span>{tr(language, { ro: 'Textul întregii cărți', it: 'Testo dell’intero libro', en: 'Whole-book text' })}</span></h3><Target size={17} /></div><div className="desk-books-goal-number">{totalWords.toLocaleString(language)} <span>/ {project.targetWords ? project.targetWords.toLocaleString(language) : '—'} {tr(language, { ro: 'cuvinte', it: 'parole', en: 'words' })}</span></div>{project.targetWords ? <div className="desk-books-goal-track"><span style={{ width: `${Math.min(100, Math.max(0, totalWords / project.targetWords * 100))}%` }} /></div> : <p>{tr(language, { ro: 'Adaugă o țintă din Detalii carte.', it: 'Aggiungi un obiettivo in Dettagli libro.', en: 'Set a target in Book Details.' })}</p>}<small>{tr(language, { ro: 'Metrică separată de cuvintele scrise în sesiuni.', it: 'Metrica separata dalle parole scritte nelle sessioni.', en: 'Separate from words written in sessions.' })}</small></article>
+      <article className="desk-books-session-card is-chart"><div className="desk-books-session-card-head"><h3>{tr(language, { ro: 'Ultimele 7 zile', it: 'Ultimi 7 giorni', en: 'Last 7 days' })}</h3><span>{tr(language, { ro: 'Cuvinte nete confirmate', it: 'Parole nette confermate', en: 'Confirmed net words' })}</span></div><div className="desk-books-week-chart" role="list" aria-label={tr(language, { ro: 'Cuvinte nete zilnice', it: 'Parole nette giornaliere', en: 'Daily net words' })}>{days.map((day) => <div role="listitem" key={day.key} title={`${day.key}: ${day.words}`}><div className="desk-books-week-bar"><i className={day.words < 0 ? 'is-negative' : ''} style={{ height: `${Math.max(3, Math.abs(day.words) / range * 70)}%` }} /></div><strong>{day.words > 0 ? '+' : ''}{day.words}</strong><small>{day.label}</small></div>)}</div></article>
+      <article className="desk-books-session-card is-history"><div className="desk-books-session-card-head"><h3>{tr(language, { ro: 'Istoric', it: 'Cronologia', en: 'History' })}</h3><RotateCcw size={17} /></div>{finalized.length ? <ul className="desk-books-session-history">{finalized.slice(0, 30).map((item) => <li key={item.id}><span>{new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(item.endedAt || item.startedAt)}</span><strong>{formatDuration(item.elapsedMs)}</strong><b>{confirmedSessionWords(item) > 0 ? '+' : ''}{confirmedSessionWords(item).toLocaleString(language)} {tr(language, { ro: 'cuvinte', it: 'parole', en: 'words' })}</b></li>)}</ul> : <p>{tr(language, { ro: 'Sesiunile încheiate vor apărea aici.', it: 'Le sessioni concluse appariranno qui.', en: 'Finished sessions will appear here.' })}</p>}</article>
+    </section>
+  </main>;
+}
+
+export function FocusOptions({ preferences, language, onChange }: { preferences: WritingStudioPreferences; language: SapiraLanguage; onChange: (patch: Partial<WritingStudioPreferences>) => void }) {
+  return <div className="desk-books-focus-options"><div className="desk-coloring-field"><span>{tr(language, { ro: 'Lățimea paginii', it: 'Larghezza pagina', en: 'Page width' })}</span><SapiraSelect className="is-auto is-compact" value={preferences.width} ariaLabel={tr(language, { ro: 'Lățimea paginii', it: 'Larghezza pagina', en: 'Page width' })} options={[{ value: 'narrow', label: tr(language, { ro: 'Îngustă', it: 'Stretta', en: 'Narrow' }) }, { value: 'normal', label: tr(language, { ro: 'Normală', it: 'Normale', en: 'Normal' }) }, { value: 'wide', label: tr(language, { ro: 'Lată', it: 'Larga', en: 'Wide' }) }]} onChange={(v) => onChange({ width: v as WritingStudioPreferences['width'] })} /></div><label><input type="checkbox" checked={preferences.typewriter} onChange={(event) => onChange({ typewriter: event.target.checked })} />{tr(language, { ro: 'Mod mașină de scris', it: 'Modalità macchina da scrivere', en: 'Typewriter mode' })}</label><label><input type="checkbox" checked={preferences.activeParagraph} onChange={(event) => onChange({ activeParagraph: event.target.checked })} />{tr(language, { ro: 'Evidențiază paragraful activ', it: 'Evidenzia paragrafo attivo', en: 'Highlight active paragraph' })}</label></div>;
+}

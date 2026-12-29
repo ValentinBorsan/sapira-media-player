@@ -6,6 +6,7 @@ import {
 import {
   loadLibriVoxChapters,
   searchLibriVoxBooks,
+  searchLibriVoxBooksPage,
   type LibriVoxBook,
 } from './librivoxPlugin';
 import { fetchAndParsePodcastFeed } from '../utils/podcasts';
@@ -124,12 +125,14 @@ export const USER_FEED_SOURCE_ADAPTER = {
 };
 
 export interface LibriVoxSourceAdapter {
-  search(params: { title?: string; genre?: string; limit?: number }): Promise<LibriVoxBook[]>;
+  search(params: { title?: string; genre?: string; limit?: number; offset?: number }): Promise<LibriVoxBook[]>;
+  searchPage(params: { title?: string; genre?: string; limit?: number; offset?: number }): Promise<{ books: LibriVoxBook[]; rawCount: number }>;
   loadItems(book: LibriVoxBook): Promise<PodcastEpisode[]>;
 }
 
 export const LIBRIVOX_SOURCE_ADAPTER: LibriVoxSourceAdapter = {
   search: searchLibriVoxBooks,
+  searchPage: searchLibriVoxBooksPage,
   loadItems: loadLibriVoxChapters,
 };
 

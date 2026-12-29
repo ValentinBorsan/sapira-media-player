@@ -2175,3 +2175,256 @@ html[data-platform='win32'] .rel-body,
 html[data-platform='win32'] .sp-body {
   contain: layout style;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Vinyl Atelier — Masterwork CNC Turntable Stage (921×705 exact geometry)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.vinyl-atelier-viewport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.vinyl-atelier-stage {
+  position: relative;
+  width: min(76%, 340px);
+  max-height: 82%;
+  aspect-ratio: 921 / 705;
+  user-select: none;
+  filter: drop-shadow(0 20px 36px rgba(0, 0, 0, 0.52));
+}
+
+.vinyl-atelier-viewport[data-interface='pure'] .vinyl-atelier-stage {
+  filter: drop-shadow(0 18px 34px rgba(26, 30, 38, 0.22));
+}
+
+.vinyl-atelier-body {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.vinyl-atelier-disc {
+  position: absolute;
+  left: 7.2747%;
+  top: 8.9362%;
+  width: 62.5407%;
+  height: 81.7021%;
+  object-fit: fill;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.vinyl-atelier-sheen {
+  position: absolute;
+  left: 7.2747%;
+  top: 8.9362%;
+  width: 62.5407%;
+  height: 81.7021%;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0.82;
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    transparent 0deg,
+    rgba(255, 255, 255, 0.14) 28deg,
+    color-mix(in srgb, var(--accent, #6cb4ff) 24%, transparent) 46deg,
+    transparent 74deg,
+    transparent 180deg,
+    rgba(255, 255, 255, 0.16) 208deg,
+    color-mix(in srgb, var(--accent, #6cb4ff) 22%, transparent) 228deg,
+    transparent 256deg,
+    transparent 360deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 0%, transparent 34%, #000 37%, #000 94%, transparent 97%);
+  mask-image: radial-gradient(circle, transparent 0%, transparent 34%, #000 37%, #000 94%, transparent 97%);
+  mix-blend-mode: screen;
+}
+
+.vinyl-atelier-strobe {
+  position: absolute;
+  left: 2.8%;
+  top: 63.8%;
+  width: 17%;
+  height: 22.2%;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent, #6cb4ff) 48%, transparent) 0%, transparent 72%);
+  mix-blend-mode: screen;
+}
+
+.vinyl-atelier-led {
+  position: absolute;
+  left: 6.7%;
+  top: 89.45%;
+  width: 1.8%;
+  height: 0.72%;
+  border-radius: 99px;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  background: var(--accent, #6cb4ff);
+  box-shadow: 0 0 10px 3px color-mix(in srgb, var(--accent, #6cb4ff) 75%, transparent);
+}
+
+.vinyl-atelier-arm {
+  position: absolute;
+  left: 76.7349%;
+  top: 8.8136%;
+  width: 9.6178%;
+  height: 69.5319%;
+  object-fit: fill;
+  transform-origin: 60.14% 23.84%;
+  will-change: transform;
+  pointer-events: none;
+  z-index: 5;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.45));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Sapira Signature — Horological Sapphire Acoustic Medallion
+   ═══════════════════════════════════════════════════════════════════════════ */
+.signature-atelier-viewport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
+
+.signature-atelier-canvas {
+  width: min(82%, 320px);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Aurora Synth — 2-Octave CNC Analog Synthesizer (1046×713 exact geometry)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.aurora-synth-viewport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
+
+.aurora-synth-stage {
+  position: relative;
+  width: min(82%, 376px);
+  max-height: 82%;
+  aspect-ratio: 1046 / 713;
+  user-select: none;
+  filter: drop-shadow(0 20px 36px rgba(0, 0, 0, 0.54));
+}
+
+.aurora-synth-viewport[data-interface='pure'] .aurora-synth-stage {
+  filter: drop-shadow(0 16px 30px rgba(26, 30, 38, 0.22));
+}
+
+.aurora-synth-body,
+.aurora-synth-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.aurora-synth-body {
+  object-fit: fill;
+  z-index: 1;
+}
+
+.aurora-synth-canvas {
+  z-index: 2;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Resonance Podcast Microphone — ON-AIR Illuminated Window & Grille Glow
+   ═══════════════════════════════════════════════════════════════════════════ */
+.stories-broadcast-mic-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.stories-broadcast-grille-glow {
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  width: 34%;
+  height: 30%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 138, 76, 0.42) 0%, rgba(255, 76, 76, 0.14) 55%, transparent 78%);
+  opacity: 0;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition: opacity 260ms ease;
+}
+
+.stories-broadcast-grille-glow.is-on {
+  opacity: 1;
+}
+
+.stories-broadcast-onair {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.28);
+  background: rgba(10, 12, 16, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+  transition: all 240ms ease;
+}
+
+.stories-broadcast-onair .stories-onair-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  transition: all 240ms ease;
+}
+
+.stories-broadcast-onair.is-on {
+  color: #fff2eb;
+  background: rgba(42, 12, 10, 0.88);
+  border-color: rgba(255, 108, 74, 0.72);
+  box-shadow: 0 0 14px rgba(255, 86, 56, 0.65), inset 0 0 8px rgba(255, 118, 76, 0.35);
+}
+
+.stories-broadcast-onair.is-on .stories-onair-dot {
+  background: #ff5a3c;
+  box-shadow: 0 0 8px #ff5a3c;
+}

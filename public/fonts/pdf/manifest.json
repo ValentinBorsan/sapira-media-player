@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "license": "SIL Open Font License 1.1",
+  "licenseFile": "OFL.txt",
+  "faces": [
+    {
+      "file": "NotoSerif-Regular.ttf",
+      "family": "Noto Serif",
+      "weight": 400,
+      "italic": false,
+      "postscriptName": "NotoSerif-Regular",
+      "fsType": 0,
+      "bytes": 712444,
+      "sha256": "19e72cd8d595fae5bd74a5206f5d938512e1183d4fed7abb1ec1be1d7efa5f88"
+    },
+    {
+      "file": "NotoSerif-Italic.ttf",
+      "family": "Noto Serif",
+      "weight": 400,
+      "italic": true,
+      "postscriptName": "NotoSerif-Italic",
+      "fsType": 0,
+      "bytes": 756796,
+      "sha256": "749e80e313ef711f9373c6cce17c72297ef05490b3dcda7967d1d5d90bf1183f"
+    },
+    {
+      "file": "NotoSerif-Bold.ttf",
+      "family": "Noto Serif",
+      "weight": 700,
+      "italic": false,
+      "postscriptName": "NotoSerif-Bold",
+      "fsType": 0,
+      "bytes": 747144,
+      "sha256": "96656aa5cec8f1d6fd0e804c1fad397e1a1cfa082e6642124e0bda68cd8363ce"
+    },
+    {
+      "file": "NotoSerif-BoldItalic.ttf",
+      "family": "Noto Serif",
+      "weight": 700,
+      "italic": true,
+      "postscriptName": "NotoSerif-BoldItalic",
+      "fsType": 0,
+      "bytes": 779236,
+      "sha256": "c710c5b9cf354ae46e7a10472a08019b28220fafeb5887a482a76856f8f6fc0b"
+    },
+    {
+      "file": "NotoSans-Regular.ttf",
+      "family": "Noto Sans",
+      "weight": 400,
+      "italic": false,
+      "postscriptName": "NotoSans-Regular",
+      "fsType": 0,
+      "bytes": 621572,
+      "sha256": "478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823"
+    },
+    {
+      "file": "NotoSans-Bold.ttf",
+      "family": "Noto Sans",
+      "weight": 700,
+      "italic": false,
+      "postscriptName": "NotoSans-Bold",
+      "fsType": 0,
+      "bytes": 631484,
+      "sha256": "1df075a380fc7cb898acf64c1f7b3b4dd780de3caa860178bf929de35817a913"
+    }
+  ]
+}

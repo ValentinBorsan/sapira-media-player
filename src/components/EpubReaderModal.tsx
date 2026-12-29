@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import { tr, type SapiraInterfaceMode, type SapiraLanguage } from '../utils/i18n';
 import { parseEpubBuffer, type ParsedEpub } from '../utils/epubParser';
+import { FONT_FAMILIES, fontStack, listImportedFontFamilies } from '../utils/fontLibrary';
+import type { StoredCustomFont } from '../utils/fontLoader';
 
 export interface EpubDocumentSource {
   name: string;
@@ -40,6 +42,7 @@ interface EpubReaderModalProps {
   onTogglePlay?: () => void;
   onOpenAnother: () => void;
   onOpenCatalog?: () => void;
+  onReady?: () => void;
   onClose: () => void;
 }
 
@@ -52,6 +55,7 @@ interface ReaderPrefs {
   lineHeight: number;
   measureCh: number;
   serif: boolean;
+  fontFamily?: string;
   align: ReaderAlign;
 }
 
@@ -99,6 +103,7 @@ function loadReaderPrefs(): ReaderPrefs {
             ? p.measureCh
             : DEFAULT_PREFS.measureCh,
         serif: typeof p.serif === 'boolean' ? p.serif : true,
+        fontFamily: typeof p.fontFamily === 'string' ? p.fontFamily : undefined,
         align: p.align === 'center' || p.align === 'justify' ? p.align : 'left',
       };
     }
@@ -191,6 +196,7 @@ export function EpubReaderModal({
   onTogglePlay,
   onOpenAnother,
   onOpenCatalog,
+  onReady,
   onClose,
 }: EpubReaderModalProps) {
   const [book, setBook] = useState<ParsedEpub | null>(null);
@@ -202,6 +208,7 @@ export function EpubReaderModal({
   const [inspectorTab, setInspectorTab] = useState<null | 'style' | 'search' | 'bookmarks'>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [prefs, setPrefs] = useState<ReaderPrefs>(() => loadReaderPrefs());
+  const [importedFonts, setImportedFonts] = useState<StoredCustomFont[]>([]);
   const [bookmarks, setBookmarks] = useState<number[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -209,6 +216,10 @@ export function EpubReaderModal({
   const scrollSaveTimerRef = useRef<number | null>(null);
 
   const bookKey = source ? source.path || source.name : '';
+
+  useEffect(() => {
+    if (open) void listImportedFontFamilies().then(setImportedFonts);
+  }, [open]);
 
   const updatePrefs = useCallback((patch: Partial<ReaderPrefs>) => {
     setPrefs((prev) => {
@@ -237,7 +248,9 @@ export function EpubReaderModal({
           return;
         }
         activeBook = parsed;
+        if (!parsed.chapters.length) throw Error('Empty EPUB');
         setBook(parsed);
+        onReady?.();
         const saved = loadBookProgress(source.path || source.name);
         if (saved && saved.chapterIdx >= 0 && saved.chapterIdx < parsed.chapters.length) {
           setChapterIdx(saved.chapterIdx);
@@ -248,17 +261,13 @@ export function EpubReaderModal({
         }
         setLoading(false);
       })
-      .catch((err) => {
+      .catch(() => {
         if (cancelled) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : tr(language, {
-                ro: 'Nu am putut deschide fișierul EPUB.',
-                en: 'Could not open EPUB file.',
-                it: 'Impossibile aprire il file EPUB.',
-              })
-        );
+        setError(tr(language, {
+          ro: 'Fișierul EPUB nu conține capitole lizibile sau este deteriorat.',
+          en: 'The EPUB has no readable chapters or is damaged.',
+          it: 'Il file EPUB non contiene capitoli leggibili o è danneggiato.',
+        }));
         setLoading(false);
       });
 
@@ -267,7 +276,7 @@ export function EpubReaderModal({
       if (scrollSaveTimerRef.current) window.clearTimeout(scrollSaveTimerRef.current);
       if (activeBook) activeBook.dispose();
     };
-  }, [open, source, language]);
+  }, [open, source, language, onReady]);
 
   // Restore scroll position on chapter load
   useEffect(() => {
@@ -582,9 +591,11 @@ export function EpubReaderModal({
                       '--r-size': `${prefs.fontSize}px`,
                       '--r-leading': String(prefs.lineHeight),
                       '--r-measure': `${prefs.measureCh}ch`,
-                      '--r-font': prefs.serif
-                        ? 'Georgia, "Times New Roman", serif'
-                        : 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+                      '--r-font': prefs.fontFamily
+                        ? fontStack(prefs.fontFamily, importedFonts)
+                        : prefs.serif
+                          ? 'Georgia, "Times New Roman", serif'
+                          : 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
                       textAlign: prefs.align,
                     } as React.CSSProperties
                   }
@@ -664,6 +675,20 @@ export function EpubReaderModal({
                       Sans
                     </button>
                   </div>
+
+                  <div className="docv-panel-label">
+                    <span>{tr(language, { ro: 'Familie de font', en: 'Font family', it: 'Famiglia di font' })}</span>
+                  </div>
+                  <select
+                    className="docv-input"
+                    value={prefs.fontFamily || ''}
+                    onChange={(event) => updatePrefs({ fontFamily: event.target.value || undefined })}
+                    aria-label={tr(language, { ro: 'Familie de font pentru lectură', en: 'Reading font family', it: 'Famiglia di font per la lettura' })}
+                  >
+                    <option value="">{tr(language, { ro: 'Implicit · Serif / Sans', en: 'Default · Serif / Sans', it: 'Predefinito · Serif / Sans' })}</option>
+                    {FONT_FAMILIES.filter((font) => font.source === 'Bundled').map((font) => <option key={font.family} value={font.family}>{font.family}</option>)}
+                    {importedFonts.map((font) => <option key={font.id} value={font.family}>{font.family} · {tr(language, { ro: 'importat', en: 'imported', it: 'importato' })}</option>)}
+                  </select>
 
                   <div className="docv-panel-label">
                     <span>{tr(language, { ro: 'Spațiere rânduri', en: 'Line height', it: 'Interlinea' })}</span>

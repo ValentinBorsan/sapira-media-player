@@ -1,0 +1,11 @@
+Bundled webfont assets and license notices:
+- Instrument Serif — SIL Open Font License 1.1 — licenses/instrument-serif-OFL.txt
+- Plus Jakarta Sans — SIL Open Font License 1.1 — licenses/plus-jakarta-sans-OFL.txt
+- Outfit — SIL Open Font License 1.1 — licenses/outfit-OFL.txt
+- JetBrains Mono — SIL Open Font License 1.1 — licenses/jetbrains-mono-OFL.txt
+
+Bundled static TrueType (TTF) fonts for Sapira Books offline PDF embedding:
+- Noto Serif (Regular, Italic, Bold, BoldItalic) — SIL Open Font License 1.1 — pdf/OFL.txt
+- Noto Sans (Regular, Bold) — SIL Open Font License 1.1 — pdf/OFL.txt
+
+Other font families in the Sapira Desk catalog are system-font names or user imports and are not redistributed by Sapira Desk.

@@ -1,0 +1,102 @@
+name: Sapira Desk — Microsoft Store (MSIX/AppX)
+
+on:
+  push:
+    branches:
+      - 'desk/*'
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: Target Windows architecture
+        required: true
+        default: x64
+        type: choice
+        options:
+          - x64
+          - arm64
+
+permissions:
+  contents: read
+
+jobs:
+  build-msstore:
+    name: Sapira Desk AppX (${{ inputs.arch || 'x64' }})
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      TARGET_ARCH: ${{ inputs.arch || 'x64' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify Desk (typecheck, unit tests, production build)
+        run: npm run verify:desk
+
+      - name: Build Microsoft Store AppX package (unsigned for Partner Center signing)
+        env:
+          SAPIRA_DESK_MSSTORE: '1'
+        run: |
+          npx electron-builder --win appx --${{ env.TARGET_ARCH }} --config electron-builder.desk.cjs --config.directories.output=release-desk-msstore --publish never
+
+      - name: Collect AppX artifact and generate SHA-256
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+
+          const dir = 'release-desk-msstore';
+          const files = fs.readdirSync(dir).filter((f) => /\.(appx|msix)$/i.test(f));
+          if (files.length !== 1) {
+            throw Error(`Expected exactly 1 .appx/.msix file in ${dir}, found: ${files.join(', ') || 'none'}`);
+          }
+          const out = 'desk-msstore-artifact';
+          fs.mkdirSync(out, { recursive: true });
+          const file = files[0];
+          const src = path.join(dir, file);
+          const dst = path.join(out, file);
+          fs.copyFileSync(src, dst);
+          const hash = crypto.createHash('sha256');
+          for await (const chunk of fs.createReadStream(dst)) hash.update(chunk);
+          const sha256 = hash.digest('hex');
+          fs.writeFileSync(path.join(out, 'SHA256SUMS.txt'), `${sha256}  ${file}\n`, 'utf8');
+          fs.writeFileSync(
+            path.join(out, 'BUILD-INFO.json'),
+            JSON.stringify(
+              {
+                product: 'Sapira Desk',
+                target: 'microsoft-store-appx',
+                arch: process.env.TARGET_ARCH || 'x64',
+                file,
+                sha256,
+                sourceSha: process.env.GITHUB_SHA,
+                runId: process.env.GITHUB_RUN_ID,
+                note: 'Unsigned MSIX/AppX ready for upload to Microsoft Partner Center (free Microsoft Store signing).',
+              },
+              null,
+              2
+            ) + '\n',
+            'utf8'
+          );
+          console.log(`Prepared ${file} (${sha256})`);
+          JS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sapira-desk-msstore-${{ env.TARGET_ARCH }}-${{ github.run_id }}
+          path: desk-msstore-artifact/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

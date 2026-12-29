@@ -1,5 +1,6 @@
 import type { AspectMode, SubtitleSize } from '../types/media';
 import {
+  isRtlLanguage,
   normalizeSapiraTheme,
   type SapiraInterfaceMode,
   type SapiraLanguage,
@@ -14,6 +15,7 @@ export type ResonanceSceneId =
   | 'analog-vu'
   | 'studio-master'
   | 'vinyl'
+  | 'aurora-synth'
   | 'master-reel'
   | 'spectral-core'
   | 'cover';
@@ -72,6 +74,7 @@ const VALID_SCENES: ReadonlySet<string> = new Set<ResonanceSceneId>([
   'analog-vu',
   'studio-master',
   'vinyl',
+  'aurora-synth',
   'master-reel',
   'spectral-core',
   'cover',
@@ -80,9 +83,10 @@ const VALID_SCENES: ReadonlySet<string> = new Set<ResonanceSceneId>([
 export function migrateLegacySceneId(raw: unknown): ResonanceSceneId {
   if (typeof raw === 'string' && VALID_SCENES.has(raw)) return raw as ResonanceSceneId;
   switch (raw) {
+    case 'aurora':
+      return 'aurora-synth';
     case 'prism':
     case 'holocore':
-    case 'aurora':
       return 'signature';
     case 'cassette':
       return 'studio-master';
@@ -132,10 +136,16 @@ export function saveSettings(settings: SapiraSettings): void {
   }
 }
 
-export function applyDesktopDesignTokens(settings: Pick<SapiraSettings, 'interfaceMode' | 'theme' | 'typography' | 'motionLevel'>): void {
+export function applyDesktopDesignTokens(
+  settings: Pick<SapiraSettings, 'interfaceMode' | 'theme' | 'typography' | 'motionLevel'> & { language?: SapiraLanguage }
+): void {
   const root = document.documentElement;
   root.setAttribute('data-interface', settings.interfaceMode);
   root.setAttribute('data-theme', settings.theme);
   root.setAttribute('data-typography', settings.typography);
   root.setAttribute('data-motion', settings.motionLevel);
+  if (settings.language) {
+    root.lang = settings.language;
+    root.dir = isRtlLanguage(settings.language) ? 'rtl' : 'ltr';
+  }
 }

@@ -1,0 +1,82 @@
+[
+  {
+    "id": 2353757,
+    "title": "Alice nel paese delle meraviglie [audiolibro]",
+    "audioUrls": 26,
+    "formats": {
+      ".mp3": 13,
+      ".flac": 13
+    },
+    "candidateRecordings": 13,
+    "paired": 13,
+    "mp3Only": 0,
+    "flacOnly": 0,
+    "licenseLinks": [
+      "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+    ]
+  },
+  {
+    "id": 2353794,
+    "title": "L’albero del riccio [audiolibro]",
+    "audioUrls": 8,
+    "formats": {
+      ".mp3": 4,
+      ".flac": 4
+    },
+    "candidateRecordings": 4,
+    "paired": 4,
+    "mp3Only": 0,
+    "flacOnly": 0,
+    "licenseLinks": [
+      "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+    ]
+  },
+  {
+    "id": 2353806,
+    "title": "Anna Karenina [audiolibro]",
+    "audioUrls": 480,
+    "formats": {
+      ".mp3": 240,
+      ".flac": 240
+    },
+    "candidateRecordings": 240,
+    "paired": 240,
+    "mp3Only": 0,
+    "flacOnly": 0,
+    "licenseLinks": [
+      "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+    ]
+  },
+  {
+    "id": 2353835,
+    "title": "Apologia di Socrate [audiolibro]",
+    "audioUrls": 8,
+    "formats": {
+      ".mp3": 4,
+      ".flac": 4
+    },
+    "candidateRecordings": 4,
+    "paired": 4,
+    "mp3Only": 0,
+    "flacOnly": 0,
+    "licenseLinks": [
+      "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+    ]
+  },
+  {
+    "id": 2354135,
+    "title": "La Divina Commedia [audiolibro]",
+    "audioUrls": 202,
+    "formats": {
+      ".mp3": 101,
+      ".flac": 101
+    },
+    "candidateRecordings": 101,
+    "paired": 101,
+    "mp3Only": 0,
+    "flacOnly": 0,
+    "licenseLinks": [
+      "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+    ]
+  }
+]

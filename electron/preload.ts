@@ -42,6 +42,7 @@ const sapiraApi = {
   platform: process.platform,
   isWindowsStore: Boolean(process.windowsStore),
   getAppVersion: () => ipcRenderer.invoke('app:version'),
+  getAppIdentity: () => ipcRenderer.invoke('app:identity'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   openUpdate: () => ipcRenderer.invoke('update:open'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
@@ -156,6 +157,20 @@ const sapiraApi = {
   findLyricsForAudio: (audioPath: string): Promise<SubtitleFilePayload | null> =>
     ipcRenderer.invoke('lyrics:findForAudio', audioPath),
   saveEditedImage: (payload: { data: Uint8Array; name: string; format: 'png' | 'jpg' | 'webp' }): Promise<boolean> => ipcRenderer.invoke('media:saveEditedImage', payload),
+  scanListSessions: (): Promise<Array<{ id: string; title: string; revision: number; pageCount: number; updatedAt: number }>> => ipcRenderer.invoke('scan:listSessions'),
+  scanLoadSession: (sessionId: string): Promise<string> => ipcRenderer.invoke('scan:loadSession', sessionId),
+  scanSaveSession: (payload: { sessionId: string; json: string; expectedSha256?: string }): Promise<{ sha256: string }> => ipcRenderer.invoke('scan:saveSession', payload),
+  scanDeleteSession: (sessionId: string): Promise<boolean> => ipcRenderer.invoke('scan:deleteSession', sessionId),
+  scanSaveAsset: (payload: { sessionId: string; assetId: string; data: Uint8Array }): Promise<{ sha256: string; byteLength: number }> => ipcRenderer.invoke('scan:saveAsset', payload),
+  scanGetOcrStatus: (): Promise<{ available: boolean; languages: string[]; engineVersion: string }> => ipcRenderer.invoke('scan:getOcrStatus'),
+  scanRunOcr: (payload: { imageData: Uint8Array; languages: string[] }): Promise<{ engineVersion: string; languages: string[]; meanConfidence: number | null; rawWords: Array<{ text: string; confidence: number | null; bbox: { x0: number; y0: number; x1: number; y1: number }; blockIndex: number; lineIndex: number }> }> => ipcRenderer.invoke('scan:runOcr', payload),
+  scanCancelOcr: (): Promise<boolean> => ipcRenderer.invoke('scan:cancelOcr'),
+  scanSaveExport: (payload: { data: Uint8Array; name: string; format: 'pdf' | 'txt' }): Promise<{ canceled: true } | { canceled: false; filePath: string; fileName: string; byteLength: number; sha256: string }> => ipcRenderer.invoke('scan:saveExport', payload),
+  scanSaveExportImages: (payload: { files: Array<{ name: string; data: Uint8Array }> }): Promise<{ canceled: true } | { canceled: false; directoryPath: string; files: Array<{ fileName: string; byteLength: number; sha256: string }> }> => ipcRenderer.invoke('scan:saveExportImages', payload),
+  scanReadAsset: (payload: { sessionId: string; assetId: string }): Promise<Uint8Array> => ipcRenderer.invoke('scan:readAsset', payload),
+  readBundledPdfFont: (fileName: string): Promise<Uint8Array> => ipcRenderer.invoke('books:readBundledPdfFont', fileName),
+  publishingArtifact: (id: string, action: 'check' | 'open' | 'reveal') => ipcRenderer.invoke('books:publishingArtifact', id, action),
+  saveBooksPublishingExport: (payload: { data: Uint8Array; name: string; format: 'epub' | 'pdf' | 'json' }): Promise<{ canceled: true } | { canceled: false; filePath: string; size: number; sha256: string; receiptId?: string }> => ipcRenderer.invoke('books:savePublishingExport', payload),
   saveScreenshot: (payload: {
     dataUrl: string;
     trackName: string;
@@ -205,6 +220,42 @@ const sapiraApi = {
       ipcRenderer.removeListener('media:openFiles', listener);
     };
   },
+  onOpenSapiraBookProject: (callback: (payload: { name: string; bytes?: Uint8Array; error?: 'file-too-large' | 'file-unreadable' }) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: { name: string; bytes?: Uint8Array; error?: 'file-too-large' | 'file-unreadable' }) => callback(payload);
+    ipcRenderer.on('books:openProjectFile', listener);
+    return () => ipcRenderer.removeListener('books:openProjectFile', listener);
+  },
+  updateDeskMenuContext: (ctx: Record<string, unknown>): Promise<boolean> =>
+    ipcRenderer.invoke('desk:updateMenuContext', ctx),
+  onDeskMenuCommand: (callback: (commandId: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, commandId: string) => {
+      if (typeof commandId === 'string') callback(commandId);
+    };
+    ipcRenderer.on('desk:menuCommand', listener);
+    return () => ipcRenderer.removeListener('desk:menuCommand', listener);
+  },
+  printListPrinters: (): Promise<Array<{
+    deviceId: string;
+    displayName: string;
+    isDefault: boolean;
+    availability: 'available' | 'unknown';
+    capabilities: {
+      duplex: 'supported' | 'unsupported' | 'unknown';
+      color: 'supported' | 'unsupported' | 'unknown';
+      hardwareMargins: 'supported' | 'unsupported' | 'unknown';
+    };
+  }>> => ipcRenderer.invoke('print:listPrinters'),
+  printDispatchPdf: (payload: {
+    pdfBytes: Uint8Array;
+    pageImages: string[];
+    pageRects: { x:number; y:number; width:number; height:number }[];
+    sheetWidthMm?: number;
+    sheetHeightMm?: number;
+    deviceName?: string;
+    copies: number;
+    landscape: boolean;
+  }): Promise<{ status: 'accepted' | 'cancelled' | 'unknown' | 'failed'; message?: string }> =>
+    ipcRenderer.invoke('print:dispatchPdf', payload),
 };
 
 contextBridge.exposeInMainWorld('sapira', sapiraApi);

@@ -1,11 +1,13 @@
 import { canEditLocalTrack, openLocalEditor } from './utils/localEditors';
 import { resolveRadioFailoverUrls } from './utils/radioBrowser';
+import { warmJamendoCache } from './utils/jamendo';
+import { SapiraNoticeBus, SapiraNoticeHost } from './components/SapiraNoticeHost';
 import { AppUpdate } from './components/AppUpdate';
 import { WhatsNewModal } from './components/WhatsNewModal';
 import { CURRENT_FALLBACK_VERSION, shouldAutoShowWhatsNew } from './utils/releaseNotes';
 import { imageExtensions } from '../electron/imageFormats';
 import type { ScannedFolder, ScannedMediaFile } from './types/media';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type Hls from 'hls.js';
 import { AmbilightCanvas } from './components/AmbilightCanvas';
 import { ContextMenu } from './components/ContextMenu';
@@ -61,6 +63,7 @@ const MomentsModal = lazy(() => import('./components/MomentsModal').then((m) => 
 const PdfReaderModal = lazy(() => import('./components/PdfReaderModal').then((m) => ({ default: m.PdfReaderModal })));
 const PptxViewerModal = lazy(() => import('./components/PptxViewerModal').then((m) => ({ default: m.PptxViewerModal })));
 const EpubReaderModal = lazy(() => import('./components/EpubReaderModal').then((m) => ({ default: m.EpubReaderModal })));
+const SapiraWorkModal = lazy(() => import('./components/SapiraWorkModal').then((m) => ({ default: m.SapiraWorkModal })));
 const VoiceMemoModal = lazy(() => import('./components/VoiceMemoModal').then((m) => ({ default: m.VoiceMemoModal })));
 const VideoRecorderModal = lazy(() => import('./components/VideoRecorderModal').then((m) => ({ default: m.VideoRecorderModal })));
 const YouTubeStreamModal = lazy(() => import('./components/YouTubeStreamModal').then((m) => ({ default: m.YouTubeStreamModal })));
@@ -192,12 +195,6 @@ import {
 import { findActiveCue, parseSubtitles } from './utils/subtitles';
 import { fetchOnlineLyrics, findActiveLyricIndex, parseLrc } from './utils/lyrics';
 
-interface OsdMessage {
-  text: string;
-  isError?: boolean;
-  key: number;
-}
-
 const ASPECT_ORDER: AspectMode[] = ['fit', 'fill', '16:9', '21:9'];
 
 const DEFAULT_VIDEO_FX: VideoAdjustments = {
@@ -219,7 +216,6 @@ export function App() {
   const m3uInputRef = useRef<HTMLInputElement | null>(null);
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
   const hudTimerRef = useRef<number | null>(null);
-  const osdTimerRef = useRef<number | null>(null);
   const lastSavedTimeRef = useRef<number>(0);
   const lastUiTimeUpdateRef = useRef<number>(0);
   const dragDepthRef = useRef(0);
@@ -249,6 +245,7 @@ export function App() {
     open: false,
     tab: 'jump',
   });
+  const [workOpen, setWorkOpen] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [pdfSource, setPdfSource] = useState<PdfDocumentSource | null>(null);
   const [pptxOpen, setPptxOpen] = useState(false);
@@ -286,9 +283,27 @@ export function App() {
 
   const [settings, setSettings] = useState<SapiraSettings>(() => loadSettings());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyDesktopDesignTokens(settings);
-  }, [settings.interfaceMode, settings.theme, settings.typography, settings.motionLevel]);
+  }, [settings.interfaceMode, settings.theme, settings.typography, settings.motionLevel, settings.language]);
+
+  // Idle pre-warming: preload frequent modal chunks + warm Jamendo cache so Radio/Jamendo open instantaneously
+  useEffect(() => {
+    const warm = () => {
+      void import('./components/StreamModal');
+      void import('./components/JamendoPanel');
+      void import('./components/LibraryModal');
+      warmJamendoCache();
+    };
+    const timer = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(warm, { timeout: 2500 });
+      } else {
+        warm();
+      }
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [updateCheck, setUpdateCheck] = useState(0);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [appVersion, setAppVersion] = useState<string>(CURRENT_FALLBACK_VERSION);
@@ -415,7 +430,6 @@ export function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [shutterKey, setShutterKey] = useState<number | null>(null);
-  const [osd, setOsd] = useState<OsdMessage | null>(null);
 
   // Subtitles state
   const [subtitleCues, setSubtitleCues] = useState<SubtitleCue[]>([]);
@@ -504,11 +518,7 @@ export function App() {
   const showOsd = useCallback(
     (text: string, isError = false) => {
       if (!isError && !settings.showOsd) return;
-      setOsd({ text, isError, key: Date.now() });
-      if (osdTimerRef.current) window.clearTimeout(osdTimerRef.current);
-      osdTimerRef.current = window.setTimeout(() => {
-        setOsd(null);
-      }, isError ? 3200 : 1350);
+      SapiraNoticeBus.show(text, isError ? 'warning' : 'info', isError ? 3400 : 1850);
     },
     [settings.showOsd]
   );
@@ -1006,12 +1016,12 @@ export function App() {
             lowLatencyMode: true,
             startFragPrefetch: true,
             liveSyncDurationCount: 2,
-            maxBufferLength: 12,
-            maxMaxBufferLength: 24,
-            manifestLoadingTimeOut: 6000,
+            maxBufferLength: 8,
+            maxMaxBufferLength: 20,
+            manifestLoadingTimeOut: 4000,
             manifestLoadingMaxRetry: 1,
-            levelLoadingTimeOut: 6000,
-            fragLoadingTimeOut: 8000,
+            levelLoadingTimeOut: 4000,
+            fragLoadingTimeOut: 5500,
           });
           hlsRef.current = hls;
           hls.loadSource(playUrl);
@@ -1148,7 +1158,7 @@ export function App() {
                   )
                 );
               }
-            }, 4500);
+            }, 2800);
             el.addEventListener('playing', clearWatchdog, { once: true });
             el.addEventListener('canplay', clearWatchdog, { once: true });
             el.addEventListener('error', clearWatchdog, { once: true });
@@ -3874,6 +3884,8 @@ export function App() {
             currentTrack?.remoteSource === 'audiobook'
           }
           onOpenCinemaCatalog={() => setCinemaCatalogOpen(true)}
+          onOpenWork={() => setWorkOpen(true)}
+          workOpen={workOpen}
           onOpenCommandPalette={handleOpenCommandPalette}
           onOpenFiles={handleOpenFiles}
           onOpenFolder={handleOpenFolder}
@@ -4283,7 +4295,7 @@ export function App() {
         />
 
         {currentTrack?.kind === 'image' && (
-          <Suspense fallback={null}>
+      <Suspense fallback={null}>
             <ImageStage
               key={currentTrack.id}
               track={currentTrack}
@@ -4403,7 +4415,7 @@ export function App() {
         )}
 
         {currentTrack && currentTrack.kind === 'audio' && !miniMode && (
-          <Suspense fallback={null}>
+      <Suspense fallback={null}>
             <DesktopMusicStage
               track={currentTrack}
               metadata={audioMeta}
@@ -4553,7 +4565,7 @@ export function App() {
       )}
 
       {(queueOpen || isQueueDocked || openedFolder !== null) && (
-        <Suspense fallback={null}>
+      <Suspense fallback={null}>
           <QueueDrawer
             open={queueOpen}
             pinned={isQueueDocked}
@@ -4672,6 +4684,7 @@ export function App() {
         }}
       />
 
+      <SapiraNoticeHost />
       <Suspense fallback={null}>
         {pluginsOpen && (
           <PluginManagerModal
@@ -4786,6 +4799,9 @@ export function App() {
               setRemoteMusicLibrary(false);
             }}
             onOpenQueue={() => setQueueOpen(true)}
+            onSelectQueueIndex={(idx) => setCurrentIndex(idx)}
+            onRemoveFromQueue={handleRemoveTrack}
+            onClearQueue={handleClearQueue}
             onPlayLibraryMedia={handlePlayLibraryMedia}
             onPlayNextLibraryMedia={handlePlayNextLibraryMedia}
             onQueueLaterLibraryMedia={handleQueueLaterLibraryMedia}
@@ -4837,6 +4853,7 @@ export function App() {
               pendingEditorOpenRef.current = true;
               handleOpenFiles();
             }}
+            onOpenWork={() => setWorkOpen(true)}
             onOpenPdfReader={async () => {
               if (window.sapira) {
                 const picked = await window.sapira.openPdf();
@@ -4940,7 +4957,7 @@ export function App() {
                 <h2>Jamendo</h2>
                 <button type="button" className="icon-btn" onClick={() => setStreamModalOpen(false)} aria-label="Close">×</button>
               </div>
-              <Suspense fallback={null}>
+      <Suspense fallback={null}>
                 <JamendoPanel
                   language={settings.language}
                   activeStreamUrl={currentTrack?.remoteSource === 'jamendo' ? currentTrack.url : null}
@@ -4967,7 +4984,7 @@ export function App() {
         )}
 
         {openverseOpen && (
-          <Suspense fallback={null}>
+      <Suspense fallback={null}>
             <OpenverseModal
               open={openverseOpen}
               language={settings.language}
@@ -4978,7 +4995,7 @@ export function App() {
         )}
 
         {ebookCatalogOpen && (
-          <Suspense fallback={null}>
+      <Suspense fallback={null}>
             <EbookModal
               open={ebookCatalogOpen}
               language={settings.language}
@@ -5284,6 +5301,71 @@ export function App() {
           <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
         )}
 
+        {workOpen && (
+          <SapiraWorkModal
+            open={workOpen}
+            language={settings.language}
+            activePdfName={pdfSource?.name ?? null}
+            activeEpubName={epubSource?.name ?? null}
+            activePptxName={pptxSource?.name ?? null}
+            onOpenPdfReader={async () => {
+              if (pdfSource) {
+                setPdfOpen(true);
+                return;
+              }
+              if (window.sapira) {
+                const picked = await window.sapira.openPdf();
+                if (picked) {
+                  setPdfSource({ name: picked.name, key: picked.path, data: picked.data });
+                  setPdfOpen(true);
+                }
+              } else {
+                pdfInputRef.current?.click();
+              }
+            }}
+            onOpenEpubReader={async () => {
+              if (epubSource) {
+                setEpubOpen(true);
+                return;
+              }
+              if (window.sapira?.openEpub) {
+                const picked = await window.sapira.openEpub();
+                if (picked) {
+                  setEpubSource({ name: picked.name, path: picked.path, data: picked.data });
+                  setEpubOpen(true);
+                }
+              } else {
+                epubInputRef.current?.click();
+              }
+            }}
+            onOpenEbookCatalog={() => setEbookCatalogOpen(true)}
+            onOpenPptxViewer={async () => {
+              if (pptxSource) {
+                setPptxOpen(true);
+                return;
+              }
+              if (window.sapira?.openPptx) {
+                const picked = await window.sapira.openPptx();
+                if (picked) {
+                  setPptxSource({ name: picked.name, path: picked.path, data: picked.data });
+                  setPptxOpen(true);
+                }
+              } else {
+                pptxInputRef.current?.click();
+              }
+            }}
+            onOpenAudioLab={() => setAudioLabOpen(true)}
+            onOpenVoiceMemo={() => setVoiceMemoOpen(true)}
+            onOpenVideoRecorder={() => setVideoRecorderOpen(true)}
+            onOpenClips={() => setMomentsModal({ open: true, tab: 'clips' })}
+            onPreviewGeneratedPdf={(name, data) => {
+              setPdfSource({ name, key: `work:${name}:${Date.now()}`, data });
+              setPdfOpen(true);
+            }}
+            onClose={() => setWorkOpen(false)}
+          />
+        )}
+
         {pdfOpen && (
           <PdfReaderModal
             open={pdfOpen}
@@ -5514,11 +5596,6 @@ export function App() {
 
       {shutterKey && <div key={shutterKey} className="shutter-flash" />}
 
-      {osd && (
-        <div key={osd.key} className={`osd-pill ${osd.isError ? 'error' : ''}`}>
-          {osd.text}
-        </div>
-      )}
 
       {dragActive && (
         <div className="drop-overlay">

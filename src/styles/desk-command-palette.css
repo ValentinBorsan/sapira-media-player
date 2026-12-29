@@ -1,0 +1,223 @@
+/* Sapira Desk — Signature UI 1.5 Universal Command Palette (Pure & Classic) */
+.sp-cmdp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: min(14vh, 112px) 16px 24px;
+  background: rgba(15, 20, 24, 0.34);
+}
+
+.sp-cmdp-dialog {
+  width: min(640px, 100%);
+  max-height: min(540px, calc(100vh - 96px));
+  display: flex;
+  flex-direction: column;
+  background: var(--sig-panel, var(--sp-panel));
+  color: var(--sig-text, var(--sp-ink));
+  border: 1px solid var(--sig-line, var(--sp-line));
+  border-radius: calc(var(--sig-radius, 7px) + 3px);
+  box-shadow: var(--sig-shadow, 0 14px 36px rgba(15, 23, 42, 0.24));
+  overflow: hidden;
+  font-family: inherit;
+}
+
+.sp-cmdp-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--sig-line, var(--sp-line));
+  background: var(--sig-panel, var(--sp-panel));
+  flex-shrink: 0;
+}
+
+.sp-cmdp-search-ico {
+  color: var(--sig-secondary, var(--sp-muted));
+  flex-shrink: 0;
+}
+
+.sp-cmdp-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--sig-text, var(--sp-ink));
+  font: 400 1rem/1.35 inherit;
+}
+
+.sp-cmdp-input::placeholder {
+  color: var(--sig-secondary, var(--sp-muted));
+}
+
+.sp-cmdp-clear {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--sig-radius, 7px);
+  background: transparent;
+  color: var(--sig-secondary, var(--sp-muted));
+  cursor: pointer;
+}
+
+.sp-cmdp-clear:hover {
+  background: var(--sig-hover, var(--sp-hover));
+  color: var(--sig-text, var(--sp-ink));
+}
+
+.sp-cmdp-results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 8px 8px;
+}
+
+.sp-cmdp-group + .sp-cmdp-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--sig-line, var(--sp-line));
+}
+
+.sp-cmdp-group-title {
+  padding: 4px 10px 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--sig-secondary, var(--sp-muted));
+}
+
+.sp-cmdp-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--sig-radius, 7px);
+  cursor: pointer;
+  transition: background-color var(--sig-duration, 150ms);
+}
+
+.sp-cmdp-item:hover:not(.is-disabled) {
+  background: var(--sig-hover, var(--sp-hover));
+}
+
+.sp-cmdp-item.is-active {
+  background: var(--sig-selected, var(--sp-selected));
+  color: var(--sig-selected-text, var(--sp-accent));
+}
+
+.sp-cmdp-item.is-disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+.sp-cmdp-item-ico {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--sig-secondary, var(--sp-muted));
+  flex-shrink: 0;
+}
+
+.sp-cmdp-item.is-active .sp-cmdp-item-ico {
+  color: var(--sig-accent, var(--sp-accent));
+}
+
+.sp-cmdp-item-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sp-cmdp-item-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-cmdp-item-ctx,
+.sp-cmdp-item-reason {
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: var(--sig-secondary, var(--sp-muted));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-cmdp-kbd {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--sig-line, var(--sp-line));
+  border-radius: 5px;
+  background: var(--sig-raised, var(--sp-surface));
+  color: var(--sig-secondary, var(--sp-muted));
+  font: 500 0.72rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.sp-cmdp-empty {
+  padding: 36px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sp-cmdp-empty strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--sig-text, var(--sp-ink));
+}
+
+.sp-cmdp-empty span {
+  font-size: 0.78rem;
+  color: var(--sig-secondary, var(--sp-muted));
+}
+
+.sp-cmdp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--sig-line, var(--sp-line));
+  background: var(--sig-app, var(--sp-bg));
+  font-size: 0.74rem;
+  color: var(--sig-secondary, var(--sp-muted));
+  flex-shrink: 0;
+}
+
+.sp-cmdp-footer kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  margin-inline: 1px;
+  border: 1px solid var(--sig-line, var(--sp-line));
+  border-radius: 4px;
+  background: var(--sig-panel, var(--sp-panel));
+  font: 500 0.7rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.sp-cmdp-dot {
+  margin: 0 7px;
+  opacity: 0.55;
+}
+
+.sp-cmdp-count {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-cmdp-item {
+    transition: none;
+  }
+}

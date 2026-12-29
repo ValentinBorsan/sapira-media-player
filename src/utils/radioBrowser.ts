@@ -872,7 +872,7 @@ export const CURATED_PUBLIC_STATIONS: CuratedPublicStation[] = [
 ];
 
 export function getCuratedSubtitle(st: CuratedPublicStation, language: SapiraLanguage): string {
-  return st.network[language] || st.network.en;
+  return language === 'ro' ? st.network.ro : language === 'it' ? st.network.it : st.network.en;
 }
 
 const MIRRORS = [
@@ -890,15 +890,64 @@ export const DEFAULT_RADIO_COUNTRIES = [
   'ZA', 'EG', 'MA', 'TN', 'KE', 'NG',
 ];
 
-const RADIO_CACHE_TTL_MS = 5 * 60 * 1000;
+const RADIO_CACHE_TTL_MS = 10 * 60 * 1000;
+const RADIO_PERSIST_TTL_MS = 12 * 60 * 60 * 1000;
+const RADIO_PERSIST_KEY = 'sapira.desktop.radio.cache.v1';
+const RADIO_MIRROR_KEY = 'sapira.desktop.radio.mirror.v1';
+
 const radioJsonCache = new Map<string, { ts: number; data: unknown[] }>();
-let preferredRadioMirror: string | null = null;
+let preferredRadioMirror: string | null = (() => {
+  try {
+    const saved = localStorage.getItem(RADIO_MIRROR_KEY);
+    return saved && MIRRORS.includes(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+})();
+let radioPersistLoaded = false;
+
+function hydrateRadioCache(): void {
+  if (radioPersistLoaded) return;
+  radioPersistLoaded = true;
+  try {
+    const raw = localStorage.getItem(RADIO_PERSIST_KEY);
+    if (!raw) return;
+    const entries = JSON.parse(raw) as Array<[string, { ts: number; data: unknown[] }]>;
+    if (!Array.isArray(entries)) return;
+    const now = Date.now();
+    for (const [k, v] of entries) {
+      if (typeof k === 'string' && v && typeof v.ts === 'number' && now - v.ts < RADIO_PERSIST_TTL_MS && Array.isArray(v.data)) {
+        radioJsonCache.set(k, v);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function persistRadioCache(): void {
+  try {
+    const recent = Array.from(radioJsonCache.entries()).slice(-10);
+    localStorage.setItem(RADIO_PERSIST_KEY, JSON.stringify(recent));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function rememberRadioMirror(host: string): void {
+  preferredRadioMirror = host;
+  try {
+    localStorage.setItem(RADIO_MIRROR_KEY, host);
+  } catch {
+    // ignore
+  }
+}
 
 async function fetchSingleMirror(
   host: string,
   endpointPath: string,
   parentSignal?: AbortSignal,
-  timeoutMs = 3000
+  timeoutMs = 2400
 ): Promise<{ host: string; data: unknown[] }> {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -922,19 +971,51 @@ function storeRadioCache(endpointPath: string, data: unknown[]): void {
     if (oldestKey) radioJsonCache.delete(oldestKey);
   }
   radioJsonCache.set(endpointPath, { ts: Date.now(), data });
+  persistRadioCache();
+}
+
+async function refreshRadioJsonInBackground(endpointPath: string): Promise<unknown[] | null> {
+  if (preferredRadioMirror) {
+    try {
+      const hit = await fetchSingleMirror(preferredRadioMirror, endpointPath, undefined, 2400);
+      storeRadioCache(endpointPath, hit.data);
+      return hit.data;
+    } catch {
+      preferredRadioMirror = null;
+    }
+  }
+  const raceController = new AbortController();
+  try {
+    const winner = await Promise.any(
+      MIRRORS.map((host) => fetchSingleMirror(host, endpointPath, raceController.signal, 2800))
+    );
+    rememberRadioMirror(winner.host);
+    storeRadioCache(endpointPath, winner.data);
+    raceController.abort();
+    return winner.data;
+  } catch {
+    return null;
+  }
 }
 
 async function fetchRadioJson(endpointPath: string, signal?: AbortSignal): Promise<unknown[] | null> {
+  hydrateRadioCache();
   const cached = radioJsonCache.get(endpointPath);
-  if (cached && Date.now() - cached.ts < RADIO_CACHE_TTL_MS) {
-    return cached.data;
+  if (cached) {
+    const age = Date.now() - cached.ts;
+    if (age < RADIO_CACHE_TTL_MS) return cached.data;
+    if (age < RADIO_PERSIST_TTL_MS) {
+      // Stale-while-revalidate: return cached stations immediately in 0ms and refresh silently
+      void refreshRadioJsonInBackground(endpointPath);
+      return cached.data;
+    }
   }
   if (signal?.aborted) return null;
 
   // Fast path: if we already know the fastest mirror, try it first
   if (preferredRadioMirror) {
     try {
-      const hit = await fetchSingleMirror(preferredRadioMirror, endpointPath, signal, 2600);
+      const hit = await fetchSingleMirror(preferredRadioMirror, endpointPath, signal, 2200);
       storeRadioCache(endpointPath, hit.data);
       return hit.data;
     } catch {
@@ -949,14 +1030,14 @@ async function fetchRadioJson(endpointPath: string, signal?: AbortSignal): Promi
   signal?.addEventListener('abort', abortRace, { once: true });
   try {
     const winner = await Promise.any(
-      MIRRORS.map((host) => fetchSingleMirror(host, endpointPath, raceController.signal, 3200))
+      MIRRORS.map((host) => fetchSingleMirror(host, endpointPath, raceController.signal, 2800))
     );
-    preferredRadioMirror = winner.host;
+    rememberRadioMirror(winner.host);
     storeRadioCache(endpointPath, winner.data);
     raceController.abort();
     return winner.data;
   } catch {
-    return null;
+    return cached?.data ?? null;
   } finally {
     signal?.removeEventListener('abort', abortRace);
   }

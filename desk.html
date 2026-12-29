@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: sapira-media: https: http:; media-src 'self' blob: data:; connect-src 'self' sapira-media: http://127.0.0.1:* https:; worker-src 'self' blob:; frame-src https:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';"
+    />
+    <script src="/desk/appearance.js"></script>
+    <title>Sapira Desk</title>
+    <link rel="icon" type="image/png" href="./sapira-desk-logo.png" />
+    <style>
+      :root{color-scheme:light;background:#f4f2ec;color:#24282b;--boot-accent:#166851}
+      :root[data-interface="classic"]{color-scheme:dark;background:#171a1d;color:#e8e7e2;--boot-accent:#72b49f}
+      #root:has(>.sapira-boot){min-height:100vh;display:grid;place-items:center;background:inherit;color:inherit}
+      .sapira-boot{display:flex;align-items:center;gap:14px;font:400 28px Georgia,serif;letter-spacing:.04em}
+      .sapira-boot-mark{width:24px;height:24px;display:grid;place-items:center;border:2px solid var(--boot-accent);border-radius:6px;color:var(--boot-accent);font:14px Arial,sans-serif;font-weight:700}
+      .sapira-boot small{display:block;margin-top:3px;color:inherit;font:700 8px Arial,sans-serif;letter-spacing:.19em}
+    </style>
+  </head>
+  <body>
+    <div id="root"><div class="sapira-boot" role="status" aria-label="Sapira Desk"><span class="sapira-boot-mark" aria-hidden="true">D</span><span>SAPIRA<small>DESK</small></span></div></div>
+    <script type="module" src="/src/desk/main.tsx"></script>
+  </body>
+</html>

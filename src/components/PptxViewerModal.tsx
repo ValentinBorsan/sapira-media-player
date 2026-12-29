@@ -2,11 +2,13 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   Crosshair,
   FolderOpen,
+  MoreHorizontal,
   PanelLeft,
   Play,
   Presentation,
@@ -22,9 +24,12 @@ import {
   detectMissingFonts,
   hydrateStoredCustomFonts,
   installCustomFontFile,
+  isFontAvailable,
   removeCustomFont,
   type StoredCustomFont,
 } from '../utils/fontLoader';
+import { FONT_LIBRARY_CHANGE_EVENT } from '../utils/fontLibrary';
+import { suggestFontFamily } from '../utils/fontLibrary';
 import { parsePptxBuffer, type ParsedPptx, type PptxSlide } from '../utils/pptxParser';
 
 export interface PptxDocumentSource {
@@ -41,6 +46,7 @@ interface PptxViewerModalProps {
   onToggleInterfaceMode?: () => void;
   fontLoaderEnabled?: boolean;
   onOpenAnother: () => void;
+  onReady?: () => void;
   onClose: () => void;
 }
 
@@ -106,12 +112,14 @@ const SlideCanvas = memo(function SlideCanvas({
   heightPt,
   mini = false,
   zoom = 'fit',
+  fontSubstitutions = {},
 }: {
   slide: PptxSlide;
   widthPt: number;
   heightPt: number;
   mini?: boolean;
   zoom?: 'fit' | number;
+  fontSubstitutions?: Record<string, string>;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [fitScale, setFitScale] = useState(mini ? 0.16 : 0.85);
@@ -260,9 +268,10 @@ const SlideCanvas = memo(function SlideCanvas({
                       •
                     </span>
                   )}
-                  {p.runs.map((run, rIdx) => {
+                {p.runs.map((run, rIdx) => {
                     const basePt = run.fontSizePt || 16;
                     const scaledPx = Math.max(9, basePt > 26 ? basePt * 0.84 : basePt * 0.94);
+                  const renderedFont = run.fontFamily ? fontSubstitutions[run.fontFamily] || run.fontFamily : undefined;
                     return (
                       <span
                         key={rIdx}
@@ -271,11 +280,11 @@ const SlideCanvas = memo(function SlideCanvas({
                           fontStyle: run.italic ? 'italic' : 'normal',
                           color: run.color || defaultInk,
                           fontSize: `${scaledPx.toFixed(1)}px`,
-                          fontFamily: run.fontFamily ? `"${run.fontFamily}", sans-serif` : undefined,
+                          fontFamily: renderedFont ? `"${renderedFont}", sans-serif` : undefined,
                           whiteSpace: 'pre-wrap',
                         }}
                       >
-                        {renderRunTextWithSymbolFallback(run.text, run.fontFamily)}
+                        {renderRunTextWithSymbolFallback(run.text, renderedFont)}
                       </span>
                     );
                   })}
@@ -295,6 +304,7 @@ const LazyThumbItem = memo(function LazyThumbItem({
   heightPt,
   active,
   fontRevision,
+  fontSubstitutions,
   onSelect,
 }: {
   slide: PptxSlide;
@@ -302,6 +312,7 @@ const LazyThumbItem = memo(function LazyThumbItem({
   heightPt: number;
   active: boolean;
   fontRevision: number;
+  fontSubstitutions: Record<string, string>;
   onSelect: (index: number) => void;
 }) {
   const btnRef = useRef<HTMLButtonElement | null>(null);
@@ -351,6 +362,7 @@ const LazyThumbItem = memo(function LazyThumbItem({
             widthPt={widthPt}
             heightPt={heightPt}
             mini
+            fontSubstitutions={fontSubstitutions}
           />
         ) : (
           <div className="pptx-thumb-placeholder">{slide.index + 1}</div>
@@ -376,6 +388,7 @@ export function PptxViewerModal({
   onToggleInterfaceMode,
   fontLoaderEnabled = true,
   onOpenAnother,
+  onReady,
   onClose,
 }: PptxViewerModalProps) {
   const [parsed, setParsed] = useState<ParsedPptx | null>(null);
@@ -391,6 +404,10 @@ export function PptxViewerModal({
   const [fontTargetFamily, setFontTargetFamily] = useState<string | null>(null);
   const [fontStatusMsg, setFontStatusMsg] = useState<string | null>(null);
   const [fontRevision, setFontRevision] = useState(0);
+  const [fontSubstitutions, setFontSubstitutions] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem('sapira.desk.font-substitutions.v1') || '{}') as Record<string, string>; }
+    catch { return {}; }
+  });
   const [autoPlaySec, setAutoPlaySec] = useState<0 | 5 | 10 | 15>(0);
   const [laserMode, setLaserMode] = useState<'off' | 'red' | 'cyan'>('off');
   const [laserPos, setLaserPos] = useState<{ x: number; y: number } | null>(null);
@@ -401,11 +418,19 @@ export function PptxViewerModal({
   const [dockIdle, setDockIdle] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const fontInputRef = useRef<HTMLInputElement | null>(null);
+  const moreActionsRef = useRef<HTMLDetailsElement | null>(null);
+  const zoomMenuRef = useRef<HTMLDetailsElement | null>(null);
+  const thumbListRef = useRef<HTMLDivElement | null>(null);
   const idleTimerRef = useRef<number | null>(null);
+  const zoomBeforePresentRef = useRef<'fit' | '0.75' | '1' | '1.25' | null>(null);
 
   useEffect(() => {
     setJumpText(String(slideIndex + 1));
   }, [slideIndex]);
+
+  useEffect(() => {
+    thumbListRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [slideIndex, parsed]);
 
   const bumpPresentDock = useCallback(() => {
     setDockIdle(false);
@@ -428,6 +453,7 @@ export function PptxViewerModal({
   }, [presentMode, bumpPresentDock]);
 
   const enterPresentMode = useCallback(() => {
+    zoomBeforePresentRef.current = zoomMode;
     setPresentMode(true);
     setZoomMode('fit');
     setPresenterRunning(true);
@@ -435,11 +461,15 @@ export function PptxViewerModal({
     if (el && !document.fullscreenElement) {
       void el.requestFullscreen?.().catch(() => {});
     }
-  }, []);
+  }, [zoomMode]);
 
   const exitPresentMode = useCallback(() => {
     setPresentMode(false);
     setPresenterRunning(false);
+    if (zoomBeforePresentRef.current) {
+      setZoomMode(zoomBeforePresentRef.current);
+      zoomBeforePresentRef.current = null;
+    }
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => {});
     }
@@ -542,8 +572,9 @@ export function PptxViewerModal({
             const r0 = p.runs[0];
             const pt = r0?.fontSizePt || 16;
             const px = Math.max(9, pt > 26 ? pt * 0.84 : pt * 0.94);
+            const resolvedFont = r0?.fontFamily ? fontSubstitutions[r0.fontFamily] || r0.fontFamily : 'sans-serif';
             ctx.font = `${r0?.italic ? 'italic ' : ''}${r0?.bold ? '700 ' : '400 '}${px.toFixed(1)}px ${
-              r0?.fontFamily ? `"${r0.fontFamily}", sans-serif` : 'sans-serif'
+              `"${resolvedFont}", sans-serif`
             }`;
             ctx.fillStyle = r0?.color || defaultInk;
             ctx.textAlign = p.align === 'center' ? 'center' : p.align === 'right' ? 'right' : 'left';
@@ -572,6 +603,17 @@ export function PptxViewerModal({
   };
 
   // Hydrate custom fonts & detect missing presentation fonts
+  useEffect(() => {
+    const refreshPresentationFonts = () => setFontRevision((revision) => revision + 1);
+    window.addEventListener(FONT_LIBRARY_CHANGE_EVENT, refreshPresentationFonts);
+    return () => window.removeEventListener(FONT_LIBRARY_CHANGE_EVENT, refreshPresentationFonts);
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem('sapira.desk.font-substitutions.v1', JSON.stringify(fontSubstitutions)); }
+    catch { /* local preferences may be unavailable */ }
+  }, [fontSubstitutions]);
+
   useEffect(() => {
     if (!open || !fontLoaderEnabled) {
       setMissingFonts([]);
@@ -653,6 +695,7 @@ export function PptxViewerModal({
     let activeDoc: ParsedPptx | null = null;
     setLoading(true);
     setError(null);
+    setParsed(null);
     setSlideIndex(0);
     setAutoPlaySec(0);
 
@@ -663,12 +706,18 @@ export function PptxViewerModal({
           return;
         }
         activeDoc = doc;
+        if (!doc.slides.length) throw Error('Empty presentation');
         setParsed(doc);
+        onReady?.();
         setLoading(false);
       })
-      .catch((err) => {
+      .catch(() => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Failed to parse .pptx presentation');
+        setError(tr(language, {
+          ro: 'Prezentarea nu conține diapozitive lizibile sau este deteriorată.',
+          en: 'The presentation has no readable slides or is damaged.',
+          it: 'La presentazione non contiene diapositive leggibili o è danneggiata.',
+        }));
         setLoading(false);
       });
 
@@ -676,7 +725,7 @@ export function PptxViewerModal({
       cancelled = true;
       if (activeDoc) activeDoc.dispose();
     };
-  }, [open, source]);
+  }, [open, source, language, onReady]);
 
   const totalSlides = parsed?.slides.length ?? 0;
 
@@ -747,8 +796,7 @@ export function PptxViewerModal({
     };
     const onFsChange = () => {
       if (!document.fullscreenElement && presentMode) {
-        setPresentMode(false);
-        setPresenterRunning(false);
+        exitPresentMode();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -788,25 +836,26 @@ export function PptxViewerModal({
         {/* Compact Top Bar */}
         <header className="pptx-bar">
           <div className="pptx-brand">
-            <span className="pptx-brand-mark" aria-hidden="true">
-              <Presentation size={18} />
-            </span>
-            <span>SAPIRA</span>
-            <small>DOCS</small>
+            <img className="pptx-brand-logo" src="./desk/brand/sapira-desk-icon.svg" alt="" />
+            <span>SAPIRA DESK</span>
           </div>
           <div className="pptx-vline" aria-hidden="true" />
           <div className="pptx-file-meta">
-            <div className="pptx-doc-name" title={source?.name || 'PowerPoint (.pptx)'}>
-              {source?.name || 'PowerPoint (.pptx)'}
+            <div className="pptx-doc-name" title={source?.name || undefined}>
+              {source?.name || tr(language, { ro: 'Nicio prezentare deschisă', en: 'No presentation open', it: 'Nessuna presentazione aperta' })}
             </div>
             <div className="pptx-doc-sub">
-              {parsed
+              {loading
+                ? tr(language, { ro: 'Se încarcă…', en: 'Loading…', it: 'Caricamento…' })
+                : parsed
                 ? `${totalSlides} ${tr(language, {
                     ro: totalSlides === 1 ? 'diapozitiv' : 'diapozitive',
                     en: totalSlides === 1 ? 'slide' : 'slides',
                     it: totalSlides === 1 ? 'diapositiva' : 'diapositive',
                   })} · ${formatAspectLabel(parsed.widthPt, parsed.heightPt)}`
-                : tr(language, { ro: 'Prezentare PPTX', en: 'PPTX Presentation', it: 'Presentazione PPTX' })}
+                : source
+                  ? tr(language, { ro: 'Fișier PPTX local', en: 'Local PPTX file', it: 'File PPTX locale' })
+                  : tr(language, { ro: 'Vizualizator de prezentări', en: 'Presentation viewer', it: 'Visualizzatore presentazioni' })}
             </div>
           </div>
 
@@ -817,62 +866,43 @@ export function PptxViewerModal({
               aria-pressed={showSidebar}
               onClick={() => setShowSidebar((v) => !v)}
               title={tr(language, { ro: 'Miniaturi', en: 'Thumbnails', it: 'Miniature' })}
+              aria-label={tr(language, { ro: showSidebar ? 'Ascunde miniaturile' : 'Afișează miniaturile', en: showSidebar ? 'Hide thumbnails' : 'Show thumbnails', it: showSidebar ? 'Nascondi miniature' : 'Mostra miniature' })}
             >
               <PanelLeft size={14} />
               <span>{tr(language, { ro: 'Miniaturi', en: 'Slides', it: 'Miniature' })}</span>
             </button>
 
-            <button
-              type="button"
-              className="pptx-btn"
-              aria-pressed={inspectorTab === 'notes'}
-              onClick={() => toggleInspector('notes')}
-              title={tr(language, { ro: 'Notițe vorbitor (N)', en: 'Speaker Notes (N)', it: 'Note relatore (N)' })}
-            >
-              <StickyNote size={14} />
-              <span>{tr(language, { ro: 'Note', en: 'Notes', it: 'Note' })}</span>
-            </button>
-
-            {fontLoaderEnabled && (
-              <button
-                type="button"
-                className={`pptx-btn ${missingFonts.length > 0 ? 'is-warn' : ''}`}
-                aria-pressed={inspectorTab === 'fonts'}
-                onClick={() => toggleInspector('fonts')}
-                title={tr(language, { ro: 'Fonturi prezentare', en: 'Presentation fonts', it: 'Font presentazione' })}
+            <details className="pptx-overflow" ref={moreActionsRef}>
+              <summary
+                className="pptx-btn is-outline"
+                aria-label={tr(language, { ro: 'Mai multe acțiuni', en: 'More actions', it: 'Altre azioni' })}
+                title={tr(language, { ro: 'Mai multe acțiuni', en: 'More actions', it: 'Altre azioni' })}
               >
-                {missingFonts.length > 0 ? <AlertTriangle size={14} /> : <Type size={14} />}
-                <span>
-                  {tr(language, { ro: 'Fonturi', en: 'Fonts', it: 'Font' })}
-                  {missingFonts.length > 0 ? ` (${missingFonts.length})` : ''}
-                </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              className="pptx-btn"
-              aria-pressed={laserMode !== 'off'}
-              onClick={() => {
-                setLaserMode((m) => (m === 'off' ? 'red' : m === 'red' ? 'cyan' : 'off'));
-                setLaserPos(null);
-              }}
-              title={tr(language, { ro: 'Laser Pointer (L)', en: 'Laser Pointer (L)', it: 'Puntatore laser (L)' })}
-            >
-              <Crosshair size={14} />
-              <span>{laserMode === 'off' ? 'Laser' : laserMode === 'red' ? 'Laser · Red' : 'Laser · Cyan'}</span>
-            </button>
-
-            <button
-              type="button"
-              className="pptx-btn is-icon"
-              disabled={exportingPng || !activeSlide}
-              onClick={() => void handleExportSlidePng()}
-              title={tr(language, { ro: 'Exportă slide ca PNG', en: 'Export slide as PNG', it: 'Esporta slide come PNG' })}
-              aria-label={tr(language, { ro: 'Exportă slide ca PNG', en: 'Export slide as PNG', it: 'Esporta slide come PNG' })}
-            >
-              <Camera size={14} />
-            </button>
+                <MoreHorizontal size={15} />
+                <span>{tr(language, { ro: 'Mai multe', en: 'More', it: 'Altro' })}</span>
+                <ChevronDown size={12} />
+              </summary>
+              <div className="pptx-overflow-menu" role="group" aria-label={tr(language, { ro: 'Acțiuni prezentare', en: 'Presentation actions', it: 'Azioni presentazione' })}>
+                <button type="button" aria-pressed={inspectorTab === 'notes'} onClick={() => { toggleInspector('notes'); if (moreActionsRef.current) moreActionsRef.current.open = false; }}>
+                  <StickyNote size={14} />
+                  <span>{tr(language, { ro: 'Note vorbitor', en: 'Speaker notes', it: 'Note relatore' })}</span>
+                </button>
+                {fontLoaderEnabled && (
+                  <button type="button" aria-pressed={inspectorTab === 'fonts'} onClick={() => { toggleInspector('fonts'); if (moreActionsRef.current) moreActionsRef.current.open = false; }}>
+                    {missingFonts.length > 0 ? <AlertTriangle size={14} /> : <Type size={14} />}
+                    <span>{tr(language, { ro: 'Fonturi', en: 'Fonts', it: 'Font' })}{missingFonts.length > 0 ? ` (${missingFonts.length})` : ''}</span>
+                  </button>
+                )}
+                <button type="button" aria-pressed={laserMode !== 'off'} onClick={() => { setLaserMode((mode) => (mode === 'off' ? 'red' : mode === 'red' ? 'cyan' : 'off')); setLaserPos(null); if (moreActionsRef.current) moreActionsRef.current.open = false; }}>
+                  <Crosshair size={14} />
+                  <span>{laserMode === 'off' ? tr(language, { ro: 'Activează laserul', en: 'Enable laser pointer', it: 'Attiva puntatore laser' }) : `${tr(language, { ro: 'Laser', en: 'Laser', it: 'Laser' })} · ${laserMode === 'red' ? 'Red' : 'Cyan'}`}</span>
+                </button>
+                <button type="button" disabled={exportingPng || !activeSlide} onClick={() => { void handleExportSlidePng(); if (moreActionsRef.current) moreActionsRef.current.open = false; }}>
+                  <Camera size={14} />
+                  <span>{exportingPng ? tr(language, { ro: 'Se exportă…', en: 'Exporting…', it: 'Esportazione…' }) : tr(language, { ro: 'Exportă slide ca PNG', en: 'Export slide as PNG', it: 'Esporta slide come PNG' })}</span>
+                </button>
+              </div>
+            </details>
 
             <button
               type="button"
@@ -890,6 +920,7 @@ export function PptxViewerModal({
                 className="pptx-btn is-outline"
                 onClick={onToggleInterfaceMode}
                 title={tr(language, { ro: 'Comută între Pure și Classic', en: 'Switch Pure / Classic', it: 'Cambia tra Pure e Classic' })}
+                aria-label={tr(language, { ro: 'Comută între temele Pure și Classic', en: 'Switch between Pure and Classic themes', it: 'Cambia tra i temi Pure e Classic' })}
               >
                 {interfaceMode === 'pure' ? 'Pure' : 'Classic'}
               </button>
@@ -949,7 +980,7 @@ export function PptxViewerModal({
               <strong>{tr(language, { ro: 'Diapozitive', en: 'Slides', it: 'Diapositive' })}</strong>
               <span className="pptx-count">{String(totalSlides).padStart(2, '0')}</span>
             </div>
-            <div className="pptx-thumb-list">
+            <div className="pptx-thumb-list" ref={thumbListRef}>
               {parsed?.slides.map((s) => (
                 <LazyThumbItem
                   key={s.index}
@@ -958,6 +989,7 @@ export function PptxViewerModal({
                   heightPt={parsed.heightPt}
                   active={s.index === slideIndex}
                   fontRevision={fontRevision}
+                  fontSubstitutions={fontSubstitutions}
                   onSelect={setSlideIndex}
                 />
               ))}
@@ -988,8 +1020,12 @@ export function PptxViewerModal({
                 </div>
               )}
               {!loading && error && (
-                <div className="pptx-empty" role="alert">
+                <div className="pptx-empty pptx-empty-action" role="alert">
                   {error}
+                  <button type="button" className="pptx-btn is-outline" onClick={onOpenAnother}>
+                    <FolderOpen size={14} />
+                    {tr(language, { ro: 'Deschide alt PPTX', en: 'Open another PPTX', it: 'Apri un altro PPTX' })}
+                  </button>
                 </div>
               )}
               {!loading && !error && activeSlide && parsed && (
@@ -1025,6 +1061,7 @@ export function PptxViewerModal({
                     widthPt={parsed.widthPt}
                     heightPt={parsed.heightPt}
                     zoom={numericZoom}
+                    fontSubstitutions={fontSubstitutions}
                   />
                   {laserMode !== 'off' && laserPos && (
                     <div
@@ -1033,6 +1070,18 @@ export function PptxViewerModal({
                       aria-hidden="true"
                     />
                   )}
+                </div>
+              )}
+              {!loading && !error && !activeSlide && (
+                <div className="pptx-empty pptx-empty-action">
+                  <Presentation size={28} />
+                  <p>{source
+                    ? tr(language, { ro: 'Fișierul nu conține diapozitive randabile.', en: 'This file has no renderable slides.', it: 'Il file non contiene diapositive visualizzabili.' })
+                    : tr(language, { ro: 'Deschide un fișier PPTX de pe acest dispozitiv.', en: 'Open a PPTX file from this device.', it: 'Apri un file PPTX da questo dispositivo.' })}</p>
+                  <button type="button" className="pptx-btn is-primary" onClick={onOpenAnother}>
+                    <FolderOpen size={14} />
+                    {tr(language, { ro: 'Deschide PPTX', en: 'Open PPTX', it: 'Apri PPTX' })}
+                  </button>
                 </div>
               )}
             </div>
@@ -1119,19 +1168,40 @@ export function PptxViewerModal({
                 </button>
               </div>
 
+              <label className="pptx-progress-control">
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0, totalSlides - 1)}
+                  step={1}
+                  value={totalSlides ? slideIndex : 0}
+                  disabled={totalSlides <= 1}
+                  aria-label={tr(language, { ro: 'Salt la diapozitiv', en: 'Go to slide', it: 'Vai alla diapositiva' })}
+                  onChange={(event) => setSlideIndex(Number(event.target.value))}
+                />
+              </label>
+
               <div className="pptx-dock-right">
                 {!presentMode ? (
-                  <select
-                    className="pptx-select"
-                    value={zoomMode}
-                    onChange={(e) => setZoomMode(e.target.value as 'fit' | '0.75' | '1' | '1.25')}
-                    aria-label="Zoom"
-                  >
-                    <option value="fit">{tr(language, { ro: 'Potrivit', en: 'Fit', it: 'Adatta' })}</option>
-                    <option value="0.75">75%</option>
-                    <option value="1">100%</option>
-                    <option value="1.25">125%</option>
-                  </select>
+                  <details className="pptx-zoom-picker" ref={zoomMenuRef}>
+                    <summary className="pptx-btn is-outline" aria-label={tr(language, { ro: 'Mărire diapozitiv', en: 'Slide zoom', it: 'Zoom diapositiva' })}>
+                      <span>{zoomMode === 'fit' ? tr(language, { ro: 'Încadrează', en: 'Fit', it: 'Adatta' }) : `${Number(zoomMode) * 100}%`}</span>
+                      <ChevronDown size={12} />
+                    </summary>
+                    <div className="pptx-zoom-menu" role="group" aria-label={tr(language, { ro: 'Nivel de zoom', en: 'Zoom level', it: 'Livello zoom' })}>
+                      {([
+                        ['fit', tr(language, { ro: 'Încadrează slide-ul', en: 'Fit slide', it: 'Adatta diapositiva' })],
+                        ['0.75', '75%'],
+                        ['1', '100%'],
+                        ['1.25', '125%'],
+                      ] as const).map(([value, label]) => (
+                        <button key={value} type="button" aria-pressed={zoomMode === value} onClick={() => { setZoomMode(value); if (zoomMenuRef.current) zoomMenuRef.current.open = false; }}>
+                          <span>{label}</span>
+                          {zoomMode === value && <span aria-hidden="true">✓</span>}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
                 ) : (
                   <button type="button" className="pptx-btn is-outline" onClick={exitPresentMode}>
                     {tr(language, { ro: 'Ieși', en: 'Exit', it: 'Esci' })}
@@ -1220,6 +1290,12 @@ export function PptxViewerModal({
                     parsed.usedFonts.map((fam) => {
                       const isMissing = missingFonts.includes(fam);
                       const slidesList = fontAffectedSlides.get(fam) ?? [];
+                      const suggestedFamily = suggestFontFamily(fam);
+                      const replacementChoices = [...new Set([
+                        suggestedFamily,
+                        'Instrument Serif', 'Plus Jakarta Sans', 'Outfit', 'JetBrains Mono',
+                        ...customFonts.map((font) => font.family),
+                      ].filter((family) => family && family.toLowerCase() !== fam.toLowerCase() && isFontAvailable(family)))];
                       return (
                         <div key={fam} className="pptx-font-card">
                           <div className="pptx-font-card-head">
@@ -1246,6 +1322,14 @@ export function PptxViewerModal({
                                   it: 'Sostituzione tecnica: sans-serif di sistema',
                                 })}
                               </p>
+                              {suggestedFamily && <p className="pptx-inspector-muted">{tr(language, { ro: 'Alternativă sugerată pentru vizualizare', en: 'Suggested viewing alternative', it: 'Alternativa suggerita per la visualizzazione' })}: <strong>{suggestedFamily}</strong>. {tr(language, { ro: 'Nu este o echivalență metrică verificată.', en: 'Metric equivalence has not been verified.', it: 'L’equivalenza metrica non è verificata.' })}</p>}
+                              <label className="pptx-font-replacement">
+                                <span>{tr(language, { ro: 'Înlocuire doar pentru previzualizare', en: 'Replace for preview only', it: 'Sostituisci solo nell’anteprima' })}</span>
+                                <select value={fontSubstitutions[fam] || ''} onChange={(event) => setFontSubstitutions((current) => ({ ...current, [fam]: event.target.value }))}>
+                                  <option value="">{tr(language, { ro: 'Fără înlocuire', en: 'No replacement', it: 'Nessuna sostituzione' })}</option>
+                                  {replacementChoices.map((family) => <option key={family} value={family}>{family}{family === suggestedFamily ? ` · ${tr(language, { ro: 'sugerată', en: 'suggested', it: 'suggerita' })}` : ''}</option>)}
+                                </select>
+                              </label>
                               <button
                                 type="button"
                                 className="pptx-btn is-outline"

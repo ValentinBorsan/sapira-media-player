@@ -45,6 +45,7 @@ import {
   type LibrarySort,
 } from '../utils/library';
 import { getSavedPosition } from '../utils/playbackMemory';
+import { cleanMediaDisplayTitle } from '../utils/format';
 import type { SavedPlaylist } from '../utils/playlists';
 import { formatTime } from '../utils/format';
 import { PanelModal, PanelTabs, type PanelTabItem } from './SapiraPanelKit';
@@ -59,6 +60,9 @@ interface LibraryModalProps {
   playlists: SavedPlaylist[];
   onClose: () => void;
   onOpenQueue: () => void;
+  onSelectQueueIndex?: (index: number) => void;
+  onRemoveFromQueue?: (index: number) => void;
+  onClearQueue?: () => void;
   onPlayLibraryMedia: (record: LibraryRecord) => void;
   onPlayNextLibraryMedia: (record: LibraryRecord) => (() => void) | null;
   onQueueLaterLibraryMedia: (record: LibraryRecord) => (() => void) | null;
@@ -80,6 +84,9 @@ export function LibraryModal({
   playlists,
   onClose,
   onOpenQueue,
+  onSelectQueueIndex,
+  onRemoveFromQueue,
+  onClearQueue,
   onPlayLibraryMedia,
   onPlayNextLibraryMedia,
   onQueueLaterLibraryMedia,
@@ -713,28 +720,32 @@ export function LibraryModal({
             />
           </div>
 
-          <label className="library-select-field">
-            <span>{tr(language, { ro: 'Tip media', en: 'Media type', it: 'Tipo di media' })}</span>
-            <select
-              value={filter}
-              onChange={(e) => {
-                setFilter(e.target.value as LibraryFilter);
+          <div className="sp-lib-quick-chips">
+            <button
+              type="button"
+              className={`sp-btn is-sm ${filter === 'recent' ? 'is-selected' : ''}`}
+              onClick={() => {
+                setFilter((cur) => (cur === 'recent' ? 'all' : 'recent'));
                 setLimit(PAGE_STEP);
                 setStatusText('');
                 setUndoAction(null);
               }}
             >
-              <option value="all">{tr(language, { ro: 'Toate', en: 'All media', it: 'Tutti' })}</option>
-              <option value="audio">{tr(language, { ro: 'Muzică', en: 'Music', it: 'Musica' })}</option>
-              <option value="video">{tr(language, { ro: 'Video', en: 'Video', it: 'Video' })}</option>
-              <option value="image">{tr(language, { ro: 'Fotografii', en: 'Photos', it: 'Foto' })}</option>
-              <option value="favorite">{tr(language, { ro: 'Favorite', en: 'Favorites', it: 'Preferiti' })}</option>
-              <option value="recent">{tr(language, { ro: 'Redate recent', en: 'Recently played', it: 'Riprodotti di recente' })}</option>
-              <option value="continue">{tr(language, { ro: 'Continuă vizionarea', en: 'Continue watching', it: 'Continua a guardare' })}</option>
-              <option value="playlists">{tr(language, { ro: 'Playlisturi', en: 'Playlists', it: 'Playlist' })}</option>
-              <option value="pdf">PDF</option>
-            </select>
-          </label>
+              {tr(language, { ro: 'Recente', en: 'Recent', it: 'Recenti' })}
+            </button>
+            <button
+              type="button"
+              className={`sp-btn is-sm ${filter === 'continue' ? 'is-selected' : ''}`}
+              onClick={() => {
+                setFilter((cur) => (cur === 'continue' ? 'all' : 'continue'));
+                setLimit(PAGE_STEP);
+                setStatusText('');
+                setUndoAction(null);
+              }}
+            >
+              {tr(language, { ro: 'Continuă', en: 'Continue', it: 'Continua' })}
+            </button>
+          </div>
 
           {filter !== 'playlists' && (
             <label className="library-select-field">
@@ -761,11 +772,34 @@ export function LibraryModal({
         {/* Status Summary */}
         <div className="library-summary-bar" role="status">
           <span>{statusText || summaryDefault}</span>
-          {undoAction && (
-            <button type="button" className="library-inline-btn" onClick={undoAction.fn}>
-              {undoAction.label}
-            </button>
-          )}
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            {undoAction && (
+              <button type="button" className="library-inline-btn" onClick={undoAction.fn}>
+                {undoAction.label}
+              </button>
+            )}
+            {filter !== 'playlists' &&
+              filteredRecords.some((r) => r.kind === 'audio' || r.kind === 'video') && (
+                <button
+                  type="button"
+                  className="sp-btn is-sm"
+                  onClick={() => {
+                    const playable = filteredRecords.filter(
+                      (r) => r.kind === 'audio' || r.kind === 'video'
+                    );
+                    if (playable.length === 0) return;
+                    onPlayLibraryMedia(playable[0]);
+                    for (let i = 1; i < Math.min(playable.length, 40); i++) {
+                      onQueueLaterLibraryMedia(playable[i]);
+                    }
+                    onClose();
+                  }}
+                >
+                  <Play size={12} />
+                  <span>{tr(language, { ro: 'Redă tot', en: 'Play all', it: 'Riproduci tutto' })}</span>
+                </button>
+              )}
+          </div>
         </div>
 
         {/* Scrollable List */}
@@ -935,13 +969,21 @@ export function LibraryModal({
                     </div>
 
                     <div className="library-desc">
-                      <div className="library-title-line">
-                        <strong>{record.title || record.name}</strong>
-                        {record.favorite && (
-                          <Heart size={12} className="library-fav-icon" fill="currentColor" />
-                        )}
-                        <span className="library-ext-tag">{record.ext}</span>
-                      </div>
+                      {(() => {
+                        const clean = cleanMediaDisplayTitle(record.title || record.name);
+                        return (
+                          <div className="library-title-line">
+                            <strong title={record.title || record.name}>{clean.title}</strong>
+                            {record.favorite && (
+                              <Heart size={12} className="library-fav-icon" fill="currentColor" />
+                            )}
+                            {clean.qualityBadge && (
+                              <span className="sp-lib-quality-tag">{clean.qualityBadge}</span>
+                            )}
+                            <span className="library-ext-tag">{record.ext}</span>
+                          </div>
+                        );
+                      })()}
                       <div className="library-meta-line">
                         {metaParts.length > 0 && (
                           <span className="library-meta">{metaParts.join(' · ')}</span>
@@ -1116,16 +1158,29 @@ export function LibraryModal({
             <span style={{ fontSize: '0.92rem', fontWeight: 650 }}>
               {tr(language, { ro: 'Coadă', en: 'Queue', it: 'Coda' })} ({queue.length})
             </span>
-            <button
-              type="button"
-              className="sp-btn is-sm"
-              onClick={() => {
-                onClose();
-                onOpenQueue();
-              }}
-            >
-              {tr(language, { ro: 'Vezi toate', en: 'View all', it: 'Vedi tutto' })}
-            </button>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {queue.length > 0 && onClearQueue && (
+                <button
+                  type="button"
+                  className="sp-btn is-sm"
+                  title={tr(language, { ro: 'Golește coada', en: 'Clear queue', it: 'Svuota coda' })}
+                  aria-label={tr(language, { ro: 'Golește coada', en: 'Clear queue', it: 'Svuota coda' })}
+                  onClick={onClearQueue}
+                >
+                  <Trash2 size={12} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="sp-btn is-sm"
+                onClick={() => {
+                  onClose();
+                  onOpenQueue();
+                }}
+              >
+                {tr(language, { ro: 'Vezi toate', en: 'View all', it: 'Vedi tutto' })}
+              </button>
+            </div>
           </div>
           {queue.length === 0 ? (
             <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--sp-muted)' }}>
@@ -1139,19 +1194,45 @@ export function LibraryModal({
             <div>
               {queue.slice(0, 8).map((item, idx) => {
                 const isNow = idx === currentIndex;
+                const clean = cleanMediaDisplayTitle(item.name);
                 return (
                   <div
                     key={`${item.id}-${idx}`}
                     className={`sp-lib-queue-item ${isNow ? 'is-now' : ''}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => onSelectQueueIndex?.(idx)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectQueueIndex?.(idx);
+                      }
+                    }}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <b>{item.name}</b>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <b title={item.name}>{clean.title}</b>
                       <small>
+                        {isNow && <span className="sp-lib-queue-dot" aria-hidden="true" />}
                         {isNow && isPlaying
                           ? tr(language, { ro: 'În redare', en: 'Playing', it: 'In riproduzione' })
-                          : item.ext?.toUpperCase() || item.kind}
+                          : [clean.qualityBadge, item.ext?.toUpperCase() || item.kind]
+                              .filter(Boolean)
+                              .join(' · ')}
                       </small>
                     </div>
+                    {onRemoveFromQueue && (
+                      <button
+                        type="button"
+                        className="sp-lib-queue-remove"
+                        aria-label={tr(language, { ro: 'Elimină din coadă', en: 'Remove from queue', it: 'Rimuovi dalla coda' })}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRemoveFromQueue(idx);
+                        }}
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
                   </div>
                 );
               })}

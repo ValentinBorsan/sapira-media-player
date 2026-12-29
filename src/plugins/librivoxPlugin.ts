@@ -15,13 +15,13 @@ export interface LibriVoxBook {
 
 export interface LibriVoxCategory {
   id: string;
-  queryType: 'title' | 'genre' | 'recent';
+  queryType: 'title' | 'genre' | 'catalog';
   value: string;
   label: { ro: string; en: string; it: string };
 }
 
 export const LIBRIVOX_CATEGORIES: LibriVoxCategory[] = [
-  { id: 'recent', queryType: 'recent', value: '', label: { ro: 'Recente', en: 'Recent', it: 'Recenti' } },
+  { id: 'catalog', queryType: 'catalog', value: '', label: { ro: 'Tot catalogul', en: 'All books', it: 'Tutto il catalogo' } },
   { id: 'scifi', queryType: 'genre', value: 'Science Fiction', label: { ro: 'Sci-Fi', en: 'Sci-Fi', it: 'Fantascienza' } },
   { id: 'philosophy', queryType: 'genre', value: 'Philosophy', label: { ro: 'Filosofie', en: 'Philosophy', it: 'Filosofia' } },
   { id: 'adventure', queryType: 'genre', value: 'Action & Adventure Fiction', label: { ro: 'Aventură', en: 'Adventure', it: 'Avventura' } },
@@ -83,7 +83,7 @@ async function fetchLibriVoxText(url: string, accept: string): Promise<string> {
     directError = error;
   }
 
-  if (window.sapira?.fetchPodcastFeed) {
+  if (typeof window !== 'undefined' && window.sapira?.fetchPodcastFeed) {
     const res = await window.sapira.fetchPodcastFeed(url);
     if (res.ok && res.xml) return res.xml;
     throw new Error(res.error || (directError instanceof Error ? directError.message : 'LibriVox request failed'));
@@ -91,19 +91,32 @@ async function fetchLibriVoxText(url: string, accept: string): Promise<string> {
   throw directError instanceof Error ? directError : new Error('LibriVox request failed');
 }
 
-export async function searchLibriVoxBooks(params: {
+export interface LibriVoxSearchParams {
   title?: string;
   genre?: string;
   limit?: number;
-}): Promise<LibriVoxBook[]> {
-  const qs = new URLSearchParams({ format: 'json', limit: String(params.limit ?? 24), coverart: '1' });
+  offset?: number;
+}
+
+export async function searchLibriVoxBooksPage(params: LibriVoxSearchParams): Promise<{
+  books: LibriVoxBook[];
+  rawCount: number;
+}> {
+  const qs = new URLSearchParams({ format: 'json', limit: String(params.limit ?? 24), coverart: '1', sort_order: 'desc' });
+  if (params.offset) qs.set('offset', String(params.offset));
   if (params.title?.trim()) {
     qs.set('title', `^${params.title.trim()}`);
   } else if (params.genre?.trim()) {
     qs.set('genre', params.genre.trim());
   }
   const url = `https://librivox.org/api/feed/audiobooks/?${qs.toString()}`;
-  const text = await fetchLibriVoxText(url, 'application/json');
+  let text: string;
+  try {
+    text = await fetchLibriVoxText(url, 'application/json');
+  } catch (error) {
+    if (error instanceof Error && /\b404\b/.test(error.message)) return { books: [], rawCount: 0 };
+    throw error;
+  }
   const parsed = JSON.parse(text) as { books?: RawLibriVoxBook[] | Record<string, RawLibriVoxBook> };
   const rawList: RawLibriVoxBook[] = Array.isArray(parsed.books)
     ? parsed.books
@@ -111,7 +124,7 @@ export async function searchLibriVoxBooks(params: {
       ? Object.values(parsed.books)
       : [];
 
-  return rawList
+  const books = rawList
     .filter((b) => Boolean(b.url_rss && /^https?:\/\//i.test(b.url_rss)))
     .map((b) => {
       const authors = Array.isArray(b.authors)
@@ -133,6 +146,11 @@ export async function searchLibriVoxBooks(params: {
         coverUrl: safeCoverUrl(b.coverart_thumbnail) || safeCoverUrl(b.coverart_jpg),
       };
     });
+  return { books, rawCount: rawList.length };
+}
+
+export async function searchLibriVoxBooks(params: LibriVoxSearchParams): Promise<LibriVoxBook[]> {
+  return (await searchLibriVoxBooksPage(params)).books;
 }
 
 export async function loadLibriVoxChapters(book: LibriVoxBook): Promise<PodcastEpisode[]> {
