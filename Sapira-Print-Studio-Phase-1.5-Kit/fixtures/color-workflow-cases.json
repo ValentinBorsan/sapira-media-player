@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "description": "Scenario matrix only. No ICC profiles or measured printer color values are provided. Generate reference samples using a licensed trusted CMS and pin its version.",
+  "cases": [
+    {"id":"tagged-rgb","source":{"space":"RGB","embeddedProfile":"valid","decodeRepresentation":"native"},"expected":{"provenance":"embedded","reinterpretConvertedPixels":false}},
+    {"id":"already-normalized","source":{"embeddedProfile":"wide-gamut-RGB","decodeRepresentation":"sRGB"},"expected":{"transformInputSpace":"sRGB","reinterpretConvertedPixels":false}},
+    {"id":"untagged-rgb","source":{"space":"RGB","embeddedProfile":null},"expected":{"requiresExplicitPolicy":true,"warning":"source-profile-missing"}},
+    {"id":"untagged-cmyk","source":{"space":"CMYK","embeddedProfile":null},"expected":{"assumeSRGB":false,"requiresValidInterpretation":true}},
+    {"id":"malformed-profile","import":{"valid":false},"expected":{"reject":true,"preserveOriginal":true}},
+    {"id":"duplicate-bytes","imports":[{"name":"a.icc","hash":"same"},{"name":"b.icc","hash":"same"}],"expected":{"storedProfiles":1}},
+    {"id":"same-name-different-bytes","imports":[{"name":"a.icc","hash":"one"},{"name":"a.icc","hash":"two"}],"expected":{"storedProfiles":2}},
+    {"id":"wrong-profile-class","proof":{"class":"display","selectedAs":"printer-output"},"expected":{"rejectAsPrinterOutput":true}},
+    {"id":"proof-missing","proof":{"requested":true,"profile":null},"expected":{"proofEnabled":false,"printerManagedStillAvailable":true}},
+    {"id":"proof-no-cms","proof":{"requested":true,"profile":"valid","cmsAvailable":false},"expected":{"proofEnabled":false,"fakePreview":false}},
+    {"id":"printer-managed-with-proof","owner":"printer","proof":{"profile":"valid","enabled":true},"expected":{"applicationDeviceConversion":false,"printUsesProofPixels":false}},
+    {"id":"app-managed-driver-unknown","owner":"application","outputProfile":"valid","driverNeutrality":"unknown","expected":{"blockPrint":true,"silentFallback":false}},
+    {"id":"app-managed-verified","owner":"application","outputProfile":"valid","cmsAvailable":true,"deviceFormatSupported":true,"adapterNeutralityVerified":true,"expected":{"applicationDeviceConversion":true,"driverDeviceConversion":false,"printUsesProofPixels":false}},
+    {"id":"unsupported-output-space","owner":"application","outputSpace":"CMYK","encoderSupported":false,"expected":{"blockPrint":true}},
+    {"id":"profile-deleted","proof":{"profile":"deleted"},"expected":{"invalidateProof":true,"staleProofDisplayedAsCurrent":false}},
+    {"id":"profile-media-changed","outputProfile":"valid","oldMedia":"matte","newMedia":"glossy","expected":{"invalidatePreflight":true,"requireCompatibilityReview":true}},
+    {"id":"intent-unsupported","proof":{"intent":"absolute","engineSupportsIntent":false},"expected":{"disableControl":true,"silentSubstitution":false}},
+    {"id":"monitor-unknown","monitor":{"profile":null},"expected":{"status":"unconfirmed","certified":false}},
+    {"id":"gamut-overlay","proof":{"overlay":true},"expected":{"portablePdfIncludesOverlay":false,"nativePrintIncludesOverlay":false}},
+    {"id":"portable-export","deviceCorrection":[3,-2],"proofEnabled":true,"outputProfileSelected":true,"expected":{"appliedDeviceCorrection":[0,0],"proofPixels":false,"deviceConversion":false}},
+    {"id":"white-matte-15","paperMm":[210,297],"marginMm":15,"expectedFrameMm":[15,15,180,267]},
+    {"id":"glossy-10","paperMm":[210,297],"marginMm":10,"expectedFrameMm":[10,10,190,277]},
+    {"id":"gallery-20","paperMm":[210,297],"marginMm":20,"expectedFrameMm":[20,20,170,257]},
+    {"id":"theme-parity","themes":["Pure","Classic"],"expected":{"sameCanonicalRender":true,"sameGeometry":true}},
+    {"id":"recipe-reset","recipe":{"contrast":0.1,"monochrome":true},"action":"reset","expected":{"originalHashUnchanged":true,"recipeNeutral":true}},
+    {"id":"stale-preview","profileChangedDuringRender":true,"expected":{"discardOldResult":true}},
+    {"id":"native-dialog-cancelled","nativeStatus":"cancelled","expected":{"physicalSuccessClaim":false}},
+    {"id":"test-sheet","printConsent":false,"expected":{"spoolCalls":0}}
+  ],
+  "referenceSamples": {
+    "rgb8": [[0,0,0],[16,16,16],[32,32,32],[64,64,64],[128,128,128],[192,192,192],[240,240,240],[255,255,255],[255,0,0],[0,255,0],[0,0,255],[255,255,0],[255,0,255],[0,255,255],[184,119,84]],
+    "notes": "These are numeric RGB test inputs, not measured output colors. Tag them with a valid chosen input ICC; record output expectations using an independent reference transform. Do not infer gamut membership from RGB triplets alone."
+  }
+}

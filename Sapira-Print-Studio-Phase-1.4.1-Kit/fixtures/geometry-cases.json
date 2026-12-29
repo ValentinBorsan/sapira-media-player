@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "description": "Independent synthetic cases, not Canon hardware data. Origin top-left, x right y down, mm unless otherwise specified. Rect [x,y,w,h].",
+  "cases": [
+    {"id":"a4-margin-2","paper":[210,297],"margin":2,"expectedFrame":[2,2,206,293]},
+    {"id":"a4-margin-10","paper":[210,297],"margin":10,"expectedFrame":[10,10,190,277]},
+    {"id":"a4-landscape","paper":[297,210],"margin":10,"expectedFrame":[10,10,277,190]},
+    {"id":"a4-zero","paper":[210,297],"margin":0,"expectedFrame":[0,0,210,297],"borderlessVerified":false,"expectedWarning":"hardware-unknown-or-clipping-risk"},
+    {"id":"exact-photo","paper":[210,297],"frameSize":[100,150],"expectedFrame":[55,73.5,100,150]},
+    {"id":"asymmetric-hardware","paper":[210,297],"margin":2,"hardware":{"left":3,"right":7,"top":4,"bottom":8},"mode":"symmetric-safe","expectedFrame":[7,8,196,281],"requiresAcceptance":true},
+    {"id":"hardware-unknown","paper":[210,297],"margin":2,"hardware":null,"expectedFrame":[2,2,206,293],"expectedWarning":"hardware-unknown"},
+    {"id":"fit","frame":[10,10,190,277],"assetPixels":[4000,3000],"mode":"fit","expectedContent":[10,77.25,190,142.5]},
+    {"id":"fill","frame":[10,10,190,277],"assetPixels":[4000,3000],"mode":"fill","expectedUnclippedContent":[-79.6666666667,10,369.3333333333,277],"expectedClip":[10,10,190,277]},
+    {"id":"rotation-90-fit","frame":[10,10,190,277],"assetPixels":[4000,3000],"rotationDegrees":90,"mode":"fit","expectedContent":[10,21.8333333333,190,253.3333333333]},
+    {"id":"invalid-margin","paper":[210,297],"margin":106,"expectedBlocker":true},
+    {"id":"locale-leading-zero","raw":"02","locale":"ro","expected":2},
+    {"id":"locale-decimal","raw":"2,5","locale":"ro","expected":2.5},
+    {"id":"offset-sign","paper":[210,297],"targetMargins":[10,10,10,10],"measured":{"left":7,"right":13,"top":12,"bottom":8,"horizontalReference":100,"verticalReference":100},"expectedCorrection":[3,-2],"needsRepeatAndConfirmation":true},
+    {"id":"scale-error","measured":{"horizontalReference":95,"verticalReference":95},"expectedCalibrationAccepted":false},
+    {"id":"profile-other-paper","profilePaper":[210,297],"jobPaper":[148,210],"expectedCorrectionApplied":false},
+    {"id":"portable-pdf","deviceCorrection":[3,-2],"correctionEnabled":true,"target":"portable-pdf","expectedCorrection":[0,0]},
+    {"id":"stale-plan","planRevision":5,"currentRevision":6,"expectedBlocker":true},
+    {"id":"a4-points","paper":[210,297],"expectedPagePoints":[595.2755905512,841.8897637795]}
+  ]
+}

@@ -44,7 +44,11 @@ test('EPUB OCF package stores mimetype first and preserves Unicode metadata and 
   try {
     const file = path.join(temp, 'qa.epub');
     fs.writeFileSync(file, epub);
-    assert.match(execFileSync('/usr/bin/unzip', ['-t', file], { encoding: 'utf8' }), /No errors detected/);
+    if (fs.existsSync('/usr/bin/unzip')) {
+      assert.match(execFileSync('/usr/bin/unzip', ['-t', file], { encoding: 'utf8' }), /No errors detected/);
+    } else if (process.platform === 'win32') {
+      execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead('${file.replace(/'/g, "''")}'); $n = $z.Entries.Count; $z.Dispose(); if ($n -lt 4) { throw 'invalid-zip' }`]);
+    }
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
   const entries = entriesOf(epub);
   assert.equal([...entries.keys()][0], 'mimetype');
